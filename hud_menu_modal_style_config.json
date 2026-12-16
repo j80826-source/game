@@ -1,0 +1,349 @@
+{
+  "gameTitle": "異世界自然科冒險 RPG — 國中學習遊戲 v1.0",
+  "themeTokens": {
+    "--bg": "#140d09",
+    "--panel": "rgba(34, 22, 15, 0.96)",
+    "--panel-light": "rgba(54, 36, 24, 0.96)",
+    "--border": "#a87832",
+    "--accent": "#e5b24c",
+    "--accent-2": "#5fb890",
+    "--danger": "#e85d68",
+    "--hp": "#e65560",
+    "--mp": "#4c9be8",
+    "--exp": "#f2c94c",
+    "--text": "#f7ebd8",
+    "--muted": "#cbb18e",
+    "--brass-dark": "#6e481a",
+    "--brass-mid": "#b88435",
+    "--brass-light": "#f3d285",
+    "--brown-deep": "#24160e",
+    "--brown-mid": "#3d271a",
+    "--brown-light": "#5c3d28",
+    "--font": "\"Noto Sans TC\", \"PingFang TC\", \"Microsoft JhengHei\", -apple-system, BlinkMacSystemFont, sans-serif"
+  },
+  "hudStyles": {
+    "#topHud": {
+      "width": "100%",
+      "max-width": "1120px",
+      "min-height": "62px",
+      "background": "linear-gradient(180deg, #3a2518 0%, #21140d 100%)",
+      "border-bottom": "2px solid #b88435",
+      "display": "flex",
+      "align-items": "center",
+      "justify-content": "space-between",
+      "padding": "12px 14px 8px",
+      "gap": "10px",
+      "flex-wrap": "nowrap",
+      "z-index": "50"
+    },
+    ".hud-left": {
+      "display": "flex",
+      "align-items": "center",
+      "gap": "10px",
+      "min-width": "0",
+      "flex": "1"
+    },
+    ".hud-avatar": {
+      "width": "36px",
+      "height": "36px",
+      "border": "2px solid var(--accent)",
+      "border-radius": "6px",
+      "background": "#2b1b12",
+      "flex-shrink": "0",
+      "image-rendering": "pixelated"
+    },
+    ".hud-stats": {
+      "display": "flex",
+      "flex-direction": "column",
+      "gap": "2px",
+      "min-width": "0"
+    },
+    ".hud-name-row": {
+      "display": "flex",
+      "align-items": "center",
+      "gap": "6px",
+      "font-size": "13px",
+      "font-weight": "700",
+      "white-space": "nowrap"
+    },
+    ".badge": {
+      "font-size": "11px",
+      "padding": "1px 6px",
+      "border-radius": "999px",
+      "font-weight": "700",
+      "background": "#472e1d",
+      "color": "#f6d78d",
+      "border": "1px solid #b88435"
+    },
+    ".hud-bars": {
+      "display": "flex",
+      "align-items": "center",
+      "gap": "8px",
+      "flex-wrap": "wrap"
+    },
+    ".mini-bar-wrap": {
+      "display": "flex",
+      "align-items": "center",
+      "gap": "4px",
+      "font-size": "11px"
+    },
+    ".mini-bar": {
+      "width": "68px",
+      "height": "8px",
+      "background": "#1c110b",
+      "border-radius": "4px",
+      "overflow": "hidden",
+      "border": "1px solid #825a28"
+    },
+    ".mini-bar-fill": {
+      "height": "100%",
+      "transition": "width 0.25s ease"
+    },
+    ".hud-right": {
+      "display": "flex",
+      "align-items": "center",
+      "gap": "5px",
+      "flex-shrink": "0",
+      "flex-wrap": "nowrap"
+    },
+    ".hud-pill": {
+      "background": "#2e1d13",
+      "border": "1px solid #96682b",
+      "border-radius": "8px",
+      "padding": "4px 8px",
+      "font-size": "12px",
+      "font-weight": "700",
+      "display": "flex",
+      "align-items": "center",
+      "gap": "4px",
+      "white-space": "nowrap"
+    },
+    ".hud-btn": {
+      "background": "#4a3020",
+      "color": "var(--text)",
+      "border": "1.5px solid #b88435",
+      "border-radius": "8px",
+      "padding": "5px 8px",
+      "fontSize": "12px",
+      "font-weight": 700,
+      "cursor": "pointer",
+      "fontFamily": "var(--font)",
+      "white-space": "nowrap"
+    },
+    ".hud-btn.accent": {
+      "background": "#734b18",
+      "border-color": "var(--brass-light)",
+      "color": "#fff1c9"
+    },
+    ".hud-btn.alert::after": {
+      "content": "\"\"",
+      "position": "absolute",
+      "top": "-3px",
+      "right": "-3px",
+      "width": "8px",
+      "height": "8px",
+      "border-radius": "50%",
+      "background": "#ff4f5e",
+      "border": "1px solid #fff"
+    }
+  },
+  "mainMenuStyles": {
+    "#menuWrap": {
+      "position": "relative"
+    },
+    "#btnMainMenu": {
+      "min-height": "44px",
+      "padding": "9px 18px",
+      "font-size": "16px",
+      "font-weight": "800",
+      "border-radius": "11px",
+      "border": "2px solid #ffd885",
+      "background": "linear-gradient(180deg, #8a621c 0%, #5c3e10 100%)",
+      "color": "#fff6d6",
+      "box-shadow": "0 4px 12px rgba(0,0,0,0.45)",
+      "display": "inline-flex",
+      "align-items": "center",
+      "gap": "6px"
+    },
+    "#btnMainMenu.battle-locked": {
+      "opacity": "0.45",
+      "cursor": "not-allowed",
+      "filter": "grayscale(0.45)",
+      "box-shadow": "none"
+    },
+    "#menuBackdrop": {
+      "position": "fixed",
+      "inset": "0",
+      "background": "rgba(8, 6, 16, 0.58)",
+      "display": "none",
+      "z-index": "90",
+      "backdrop-filter": "blur(2px)"
+    },
+    "#menuBackdrop.open": {
+      "display": "block"
+    },
+    "#mainMenuDropdown": {
+      "position": "fixed",
+      "top": "50%",
+      "left": "50%",
+      "transform": "translate(-50%, -50%)",
+      "width": "min(320px, calc(100vw - 28px))",
+      "max-height": "calc(100dvh - 36px)",
+      "background": "linear-gradient(180deg, #3b2618 0%, #20140d 100%)",
+      "border": "2px solid #e5b24c",
+      "border-radius": "14px",
+      "padding": "14px",
+      "display": "none",
+      "flex-direction": "column",
+      "gap": "10px",
+      "z-index": "95",
+      "overflow-y": "auto"
+    },
+    "#mainMenuDropdown.open": {
+      "display": "flex"
+    },
+    ".menu-panel-head": {
+      "display": "flex",
+      "align-items": "center",
+      "justify-content": "space-between",
+      "border-bottom": "1px solid #8c5f26",
+      "padding-bottom": "7px",
+      "font-size": "14px",
+      "font-weight": 800,
+      "color": "#ffe680"
+    },
+    ".menu-grid-3x2": {
+      "display": "grid",
+      "grid-template-columns": "repeat(2, minmax(0, 1fr))",
+      "gap": "8px"
+    },
+    ".menu-grid-btn": {
+      "background": "linear-gradient(180deg, #543724 0%, #362216 100%)",
+      "color": "var(--text)",
+      "border": "1.5px solid #b88435",
+      "border-radius": "10px",
+      "padding": "12px 8px",
+      "min-height": "54px",
+      "font-size": "14px",
+      "font-weight": 800,
+      "cursor": "pointer",
+      "font-family": "var(--font)",
+      "display": "flex",
+      "align-items": "center",
+      "justify-content": "center",
+      "gap": "7px"
+    }
+  },
+  "modalAndBannerStyles": {
+    ".modal-backdrop": {
+      "position": "absolute",
+      "inset": "0",
+      "background": "rgba(8, 6, 16, 0.78)",
+      "display": "none",
+      "align-items": "center",
+      "justify-content": "center",
+      "padding": "10px",
+      "z-index": "40",
+      "backdrop-filter": "blur(3px)"
+    },
+    ".modal-backdrop.open": {
+      "display": "flex"
+    },
+    ".modal-card": {
+      "background": "linear-gradient(180deg, #332015 0%, #21140d 100%)",
+      "border": "2px solid #c9933b",
+      "border-radius": "12px",
+      "width": "100%",
+      "max-width": "600px",
+      "max-height": "92%",
+      "overflow-y": "auto",
+      "padding": "14px 16px",
+      "color": "var(--text)"
+    },
+    ".modal-header": {
+      "display": "flex",
+      "justify-content": "space-between",
+      "align-items": "center",
+      "border-bottom": "1px solid #8c5f26",
+      "padding-bottom": "8px",
+      "margin-bottom": "10px"
+    },
+    ".modal-header h2": {
+      "margin": "0",
+      "fontSize": "16px",
+      "color": "var(--accent)"
+    },
+    ".close-btn": {
+      "background": "#523522",
+      "color": "#fff4db",
+      "border": "1.5px solid #b88435",
+      "border-radius": "6px",
+      "padding": "3px 9px",
+      "fontSize": "13px",
+      "cursor": "pointer",
+      "fontFamily": "var(--font)"
+    },
+    "#lootBanner": {
+      "position": "fixed",
+      "bottom": "16px",
+      "left": "50%",
+      "transform": "translateX(-50%) scale(0.92)",
+      "background": "linear-gradient(180deg, rgba(36, 28, 58, 0.96) 0%, rgba(20, 16, 34, 0.96) 100%)",
+      "border": "2px solid var(--accent)",
+      "border-radius": "12px",
+      "padding": "8px 14px",
+      "z-index": "35",
+      "opacity": "0",
+      "pointer-events": "none",
+      "display": "flex",
+      "flex-direction": "column",
+      "align-items": "center",
+      "gap": "5px",
+      "max-width": "88%"
+    },
+    "#lootBanner.show": {
+      "opacity": "1",
+      "transform": "translateX(-50%) scale(1)"
+    },
+    "#toast": {
+      "position": "fixed",
+      "bottom": "16px",
+      "left": "50%",
+      "transform": "translateX(-50%)",
+      "background": "rgba(34, 22, 14, 0.96)",
+      "color": "#ffe7a8",
+      "border": "1px solid var(--accent)",
+      "border-radius": "999px",
+      "padding": "7px 16px",
+      "fontSize": "13px",
+      "fontWeight": 700,
+      "zIndex": "99",
+      "opacity": "0",
+      "pointer-events": "none"
+    },
+    "#toast.show": {
+      "opacity": "1"
+    },
+    "#fairyWidget": {
+      "position": "absolute",
+      "right": "10px",
+      "top": "10px",
+      "z-index": "25",
+      "display": "flex",
+      "align-items": "center",
+      "gap": "6px",
+      "pointer-events": "auto",
+      "cursor": "pointer"
+    },
+    "#fairyTip": {
+      "background": "rgba(22, 18, 38, 0.9)",
+      "border": "1px solid #7cc0ff",
+      "border-radius": "10px",
+      "padding": "4px 8px",
+      "fontSize": "11px",
+      "color": "#e8f5ff",
+      "max-width": "195px",
+      "line-height": "1.35"
+    }
+  }
+}
