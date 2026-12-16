@@ -1,0 +1,2366 @@
+// === [模組 6] 主選單、彈窗、搖桿按鍵與主迴圈事件 (Modals, HUD, Input & Main Loop) — 原 script L9130-10748, L11201-11918, L12137-12164 ===
+/* ============================================================
+   12. MODALS: DAILY REWARD, CHARACTER/JOB/FORGE, COMPANIONS, QUIZ, ACCOUNT
+   ============================================================ */
+function openModal(html) {
+  $('modalCard').innerHTML = html;
+  $('modalBackdrop').classList.add('open');
+}
+function closeModal() {
+  if (window._sgModalAnimTimer) {
+    clearInterval(window._sgModalAnimTimer);
+    window._sgModalAnimTimer = null;
+  }
+  $('modalBackdrop').classList.remove('open');
+}
+
+function pickUniqueQuestion(semKey, hardOnly = false) {
+  const bank = QUESTION_BANK[semKey] || QUESTION_BANK['7-1'];
+  const dgUsed = (DG && DG.usedQuestions) ? DG.usedQuestions : new Set();
+  const recentList = (G && Array.isArray(G.recentQuestions)) ? G.recentQuestions : (window._recentQFallback = window._recentQFallback || []);
+  const recentSet = new Set(recentList);
+
+  const tierItems = [];
+  bank.qs.forEach((q, idx) => {
+    const isHard = !!q.hard;
+    if (hardOnly && !isHard) return;
+    if (!hardOnly && isHard) return;
+    tierItems.push({ q, key: `${semKey}:${idx}` });
+  });
+  if (tierItems.length === 0) {
+    bank.qs.forEach((q, idx) => tierItems.push({ q, key: `${semKey}:${idx}` }));
+  }
+
+  // 1st priority: never seen in current dungeon AND not in global recent cooldown history
+  let pool = tierItems.filter(it => !dgUsed.has(it.key) && !recentSet.has(it.key));
+  // 2nd priority: not seen in current dungeon, sorted by least-recently-asked (oldest in recentList first!)
+  if (pool.length === 0) {
+    const notInDg = tierItems.filter(it => !dgUsed.has(it.key));
+    const basePool = notInDg.length > 0 ? notInDg : tierItems;
+    // Sort by index in recentList (ascending: -1 or smallest index = asked longest ago)
+    const ranked = [...basePool].sort((a, b) => recentList.indexOf(a.key) - recentList.indexOf(b.key));
+    const oldestWindow = Math.max(1, Math.min(3, Math.floor(ranked.length / 3)));
+    pool = ranked.slice(0, oldestWindow);
+  }
+
+  const picked = pool[Math.floor(Math.random() * pool.length)];
+  if (DG && DG.usedQuestions) DG.usedQuestions.add(picked.key);
+
+  // Update LRU recentQuestions queue (keeps up to 120 most recent questions across all sessions!)
+  const nextRecent = recentList.filter(k => k !== picked.key);
+  nextRecent.push(picked.key);
+  while (nextRecent.length > 120) nextRecent.shift();
+  if (G) {
+    G.recentQuestions = nextRecent;
+    saveAccountLocal(G);
+  } else {
+    window._recentQFallback = nextRecent;
+  }
+  return picked.q;
+}
+
+function semesterOptionsHtml(selected) {
+  return Object.entries(QUESTION_BANK).map(([k, v]) =>
+    `<option value="${k}" ${k === selected ? 'selected' : ''}>${v.label}</option>`
+  ).join('');
+}
+
+function escHtml(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+function renderQuizPassageHtml(q) {
+  if (!q) return '';
+  const tags = [];
+  if (q.core) tags.push(`<span style="background:rgba(124,192,255,.16);border:1px solid rgba(124,192,255,.35);color:#bfe0ff;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;">核心選文：${escHtml(q.core)}</span>`);
+  if (q.src) tags.push(`<span style="background:rgba(242,183,73,.16);border:1px solid rgba(242,183,73,.35);color:#ffe29a;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;">對照文本：${escHtml(q.src)}</span>`);
+  const metaHtml = tags.length ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;">${tags.join('')}</div>` : '';
+  const passageHtml = q.passage
+    ? `<div style="max-height:170px;overflow-y:auto;background:rgba(10,16,30,.72);border:1px solid #2b3c63;border-radius:8px;padding:10px 12px;margin-bottom:10px;font-size:13px;line-height:1.7;color:#e6eefc;white-space:pre-wrap;">${escHtml(q.passage)}</div>`
+    : '';
+  return metaHtml + passageHtml;
+}
+
+function launchSingleQuiz(semKey, onDone, modeLabel = '寶箱升級', hardOnly = false) {
+  const bank = QUESTION_BANK[semKey] || QUESTION_BANK['7-1'];
+  const q = pickUniqueQuestion(semKey, hardOnly);
+  openModal(`
+    <div class="modal-header">
+      <h2>🧠 知識${modeLabel} — ${escHtml(bank.label)}</h2>
+    </div>
+    ${renderQuizPassageHtml(q)}
+    <div style="font-size:15px;font-weight:700;margin-bottom:12px;line-height:1.5;">${escHtml(q.q)}</div>
+    <div id="sqOpts"></div>
+    <div id="sqResult" style="display:none;margin-top:10px;" class="card-item"></div>
+  `);
+  q.opts.forEach((opt, i) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'quiz-opt-btn';
+    b.textContent = `${['A','B','C','D'][i]}. ${opt}`;
+    b.onclick = () => {
+      G.stats.quizTotal++;
+      const ok = (i === q.ans);
+      if (ok) { G.stats.quizCorrect++; AudioSys.sfxWin(); } else { AudioSys.sfxWrong(); }
+      const btns = $('sqOpts').querySelectorAll('button');
+      btns.forEach((bb, j) => {
+        bb.disabled = true;
+        if (j === q.ans) bb.classList.add('correct');
+        else if (j === i && !ok) bb.classList.add('wrong');
+      });
+      $('sqResult').style.display = 'block';
+      const okMsg = modeLabel === '復活試煉' ? '✅ 答對了！奇蹟復活（恢復 60% HP/MP）！' : modeLabel === '高級寶箱難題' ? '✅ 難題破解！高級寶箱解封（必得武器碎片）！' : '✅ 答對了！寶箱成功升級！';
+      const failMsg = modeLabel === '復活試煉' ? '❌ 答錯了，將返回大地圖重整旗鼓。' : modeLabel === '高級寶箱難題' ? '❌ 難題答錯，高級寶箱維持封印。' : '❌ 答錯了，僅獲得少量金幣。';
+      const btnText = modeLabel === '復活試煉' ? (ok ? '繼續戰鬥' : '返回大地圖') : (modeLabel === '高級寶箱難題' && !ok ? '返回迷宮' : '領取獎勵');
+      $('sqResult').innerHTML = `
+        <strong style="color:${ok ? '#68f2b8' : '#ff7b86'}">${ok ? okMsg : failMsg}</strong>
+        <div style="margin:6px 0;font-size:12px;color:var(--muted);">詳解：${q.exp}</div>
+        <button class="btn btn-primary" id="sqContinue">${btnText}</button>
+      `;
+      $('sqContinue').onclick = () => { closeModal(); onDone(ok); };
+    };
+    $('sqOpts').appendChild(b);
+  });
+}
+
+
+function parseCsvRows(text) {
+  const clean = String(text || '').replace(/^\uFEFF/, '');
+  const rows = [];
+  let row = [], cell = '', inQuotes = false;
+  for (let i = 0; i < clean.length; i++) {
+    const ch = clean[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (clean[i + 1] === '"') { cell += '"'; i++; }
+        else inQuotes = false;
+      } else {
+        cell += ch;
+      }
+    } else {
+      if (ch === '"') inQuotes = true;
+      else if (ch === ',') { row.push(cell); cell = ''; }
+      else if (ch === '\r') { continue; }
+      else if (ch === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; }
+      else { cell += ch; }
+    }
+  }
+  if (cell.length > 0 || row.length > 0) { row.push(cell); rows.push(row); }
+  return rows.filter(r => r.some(c => String(c).trim() !== ''));
+}
+
+function normalizeImportedQuestions(rawText, fallbackCode, fallbackLabel) {
+  const trimmed = String(rawText || '').replace(/^\uFEFF/, '').trim();
+  if (!trimmed) throw new Error('請先選擇檔案或貼上題庫內容。');
+  const ansMap = { A: 0, B: 1, C: 2, D: 3, '0': 0, '1': 1, '2': 2, '3': 3 };
+  const byBank = {};
+  const pushQ = (code, label, item) => {
+    const c = (code || fallbackCode || 'custom-1').trim();
+    const l = (label || fallbackLabel || c).trim();
+    if (!byBank[c]) byBank[c] = { label: l, qs: [] };
+    byBank[c].qs.push(item);
+  };
+
+  if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+    const parsed = JSON.parse(trimmed);
+    const list = Array.isArray(parsed) ? parsed : (parsed.questions || parsed.qs || []);
+    const defaultLabel = (!Array.isArray(parsed) && (parsed.label || parsed.title)) || fallbackLabel || fallbackCode || '自訂題庫';
+    const defaultCode = (!Array.isArray(parsed) && parsed.code) || fallbackCode || 'custom-1';
+    list.forEach(item => {
+      if (!item) return;
+      const qText = item.q || item.question;
+      if (!qText) return;
+      let opts = item.opts;
+      if (!Array.isArray(opts) && item.options && typeof item.options === 'object') {
+        opts = ['A', 'B', 'C', 'D'].map(k => item.options[k] || '');
+      }
+      if (!Array.isArray(opts) || opts.length < 2) return;
+      let ans = item.ans;
+      if (ans === undefined && item.answer !== undefined) {
+        ans = ansMap[String(item.answer).trim().toUpperCase()];
+      }
+      if (typeof ans !== 'number' || isNaN(ans)) ans = 0;
+      const obj = {
+        q: String(qText).trim(),
+        opts: opts.map(o => String(o).trim()),
+        ans,
+        exp: String(item.exp || item.explanation || '').trim()
+      };
+      if (item.hard || item.category === '古文對照閱讀') obj.hard = true;
+      if (item.core || item.core_text) obj.core = String(item.core || item.core_text).trim();
+      if (item.src || item.external_source) obj.src = String(item.src || item.external_source).trim();
+      if (item.passage || item.reference_passage) obj.passage = String(item.passage || item.reference_passage).trim();
+      pushQ(defaultCode, defaultLabel, obj);
+    });
+  } else {
+    const rows = parseCsvRows(trimmed);
+    if (rows.length < 2) throw new Error('CSV 至少需要標題列與一筆題目資料。');
+    const header = rows[0].map(h => String(h).trim());
+    const idxOf = (...names) => {
+      for (const n of names) {
+        const i = header.indexOf(n);
+        if (i !== -1) return i;
+      }
+      return -1;
+    };
+    const iCode = idxOf('題庫代碼', 'code');
+    const iLabel = idxOf('題庫名稱', 'label');
+    const iHard = idxOf('難題', 'hard');
+    const iQ = idxOf('題目', 'q', 'question');
+    const iA = idxOf('選項A', 'A');
+    const iB = idxOf('選項B', 'B');
+    const iC = idxOf('選項C', 'C');
+    const iD = idxOf('選項D', 'D');
+    const iAns = idxOf('正確答案', '答案', 'ans', 'answer');
+    const iExp = idxOf('詳解', 'exp', 'explanation');
+    const iCore = idxOf('核心選文', 'core');
+    const iSrc = idxOf('對照文本', 'src');
+    const iPass = idxOf('對照原文', 'passage');
+    if (iQ === -1 || iA === -1 || iB === -1 || iAns === -1) {
+      throw new Error('CSV 缺少必要欄位（需含：題目、選項A、選項B、正確答案）。');
+    }
+    for (let r = 1; r < rows.length; r++) {
+      const cols = rows[r];
+      const qText = String(cols[iQ] || '').trim();
+      if (!qText) continue;
+      const opts = [iA, iB, iC, iD].filter(ix => ix !== -1).map(ix => String(cols[ix] || '').trim());
+      const rawAns = String(cols[iAns] || 'A').trim().toUpperCase();
+      const ans = ansMap[rawAns] !== undefined ? ansMap[rawAns] : 0;
+      const obj = {
+        q: qText,
+        opts,
+        ans,
+        exp: iExp !== -1 ? String(cols[iExp] || '').trim() : ''
+      };
+      if (iHard !== -1 && /^(TRUE|1|是|Y)$/i.test(String(cols[iHard] || '').trim())) obj.hard = true;
+      if (iCore !== -1 && cols[iCore] && cols[iCore].trim()) obj.core = cols[iCore].trim();
+      if (iSrc !== -1 && cols[iSrc] && cols[iSrc].trim()) obj.src = cols[iSrc].trim();
+      if (iPass !== -1 && cols[iPass] && cols[iPass].trim()) obj.passage = cols[iPass].trim();
+      const c = iCode !== -1 && cols[iCode] ? cols[iCode].trim() : fallbackCode;
+      const l = iLabel !== -1 && cols[iLabel] ? cols[iLabel].trim() : fallbackLabel;
+      pushQ(c, l, obj);
+    }
+  }
+  if (Object.keys(byBank).length === 0) throw new Error('未能解析出任何有效題目，請檢查格式。');
+  return byBank;
+}
+
+
+function applyAndSavePluginPack(pack, grantCompanions = true) {
+  if (!pack || typeof pack !== 'object') throw new Error('外掛格式必須為 JSON 物件。');
+  const id = String(pack.id || ('plugin_' + Date.now())).trim();
+  const name = String(pack.name || id).trim();
+  const normalized = {
+    id,
+    name,
+    version: String(pack.version || '1.0.0'),
+    skills: Array.isArray(pack.skills) ? pack.skills : [],
+    classes: Array.isArray(pack.classes) ? pack.classes : [],
+    companions: Array.isArray(pack.companions) ? pack.companions : []
+  };
+  if (normalized.skills.length === 0 && normalized.classes.length === 0 && normalized.companions.length === 0) {
+    throw new Error('外掛包內未包含任何 skills、classes 或 companions。');
+  }
+  if (!Array.isArray(G.customPlugins)) G.customPlugins = [];
+  const existingIdx = G.customPlugins.findIndex(p => p.id === id);
+  if (existingIdx !== -1) G.customPlugins[existingIdx] = normalized;
+  else G.customPlugins.push(normalized);
+
+  restoreCustomPlugins(G);
+  if (grantCompanions && normalized.companions.length > 0) {
+    if (!Array.isArray(G.companions)) G.companions = [];
+    normalized.companions.forEach(c => {
+      if (c && c.id && !G.companions.includes(c.id)) G.companions.push(c.id);
+    });
+  }
+  persist();
+  return normalized;
+}
+
+function openPluginImportModal() {
+  const plugins = Array.isArray(G.customPlugins) ? G.customPlugins : [];
+  const listHtml = plugins.length === 0
+    ? '<div style="font-size:12px;color:var(--muted);padding:6px 0;">尚未安裝任何角色外掛擴充包。</div>'
+    : plugins.map(p => `
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border-bottom:1px solid #223050;font-size:12px;">
+        <div>
+          <strong>${escHtml(p.name)}</strong> <span style="color:var(--muted);">(v${escHtml(p.version)})</span><br>
+          <span style="color:#bfe0ff;font-size:11px;">職業 +${(p.classes||[]).length}｜隨從 +${(p.companions||[]).length}｜技能 +${(p.skills||[]).length}</span>
+        </div>
+        <button class="btn btn-danger" style="padding:3px 8px;font-size:11px;" data-del-plugin="${escHtml(p.id)}">移除</button>
+      </div>
+    `).join('');
+
+  openModal(`
+    <div class="modal-header">
+      <h2>🧩 角色外掛擴充（職業・隨從・技能）</h2>
+      <button class="close-btn" id="mClose">✕</button>
+    </div>
+    <p style="font-size:12px;color:var(--muted);margin-top:0;line-height:1.6;">
+      透過標準 JSON 外掛包即可隨時為遊戲新增主角職業、隨從夥伴與專屬技能，無須改動主程式，並會自動隨帳號存檔保存。
+    </p>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+      <button class="btn btn-primary" id="btnLoadDemoPlugin" style="font-size:12px;">✨ 載入示範擴充包（煉金術師＋星光鳳凰）</button>
+      <button class="btn" id="btnDlPluginTpl" style="font-size:12px;">⬇️ 下載外掛範本 (.json)</button>
+    </div>
+    <div class="form-row">
+      <label>選擇外掛檔案 (.json)</label>
+      <input type="file" id="piFile" accept=".json,application/json" style="font-size:12px;">
+    </div>
+    <div class="form-row">
+      <label>或直接貼上外掛 JSON 內容</label>
+      <textarea id="piText" rows="5" style="width:100%;background:#0e1526;color:#e6eefc;border:1px solid #2b3c63;border-radius:8px;padding:8px;font-size:12px;font-family:monospace;" placeholder='{"id":"my_pack_1","name":"新角色包","classes":[...],"companions":[...],"skills":[...]}'></textarea>
+    </div>
+    <div id="piStatus" style="font-size:12px;margin-bottom:8px;min-height:18px;"></div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-bottom:12px;">
+      <button class="btn btn-primary" id="btnDoImportPlugin">安裝／更新外掛包</button>
+    </div>
+    <div class="card-item" style="max-height:180px;overflow-y:auto;padding:6px 10px;">
+      <div style="font-size:12px;font-weight:700;margin-bottom:4px;color:#bfe0ff;">已安裝外掛（目前總職業 ${Object.keys(CLASSES).length} 個｜隨從 ${COMPANION_POOL.length} 隻）</div>
+      ${listHtml}
+    </div>
+  `);
+
+  $('mClose').onclick = closeModal;
+  $('piFile').onchange = async (ev) => {
+    const f = ev.target.files && ev.target.files[0];
+    if (!f) return;
+    $('piText').value = await f.text();
+    $('piStatus').innerHTML = `<span style="color:#68f2b8;">已讀取外掛檔：${escHtml(f.name)}，請點擊「安裝／更新外掛包」。</span>`;
+  };
+  $('btnLoadDemoPlugin').onclick = () => {
+    try {
+      const pack = applyAndSavePluginPack(DEMO_CHARACTER_PLUGIN_PACK, true);
+      AudioSys.sfxWin();
+      openPluginImportModal();
+      $('piStatus').innerHTML = `<span style="color:#68f2b8;">✅ 已安裝「${escHtml(pack.name)}」！可至「角色轉職」與「隨從夥伴」查看並裝備星光鳳凰。</span>`;
+    } catch (err) {
+      AudioSys.sfxWrong();
+      $('piStatus').innerHTML = `<span style="color:#ff7b86;">❌ 載入失敗：${escHtml(err.message)}</span>`;
+    }
+  };
+  $('btnDlPluginTpl').onclick = () => {
+    const blob = new Blob([JSON.stringify(DEMO_CHARACTER_PLUGIN_PACK, null, 2)], { type: 'application/json;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'isekai_character_plugin_template.json';
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+  $('btnDoImportPlugin').onclick = () => {
+    try {
+      const parsed = JSON.parse($('piText').value);
+      const pack = applyAndSavePluginPack(parsed, true);
+      AudioSys.sfxWin();
+      openPluginImportModal();
+      $('piStatus').innerHTML = `<span style="color:#68f2b8;">✅ 成功安裝外掛包「${escHtml(pack.name)}」！</span>`;
+    } catch (err) {
+      AudioSys.sfxWrong();
+      $('piStatus').innerHTML = `<span style="color:#ff7b86;">❌ 安裝失敗：${escHtml(err.message)}</span>`;
+    }
+  };
+  document.querySelectorAll('[data-del-plugin]').forEach(btn => {
+    btn.onclick = () => {
+      const pid = btn.getAttribute('data-del-plugin');
+      G.customPlugins = (G.customPlugins || []).filter(p => p.id !== pid);
+      restoreCustomPlugins(G);
+      if (!CLASSES[G.classId]) G.classId = 'explorer';
+      persist();
+      openPluginImportModal();
+    };
+  });
+}
+
+function openQuestionImportModal() {
+  const customKeys = Object.keys(G.customQuestionBanks || {});
+  const allBanksHtml = Object.entries(QUESTION_BANK).map(([k, v]) => {
+    const isCustom = !!(G.customQuestionBanks && G.customQuestionBanks[k]);
+    return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border-bottom:1px solid #223050;font-size:12px;">
+      <span><strong>${escHtml(v.label)}</strong> <span style="color:var(--muted);">(${escHtml(k)}｜${v.qs.length} 題${isCustom ? '・含自訂匯入' : ''})</span></span>
+      ${isCustom ? `<button class="btn btn-danger" style="padding:3px 8px;font-size:11px;" data-del-qb="${escHtml(k)}">移除自訂</button>` : ''}
+    </div>`;
+  }).join('');
+
+  openModal(`
+    <div class="modal-header">
+      <h2>📥 題庫擴充／匯入（支援雲端試算表 CSV・JSON）</h2>
+      <button class="close-btn" id="mClose">✕</button>
+    </div>
+    <p style="font-size:12px;color:var(--muted);margin-top:0;line-height:1.6;">
+      從 Google 試算表點選「檔案 → 下載 → 逗號分隔值 (.csv)」後直接匯入，即可為不同科目或年級新增題庫並自動儲存於帳號存檔中。
+    </p>
+    <div class="form-row">
+      <label>選擇 .csv 或 .json 檔案</label>
+      <input type="file" id="qiFile" accept=".csv,.json,text/csv,application/json" style="font-size:12px;">
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+      <div class="form-row">
+        <label>預設題庫代碼（若 CSV/JSON 未指定）</label>
+        <input type="text" id="qiCode" placeholder="例如 h-bio 或 e6-sci" value="custom-1">
+      </div>
+      <div class="form-row">
+        <label>預設題庫名稱</label>
+        <input type="text" id="qiLabel" placeholder="例如 高中生物（必修）" value="自訂擴充題庫">
+      </div>
+    </div>
+    <div class="form-row">
+      <label>匯入模式</label>
+      <select id="qiMode">
+        <option value="merge">合併新增（保留同代碼原有題目，自動略過重複）</option>
+        <option value="overwrite">覆寫同代碼題庫</option>
+      </select>
+    </div>
+    <div class="form-row">
+      <label>或直接貼上 CSV / JSON 內容</label>
+      <textarea id="qiText" rows="5" style="width:100%;background:#0e1526;color:#e6eefc;border:1px solid #2b3c63;border-radius:8px;padding:8px;font-size:12px;font-family:monospace;" placeholder="貼上試算表 CSV 或 JSON 題庫..."></textarea>
+    </div>
+    <div id="qiStatus" style="font-size:12px;margin-bottom:8px;min-height:18px;"></div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-bottom:12px;">
+      <button class="btn btn-primary" id="btnDoImportQuiz">確認匯入題庫</button>
+    </div>
+    <div class="card-item" style="max-height:180px;overflow-y:auto;padding:6px 10px;">
+      <div style="font-size:12px;font-weight:700;margin-bottom:4px;color:#bfe0ff;">目前遊戲內可用題庫（${Object.keys(QUESTION_BANK).length} 類）</div>
+      ${allBanksHtml}
+    </div>
+  `);
+  $('mClose').onclick = closeModal;
+  $('qiFile').onchange = async (ev) => {
+    const f = ev.target.files && ev.target.files[0];
+    if (!f) return;
+    $('qiText').value = await f.text();
+    $('qiStatus').innerHTML = `<span style="color:#68f2b8;">已讀取檔案：${escHtml(f.name)}，請點擊「確認匯入題庫」。</span>`;
+  };
+  $('btnDoImportQuiz').onclick = () => {
+    try {
+      const mode = $('qiMode').value;
+      const byBank = normalizeImportedQuestions($('qiText').value, $('qiCode').value, $('qiLabel').value);
+      if (!G.customQuestionBanks) G.customQuestionBanks = {};
+      let firstCode = null, totalAdded = 0;
+      Object.entries(byBank).forEach(([code, data]) => {
+        if (!firstCode) firstCode = code;
+        const prev = G.customQuestionBanks[code];
+        if (mode === 'merge' && prev && Array.isArray(prev.qs)) {
+          const seen = new Set(prev.qs.map(x => x.q));
+          const mergedQs = [...prev.qs, ...data.qs.filter(x => !seen.has(x.q))];
+          G.customQuestionBanks[code] = { label: data.label, mode: 'merge', qs: mergedQs };
+        } else {
+          G.customQuestionBanks[code] = { label: data.label, mode, qs: data.qs };
+        }
+        totalAdded += data.qs.length;
+      });
+      restoreCustomQuestionBanks(G);
+      if (firstCode) G.quizSem = firstCode;
+      persist();
+      AudioSys.sfxWin();
+      openQuestionImportModal();
+      $('qiStatus').innerHTML = `<span style="color:#68f2b8;">✅ 成功匯入 ${totalAdded} 題！已切換預設測驗題庫為「${escHtml(QUESTION_BANK[firstCode].label)}」。</span>`;
+    } catch (err) {
+      AudioSys.sfxWrong();
+      $('qiStatus').innerHTML = `<span style="color:#ff7b86;">❌ 匯入失敗：${escHtml(err.message)}</span>`;
+    }
+  };
+  document.querySelectorAll('[data-del-qb]').forEach(btn => {
+    btn.onclick = () => {
+      const code = btn.getAttribute('data-del-qb');
+      if (G.customQuestionBanks) delete G.customQuestionBanks[code];
+      restoreCustomQuestionBanks(G);
+      if (!QUESTION_BANK[G.quizSem]) G.quizSem = '7-1';
+      persist();
+      openQuestionImportModal();
+    };
+  });
+}
+
+/* Stamina Recharge Quiz (5 questions, >= 4/5 correct -> +1 Stamina) */
+function openStaminaQuizModal() {
+  openModal(`
+    <div class="modal-header">
+      <h2>⚡ 答題補充冒險體力</h2>
+      <button class="close-btn" id="mClose">✕</button>
+    </div>
+    <p style="font-size:13px;margin-top:0;">每日預設可挑戰 2 次地下城（凌晨 00:00 重置）。完成 5 題知識測驗且答對 <strong>4 題以上（80%）</strong> 即可獲得 <strong>+1 次地下城挑戰體力</strong>！</p>
+    <div class="form-row">
+      <label>選擇作答年級與學期</label>
+      <select id="stQuizSem">${semesterOptionsHtml(G.quizSem)}</select>
+    </div>
+    <div style="display:flex;justify-content:flex-end;">
+      <button class="btn btn-primary" id="btnStartStQuiz">開始 5 題測驗</button>
+    </div>
+  `);
+  $('mClose').onclick = closeModal;
+  $('btnStartStQuiz').onclick = () => {
+    G.quizSem = $('stQuizSem').value;
+    persist();
+    const pool = [...QUESTION_BANK[G.quizSem].qs].sort(() => Math.random() - 0.5).slice(0, 5);
+    let idx = 0, score = 0;
+    const renderQ = () => {
+      const q = pool[idx];
+      openModal(`
+        <div class="modal-header">
+          <h2>⚡ 體力補充測驗 (${idx + 1}/5)｜目前答對 ${score} 題</h2>
+        </div>
+        ${renderQuizPassageHtml(q)}
+        <div style="font-size:15px;font-weight:700;margin-bottom:10px;">${escHtml(q.q)}</div>
+        <div id="stOpts"></div>
+        <div id="stRes" style="display:none;margin-top:8px;" class="card-item"></div>
+      `);
+      q.opts.forEach((opt, oi) => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'quiz-opt-btn';
+        b.textContent = `${['A','B','C','D'][oi]}. ${opt}`;
+        b.onclick = () => {
+          G.stats.quizTotal++;
+          const ok = oi === q.ans;
+          if (ok) { score++; G.stats.quizCorrect++; AudioSys.sfxWin(); } else { AudioSys.sfxWrong(); }
+          $('stOpts').querySelectorAll('button').forEach((bb, j) => {
+            bb.disabled = true;
+            if (j === q.ans) bb.classList.add('correct');
+            else if (j === oi && !ok) bb.classList.add('wrong');
+          });
+          $('stRes').style.display = 'block';
+          $('stRes').innerHTML = `
+            <div>${ok ? '✅ 正確！' : '❌ 錯誤！'} ${q.exp}</div>
+            <button class="btn btn-primary" style="margin-top:8px;" id="stNext">${idx < 4 ? '下一題' : '查看結果'}</button>
+          `;
+          $('stNext').onclick = () => {
+            idx++;
+            if (idx < 5) renderQ();
+            else {
+              const pass = score >= 4;
+              if (pass) { G.stamina++; persist(); }
+              openModal(`
+                <div class="modal-header"><h2>⚡ 測驗結算：${score} / 5 題</h2><button class="close-btn" id="mClose">✕</button></div>
+                <p style="font-size:14px;">${pass ? '🎉 恭喜達標（≥80%）！已獲得 <strong>+1 冒險體力</strong>！' : '😢 差一點點（需答對 4 題以上），複習後再挑戰一次吧！'}</p>
+                <div style="display:flex;justify-content:flex-end;"><button class="btn btn-primary" id="mOk">確定</button></div>
+              `);
+              $('mClose').onclick = $('mOk').onclick = closeModal;
+            }
+          };
+        };
+        $('stOpts').appendChild(b);
+      });
+    };
+    renderQ();
+  };
+}
+
+/* Daily Login Reward Modal */
+function openDailyModal() {
+  const today = todayStr();
+  const canClaim = G.daily.lastClaimDate !== today;
+  const nextDay = (G.daily.dayCount % 7) + 1;
+  openModal(`
+    <div class="modal-header">
+      <h2>📅 每日登入獎勵（第 7 天大獎勵）</h2>
+      <button class="close-btn" id="mClose">✕</button>
+    </div>
+    <div class="grid-3" style="margin-bottom:12px;">
+      ${DAILY_REWARDS.map(r => {
+        const claimed = (r.day < nextDay) || (!canClaim && r.day === (G.daily.dayCount % 7 || 7));
+        const isToday = canClaim && r.day === nextDay;
+        return `<div class="card-item ${isToday ? 'selected' : ''}" style="${r.day===7 ? 'grid-column:span 2;border-color:var(--accent);' : ''}">
+          <div style="font-weight:700;color:${r.day===7 ? '#ffd859' : '#fff'}">Day ${r.day}｜${r.title} ${claimed ? '✅' : ''}</div>
+          <div style="font-size:11px;color:var(--muted);margin-top:3px;">${r.desc}</div>
+        </div>`;
+      }).join('')}
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <span style="font-size:12px;color:var(--muted);">已累計簽到 ${G.daily.dayCount} 天</span>
+      <button class="btn btn-primary" id="btnClaimDaily" ${canClaim ? '' : 'disabled'}>${canClaim ? `🎁 領取第 ${nextDay} 天獎勵` : '✅ 今日已領取'}</button>
+    </div>
+  `);
+  $('mClose').onclick = closeModal;
+  $('btnClaimDaily').onclick = () => {
+    if (!canClaim) return;
+    const reward = DAILY_REWARDS[nextDay - 1];
+    reward.grant(G);
+    G.daily.dayCount++;
+    G.daily.lastClaimDate = today;
+    AudioSys.sfxWin();
+    persist();
+    showToast(`🎁 已領取 Day ${nextDay}：${reward.title}！`);
+    openDailyModal();
+  };
+}
+
+/* Character, Job Change (Lv.30+), Equipment & Shard Forging Modal */
+function getCompanionOutHealMpCost(comp) {
+  if (!comp || !(comp.heal > 0)) return 0;
+  return comp.heal >= 0.18 ? 6 : comp.heal >= 0.12 ? 5 : 4;
+}
+
+function castCompanionOutHeal(compId) {
+  if (BT) {
+    showToast('⚔️ 戰鬥中請使用戰鬥指令！');
+    return false;
+  }
+  const comp = getCompObj(compId);
+  if (!comp || !(comp.heal > 0)) {
+    showToast('❌ 此隨從不具備回血能力！');
+    return false;
+  }
+  const mHp = maxHpForLv(G.level);
+  if (G.hp >= mHp) {
+    showToast('💚 HP 已是全滿狀態，無需回復！');
+    return false;
+  }
+  const mpCost = getCompanionOutHealMpCost(comp);
+  if (G.mp < mpCost) {
+    showToast(`💧 主角 MP 不足（需要 ${mpCost} MP）！`);
+    return false;
+  }
+  G.mp -= mpCost;
+  const healAmt = Math.max(1, Math.round(mHp * comp.heal));
+  const before = G.hp;
+  G.hp = Math.min(mHp, G.hp + healAmt);
+  AudioSys.sfxWin();
+  showToast(`🐾 ${comp.name}消耗主角 ${mpCost} MP，為主角回復 ${G.hp - before} HP！`);
+  updateTopHud();
+  persist();
+  return true;
+}
+
+function openHealSkillModal() {
+  if (BT) {
+    showToast('⚔️ 戰鬥中請直接使用戰鬥畫面的「💚 回復技能」！');
+    return;
+  }
+  const cls = getClass();
+  const maxHp = maxHpForLv(G.level);
+  const maxMp = maxMpForLv(G.level);
+  const healSkills = (cls.skills || [])
+    .map(id => SKILLS[id])
+    .filter(sk => sk && sk.cat === 'heal');
+
+  const activeHealComps = (G.activeCompanions || [])
+    .map(id => getCompObj(id))
+    .filter(c => c && c.heal > 0);
+  const ownedHealCompsCount = (G.companions || [])
+    .map(id => getCompObj(id))
+    .filter(c => c && c.heal > 0).length;
+
+  const hpPct = Math.round((G.hp / Math.max(1, maxHp)) * 100);
+  const mpPct = Math.round((G.mp / Math.max(1, maxMp)) * 100);
+
+  openModal(`
+    <div class="modal-header">
+      <h2>💚 主選單回復技能（${cls.name}）</h2>
+      <button class="close-btn" id="mClose">✕</button>
+    </div>
+    <div class="card-item" style="margin-bottom:10px;">
+      <div style="display:flex;justify-content:space-between;font-size:13px;font-weight:700;margin-bottom:4px;">
+        <span style="color:#ff8a93;">❤️ HP：${G.hp} / ${maxHp} (${hpPct}%)</span>
+        <span style="color:#7cc0ff;">💧 MP：${G.mp} / ${maxMp} (${mpPct}%)</span>
+      </div>
+      <div style="font-size:11px;color:var(--muted);">可在大地圖與地下城探索期間消耗 MP 施放職業回復技能，或請具回血能力的出戰隨從支援回復。</div>
+    </div>
+
+    <div style="font-size:12px;font-weight:700;color:#a7f3d0;margin-bottom:6px;">✨ 主角回復技能</div>
+    ${healSkills.length ? `
+      <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;">
+        ${healSkills.map(sk => {
+          const unlocked = G.level >= (sk.reqLv || 1);
+          const cost = getSkillCost(sk);
+          const canAfford = G.mp >= cost;
+          const needHeal = sk.healPct ? (G.hp < maxHp) : (G.mp < maxMp);
+          const disabled = !unlocked || !canAfford || !needHeal;
+          let statusTxt = '';
+          if (!unlocked) statusTxt = `需 Lv.${sk.reqLv}`;
+          else if (!needHeal) statusTxt = sk.healPct ? 'HP 已滿' : 'MP 已滿';
+          else if (!canAfford) statusTxt = 'MP 不足';
+          else statusTxt = '✨ 立即施放';
+          return `
+            <div class="card-item" style="display:flex;justify-content:space-between;align-items:center;gap:10px;opacity:${unlocked ? 1 : 0.6};">
+              <div>
+                <div style="font-weight:800;font-size:13px;color:#a7f3d0;">${sk.name} <span class="badge">消耗 ${cost} MP</span></div>
+                <div style="font-size:11px;color:var(--muted);margin-top:2px;">${sk.effect}</div>
+              </div>
+              <button class="btn btn-green cast-main-heal" data-sid="${sk.id}" ${disabled ? 'disabled' : ''}>${statusTxt}</button>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    ` : `
+      <div class="card-item" style="text-align:center;color:var(--muted);padding:12px;margin-bottom:12px;">
+        目前職業「${cls.name}」尚未習得回復類技能。<br>
+        <span style="font-size:11px;">可習得回復技能的職業：牧師（全回復系）、法師（小幅回復：回復 30% HP）、探險家（回血：回復 20% HP）。</span>
+      </div>
+    `}
+
+    <div style="font-size:12px;font-weight:700;color:#fde047;margin-bottom:6px;">🐾 隨從支援回復（消耗主角少量 MP）</div>
+    ${activeHealComps.length ? `
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        ${activeHealComps.map(c => {
+          const mpCost = getCompanionOutHealMpCost(c);
+          const healPctNum = Math.round(c.heal * 100);
+          const healAmt = Math.max(1, Math.round(maxHp * c.heal));
+          const canAfford = G.mp >= mpCost;
+          const needHeal = G.hp < maxHp;
+          const disabled = !canAfford || !needHeal;
+          const btnTxt = !needHeal ? 'HP 已滿' : !canAfford ? 'MP 不足' : `💚 回復 ${healAmt} HP`;
+          return `
+            <div class="card-item" style="display:flex;justify-content:space-between;align-items:center;gap:10px;border-color:#56c2a5;">
+              <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+                <canvas class="heal-comp-cvs" data-cid="${c.id}" width="64" height="64" style="width:44px;height:44px;image-rendering:pixelated;image-rendering:crisp-edges;background:#151126;border-radius:8px;flex-shrink:0;"></canvas>
+                <div style="min-width:0;">
+                  <div style="font-weight:800;font-size:13px;color:#fef08a;">${c.name} <span class="badge">${c.rarity}・${c.role}</span> <span class="badge">消耗 ${mpCost} MP</span></div>
+                  <div style="font-size:11px;color:var(--muted);margin-top:2px;">回復主角最大 HP 的 ${healPctNum}%（約 +${healAmt} HP）</div>
+                </div>
+              </div>
+              <button class="btn btn-green cast-comp-heal" data-cid="${c.id}" ${disabled ? 'disabled' : ''}>${btnTxt}</button>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    ` : `
+      <div class="card-item" style="text-align:center;color:var(--muted);padding:12px;">
+        目前出戰中的隨從沒有具備回血能力的夥伴。<br>
+        <span style="font-size:11px;">${ownedHealCompsCount > 0 ? `背包中有 ${ownedHealCompsCount} 隻具回血能力的隨從，請至「🐾 隨從夥伴」派駐出戰即可使用！` : '可透過召喚獲得小史萊姆、小妖精、小魔像、小狗或元素精靈等具回復能力的隨從。'}</span>
+      </div>
+    `}
+  `);
+
+  if (activeHealComps.length) startSgModalSpriteAnim('.heal-comp-cvs');
+
+  $('mClose').onclick = closeModal;
+  document.querySelectorAll('.cast-main-heal').forEach(btn => {
+    btn.onclick = () => {
+      const sk = SKILLS[btn.dataset.sid];
+      if (!sk) return;
+      const cost = getSkillCost(sk);
+      const mHp = maxHpForLv(G.level);
+      const mMp = maxMpForLv(G.level);
+      if (G.level < (sk.reqLv || 1)) return showToast(`尚未達到 Lv.${sk.reqLv}！`);
+      if (G.mp < cost) return showToast('💧 MP 不足！');
+      if (sk.healPct) {
+        if (G.hp >= mHp) return showToast('💚 HP 已是全滿狀態！');
+        G.mp -= cost;
+        const healAmt = Math.max(1, Math.round(mHp * sk.healPct));
+        const before = G.hp;
+        G.hp = Math.min(mHp, G.hp + healAmt);
+        AudioSys.sfxWin();
+        showToast(`💚 施放「${sk.name}」，回復 ${G.hp - before} HP！`);
+      } else if (sk.restoreMp) {
+        if (G.mp >= mMp) return showToast('💧 MP 已是全滿狀態！');
+        G.mp -= cost;
+        const mpAmt = Math.max(1, Math.round(mMp * sk.restoreMp));
+        const beforeMp = G.mp;
+        G.mp = Math.min(mMp, G.mp + mpAmt);
+        AudioSys.sfxWin();
+        showToast(`💧 施放「${sk.name}」，回復 ${G.mp - beforeMp} MP！`);
+      }
+      updateTopHud();
+      persist();
+      openHealSkillModal();
+    };
+  });
+
+  document.querySelectorAll('.cast-comp-heal').forEach(btn => {
+    btn.onclick = () => {
+      if (castCompanionOutHeal(btn.dataset.cid)) {
+        openHealSkillModal();
+      }
+    };
+  });
+}
+
+
+function openJobChangerModal() { openCharModal(); }
+
+function openCharModal() {
+  const cls = getClass();
+  const wep = getWeapon();
+  const canJobChange = G.level >= 30 && !G.hasJobChanged;
+  openModal(`
+    <div class="modal-header">
+      <h2>🎒 冒險者狀態、裝備與轉職</h2>
+      <button class="close-btn" id="mClose">✕</button>
+    </div>
+    <div class="grid-2" style="margin-bottom:10px;">
+      <div class="card-item">
+        <strong>${G.account.username}</strong>（${G.gender==='female'?'女':'男'}｜${cls.name}）<br>
+        等級：Lv.${G.level} / 100（EXP ${G.exp}/${expToNextLv(G.level)}）<br>
+        HP：${G.hp}/${maxHpForLv(G.level)}｜MP：${G.mp}/${maxMpForLv(G.level)}（每升1級皆+2）<br>
+        近戰：${getPlayerMelee()}｜遠程：${getPlayerRanged()}｜防禦：${getPlayerDef()}｜爆擊：${Math.round(cls.critBase*100)}%
+      </div>
+      <div class="card-item">
+        <strong>🛡️ 防具碎片強化</strong><br>
+        武器碎片：${G.shards.weapon}｜裝備碎片：${G.shards.armor}<br>
+        目前防具等級：Lv.${G.armorLv}<br>
+        <div style="font-size:11px;color:var(--muted);margin-top:4px;">※ 武器鍛造強化請至「🎒 背包」；武器碎片抽卡請至「🏪 商店」</div>
+        <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap;">
+          <button class="dg-btn" id="btnUpgArm">🛡️ 強化防具(3裝備碎片)</button>
+        </div>
+      </div>
+    </div>
+    <div class="card-item" style="margin-bottom:10px;">
+      <strong>⚔️ 武器庫（決定魔法遠程屬性：水/火/草/光/暗）</strong>
+      <div class="grid-2" style="margin-top:6px;max-height:110px;overflow-y:auto;">
+        ${G.weapons.map(w => `
+          <div class="card-item ${w.id === wep.id ? 'selected' : ''}" style="display:flex;justify-content:space-between;align-items:center;">
+            <div>
+              <div style="font-weight:700">${w.name}</div>
+              <div style="font-size:11px;color:var(--muted)">Lv.${w.level}｜攻+${w.atk}｜${elemById(w.element).icon}${elemById(w.element).name}</div>
+            </div>
+            <button class="dg-btn eq-wep-btn" data-id="${w.id}">${w.id===wep.id?'已裝備':'裝備'}</button>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+    <div class="card-item">
+      <strong>🌟 職業與轉職系統 ${G.hasJobChanged ? '<span style="color:#ffd885">(✅ 已完成 Lv.30 唯一轉職，無法再次更改)</span>' : (canJobChange ? '<span style="color:#7ef2c8">(🎉 已達 Lv.30！擁有一次轉職機會，請謹慎選擇)</span>' : '<span style="color:var(--muted)">(選定職業後不可切換，達 Lv.30 時可轉職一次)</span>')}</strong>
+      <div class="grid-3" style="margin-top:6px;">
+        ${Object.values(CLASSES).map(c => {
+          const isCur = c.id === G.classId;
+          const locked = isCur || !canJobChange;
+          const btnTxt = isCur ? '目前職業' : (G.hasJobChanged ? '已用完轉職' : (!canJobChange ? 'Lv.30 解鎖轉職' : '選擇轉職(限1次)'));
+          return `<div class="card-item ${isCur?'selected':''}" style="opacity:${(!isCur && !canJobChange)?0.52:1}">
+            <div style="font-weight:700">${c.name} ${c.tier===2?'(進階)':''}</div>
+            <div style="font-size:10px;color:var(--muted);margin:3px 0;">${c.desc}</div>
+            <button class="dg-btn chg-cls-btn" data-id="${c.id}" ${locked ? 'disabled' : ''}>${btnTxt}</button>
+          </div>`;
+        }).join('')}
+      </div>
+    </div>
+  `);
+  $('mClose').onclick = closeModal;
+  if ($('btnUseJobChangerChar')) $('btnUseJobChangerChar').onclick = () => { AudioSys.sfxClick(); openJobChangerModal(); };
+  $('btnUpgArm').onclick = () => {
+    if (G.shards.armor < 3) return showToast('裝備碎片不足（需要 3 個）');
+    G.shards.armor -= 3; G.armorLv++;
+    AudioSys.sfxChest(); persist(); showToast(`🛡️ 防具強化至 Lv.${G.armorLv}！`); openCharModal();
+  };
+  document.querySelectorAll('.eq-wep-btn').forEach(b => b.onclick = () => {
+    const tw = G.weapons.find(x => x.id === b.dataset.id);
+    const reason = getWeaponEquipBlockReason(tw);
+    if (reason) return showToast(`🔒 無法裝備此武器（${reason}）！`);
+    G.equippedWeaponId = b.dataset.id; persist(); openCharModal();
+  });
+  document.querySelectorAll('.chg-cls-btn').forEach(b => b.onclick = () => {
+    if (!canJobChange) return showToast('僅限角色達 Lv.30 時可進行一次轉職！');
+    const targetCls = CLASSES[b.dataset.id];
+    openModal(`
+      <div class="modal-header"><h2>🌟 確認 Lv.30 唯一轉職</h2><button class="close-btn" id="mClose">✕</button></div>
+      <p style="font-size:13px;line-height:1.5;">轉職機會<strong>僅有一次</strong>，選定後無法再更改職業！<br>確定要將職業轉職為 <strong style="color:var(--accent);font-size:15px;">「${targetCls.name}」</strong> 嗎？</p>
+      <div class="card-item" style="margin-bottom:12px;font-size:12px;color:var(--muted);">${targetCls.desc}</div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;">
+        <button class="btn" id="btnCancelJob">再考慮一下</button>
+        <button class="btn btn-primary" id="btnConfirmJob">✅ 確定轉職</button>
+      </div>
+    `);
+    $('mClose').onclick = $('btnCancelJob').onclick = () => openCharModal();
+    $('btnConfirmJob').onclick = () => {
+      G.classId = targetCls.id;
+      G.hasJobChanged = true;
+      if (!canClassEquipWeapon(G.classId, getWeapon())) {
+        let compat = G.weapons.find(w => canClassEquipWeapon(G.classId, w));
+        if (!compat) {
+          const fallbackStyle = ['mage','cleric','gunner'].includes(G.classId) ? (G.classId==='gunner'?'cannon':'staff') : 'sword';
+          compat = { id:'w_job_'+Date.now(), name: fallbackStyle==='cannon'?'見習魔導砲':fallbackStyle==='staff'?'見習木杖':'見習鐵劍', rarity:'普通', level:G.level, upgLv:0, atk:Math.round(8+G.level*2), element:'water', style:fallbackStyle, effect:'none' };
+          G.weapons.push(compat);
+        }
+        G.equippedWeaponId = compat.id;
+      }
+      AudioSys.sfxWin();
+      persist();
+      showToast(`🎉 轉職成功！已正式成為「${targetCls.name}」！`);
+      openCharModal();
+    };
+  });
+}
+
+/* Backpack Modal (Usable anytime in Dungeon or World: Potions, Weapons, Armors, 3 Accessory Slots) */
+function openBagModal(activeTab = 'items') {
+  const wep = getWeapon();
+  const arm = getArmor();
+  const mhp = maxHpForLv(G.level), mmp = maxMpForLv(G.level);
+  const effLabel = id => (WEAPON_EFFECTS.find(e => e.id === id) || WEAPON_EFFECTS[0]).label;
+  const bufLabel = id => (ARMOR_BUFFS.find(b => b.id === id) || ARMOR_BUFFS[0]).label;
+
+  openModal(`
+    <div class="modal-header">
+      <h2>🎒 冒險者背包（地下城隨時可用藥與換裝）</h2>
+      <button class="close-btn" id="mClose">✕</button>
+    </div>
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px;" class="card-item">
+      <canvas id="bagHeroPrev" width="64" height="96" style="width:52px;height:78px;image-rendering:pixelated;background:#161226;border:1px solid var(--border);border-radius:8px;flex-shrink:0;"></canvas>
+      <div style="font-size:12px;line-height:1.5;flex:1;">
+        <div><strong>${G.account.username}</strong>（${getClass().name} Lv.${G.level}）｜HP <strong style="color:#ff8a93">${G.hp}/${mhp}</strong>｜MP <strong style="color:#7cc0ff">${G.mp}/${mmp}</strong></div>
+        <div>⚔️ 武器：<strong>${wep.name}</strong>（攻+${wep.atk}｜${elemById(wep.element).icon}${elemById(wep.element).name}）</div>
+        <div>🛡️ 防具：<strong>${arm.name}</strong>（防+${arm.def}｜總防禦 ${getPlayerDef()}）</div>
+      </div>
+    </div>
+    <div style="display:flex;gap:5px;margin-bottom:10px;flex-wrap:wrap;">
+      <button class="skill-tab ${activeTab==='items'?'active':''}" id="bTabItems">🧪 藥水道具</button>
+      <button class="skill-tab ${activeTab==='weapons'?'active':''}" id="bTabWep">⚔️ 武器 (${G.weapons.length})</button>
+      <button class="skill-tab ${activeTab==='armors'?'active':''}" id="bTabArm">🛡️ 防具 (${G.armors.length})</button>
+      <button class="skill-tab ${activeTab==='acc'?'active':''}" id="bTabAcc">💍 裝飾品 3格 (${G.accessories.length})</button>
+    </div>
+    <div id="bagContent" style="max-height:250px;overflow-y:auto;"></div>
+  `);
+
+  const drawBagPrev = () => {
+    const c = $('bagHeroPrev').getContext('2d');
+    c.clearRect(0, 0, 64, 96);
+    drawHeroSprite(c, 0, 0, 2, G.gender, G.classId, 0, null, null, 'down');
+  };
+  drawBagPrev();
+
+  $('mClose').onclick = closeModal;
+  $('bTabItems').onclick = () => openBagModal('items');
+  $('bTabWep').onclick = () => openBagModal('weapons');
+  $('bTabArm').onclick = () => openBagModal('armors');
+  $('bTabAcc').onclick = () => openBagModal('acc');
+
+  const body = $('bagContent');
+  if (activeTab === 'items') {
+    body.innerHTML = `
+      <div class="grid-2">
+        <div class="card-item">
+          <strong>❤️ 回復藥水（持有 ${G.items.hpPot||0}）</strong>
+          <div style="font-size:11px;color:var(--muted);margin:4px 0;">立即恢復 40% 最大 HP。</div>
+          <button class="btn btn-green" id="btnUseHpBag" ${(G.items.hpPot||0)<=0 || G.hp>=mhp ? 'disabled' : ''}>飲用 (+40% HP)</button>
+        </div>
+        <div class="card-item">
+          <strong>💙 魔力藥水（持有 ${G.items.mpPot||0}）</strong>
+          <div style="font-size:11px;color:var(--muted);margin:4px 0;">立即恢復 40% 最大 MP。</div>
+          <button class="btn btn-primary" id="btnUseMpBag" ${(G.items.mpPot||0)<=0 || G.mp>=mmp ? 'disabled' : ''}>飲用 (+40% MP)</button>
+        </div>
+        <div class="card-item">
+          <strong>💖 高級回復藥水（持有 ${G.items.hiHpPot||0}）</strong>
+          <div style="font-size:11px;color:var(--muted);margin:4px 0;">立即恢復 80% 最大 HP。</div>
+          <button class="btn btn-green" id="btnUseHiHpBag" ${(G.items.hiHpPot||0)<=0 || G.hp>=mhp ? 'disabled' : ''}>飲用 (+80% HP)</button>
+        </div>
+        <div class="card-item">
+          <strong>💎 高級魔力藥水（持有 ${G.items.hiMpPot||0}）</strong>
+          <div style="font-size:11px;color:var(--muted);margin:4px 0;">立即恢復 80% 最大 MP。</div>
+          <button class="btn btn-primary" id="btnUseHiMpBag" ${(G.items.hiMpPot||0)<=0 || G.mp>=mmp ? 'disabled' : ''}>飲用 (+80% MP)</button>
+        </div>
+      </div>
+      <div class="card-item" style="margin-top:8px;font-size:12px;">
+        <strong>🧪 戰鬥強化道具：</strong>⚔️ 攻擊強化 ×${G.items.atkElixir||0}｜🛡️ 防禦強化 ×${G.items.defElixir||0}（於戰鬥「道具」中使用）<br><span style="color:#ffe49e;display:inline-block;margin-top:4px;">🔑 <strong>迷宮小鑰匙 ×${G.items.smallKey||0}</strong>（用於開啟迷宮中鎖上的鐵欄杆）</span>
+      </div>
+      <div class="card-item" style="margin-top:8px;">
+        <strong>✨ 各稀有度結晶碎片（可於商店兌換裝備）</strong>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px;font-size:12px;">
+          ${RARITIES.map(r => `<span style="color:${r.color};font-weight:700;display:inline-flex;align-items:center;gap:4px;">${shardIconHtml(r.id, 18)}${r.name}碎片：${G.shardsByRarity[r.id] || 0}</span>`).join('')}
+        </div>
+      </div>
+
+    `;
+
+    $('btnUseHpBag').onclick = () => {
+      if ((G.items.hpPot||0) <= 0) return;
+      G.items.hpPot--; const h = Math.round(mhp * 0.4); G.hp = Math.min(mhp, G.hp + h);
+      AudioSys.sfxHeal(); persist(); showToast(`❤️ 回復 ${h} HP！`); openBagModal('items');
+    };
+    $('btnUseMpBag').onclick = () => {
+      if ((G.items.mpPot||0) <= 0) return;
+      G.items.mpPot--; const m = Math.round(mmp * 0.4); G.mp = Math.min(mmp, G.mp + m);
+      AudioSys.sfxHeal(); persist(); showToast(`💙 回復 ${m} MP！`); openBagModal('items');
+    };
+    $('btnUseHiHpBag').onclick = () => {
+      if ((G.items.hiHpPot||0) <= 0) return;
+      G.items.hiHpPot--; const h = Math.round(mhp * 0.8); G.hp = Math.min(mhp, G.hp + h);
+      AudioSys.sfxHeal(); persist(); showToast(`💖 大幅回復 ${h} HP！`); openBagModal('items');
+    };
+    $('btnUseHiMpBag').onclick = () => {
+      if ((G.items.hiMpPot||0) <= 0) return;
+      G.items.hiMpPot--; const m = Math.round(mmp * 0.8); G.mp = Math.min(mmp, G.mp + m);
+      AudioSys.sfxHeal(); persist(); showToast(`💎 大幅回復 ${m} MP！`); openBagModal('items');
+    };
+  } else if (activeTab === 'weapons') {
+    body.innerHTML = `
+      <div class="card-item" style="margin-bottom:8px;border-color:var(--accent);background:#241c38;font-size:12px;line-height:1.5;">
+        <div>🔨 <strong>背包專屬武器鍛造強化</strong>｜持有武器碎片：<strong style="color:#ffe066;font-size:14px;">${G.shards.weapon}</strong> 個</div>
+        <div style="font-size:11px;color:var(--muted);">等比強化難度（普通2／精良4／稀有8／史詩16／傳說32，每階 ×1.5）；可勾選多把未裝備武器進行批量丟棄。</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;align-items:center;">
+          <button class="dg-btn" id="btnWepSelAll">☑️ 全選未裝備</button>
+          <button class="dg-btn" id="btnWepSelCommon">☑️ 全選普通</button>
+          <button class="dg-btn" id="btnWepBatchDrop" disabled style="background:#4a2030;border-color:#ff6b78;color:#ffd0d5;">🗑️ 批量丟棄已選 (0)</button>
+        </div>
+      </div>
+      <div class="grid-2">${G.weapons.map(w => {
+      const rCol = rarityByName(w.rarity).color;
+      const uLv = w.upgLv || 0;
+      const uCost = getWeaponUpgradeCost(w);
+      const uGain = getWeaponUpgradeGain(w);
+      const blockReason = getWeaponEquipBlockReason(w);
+      const canEq = !blockReason;
+      const isEq = w.id === wep.id;
+      return `<div class="card-item ${isEq?'selected':''}" style="display:flex;gap:8px;align-items:flex-start;opacity:${canEq?1:0.72};">
+        ${!isEq ? `<input type="checkbox" class="bag-wep-chk" data-id="${w.id}" data-rar="${w.rarity}" style="width:18px;height:18px;margin-top:10px;accent-color:#ff6b78;cursor:pointer;flex-shrink:0;">` : ''}
+        ${equipIconHtml(w, 'weapon', 40)}
+        <div style="flex:1;min-width:0;">
+          <div style="font-weight:700;color:${rCol}">${w.name}${uLv > 0 ? ` <span style="color:#ffe066;">+${uLv}</span>` : ''} <span class="badge">${weaponRangeLabel(w)}｜${w.rarity}｜Lv.${w.level}</span></div>
+          <div style="font-size:11px;color:var(--muted);margin:3px 0;">攻+${w.atk}｜${elemById(w.element).icon}${elemById(w.element).name}｜${effLabel(w.effect)}</div>
+          <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:4px;">
+            <button class="dg-btn bag-eq-wep" data-id="${w.id}" ${(isEq || !canEq)?'disabled':''}>${isEq?'✅ 裝備中':(!canEq?`🔒 ${blockReason}`:'裝備')}</button>
+            <button class="dg-btn bag-upg-wep" data-id="${w.id}" ${G.shards.weapon < uCost ? 'disabled' : ''} style="background:#263c52;border-color:#5dade2;color:#cfeaff;">🔨 鍛造強化 +${uGain}攻 (${uCost}碎片)</button>
+            ${!isEq ? `<button class="dg-btn bag-drop-wep" data-id="${w.id}" style="background:#4a2030;border-color:#ff6b78;color:#ffd0d5;">🗑️ 丟棄</button>` : ''}
+          </div>
+        </div>
+      </div>`;
+    }).join('')}</div>`;
+    body.querySelectorAll('.bag-eq-wep').forEach(b => b.onclick = () => {
+      const tw = G.weapons.find(x => x.id === b.dataset.id);
+      const reason = getWeaponEquipBlockReason(tw);
+      if (reason) return showToast(`🔒 無法裝備此武器（${reason}）！`);
+      G.equippedWeaponId = b.dataset.id; AudioSys.sfxClick(); persist(); openBagModal('weapons');
+    });
+    body.querySelectorAll('.bag-drop-wep').forEach(b => b.onclick = () => {
+      if (b.dataset.id === G.equippedWeaponId) return showToast('無法丟棄裝備中的武器！');
+      const tw = G.weapons.find(x => x.id === b.dataset.id);
+      G.weapons = G.weapons.filter(x => x.id !== b.dataset.id);
+      AudioSys.sfxClick(); persist();
+      showToast(`🗑️ 已丟棄「${tw ? tw.name : '武器'}」（欲換金幣可至商店售出）`);
+      openBagModal('weapons');
+    });
+    body.querySelectorAll('.bag-upg-wep').forEach(b => b.onclick = () => {
+      const target = G.weapons.find(x => x.id === b.dataset.id);
+      if (!target) return;
+      const cost = getWeaponUpgradeCost(target);
+      if (G.shards.weapon < cost) return showToast(`武器碎片不足（需要 ${cost} 個）！`);
+      const gain = getWeaponUpgradeGain(target);
+      G.shards.weapon -= cost;
+      target.upgLv = (target.upgLv || 0) + 1;
+      target.atk += gain;
+      AudioSys.sfxChest(); persist();
+      showToast(`🔨 「${target.name}」強化至 +${target.upgLv}（攻擊力 +${gain}）！`);
+      openBagModal('weapons');
+    });
+    const syncWepBatchBtn = () => {
+      const chks = [...body.querySelectorAll('.bag-wep-chk:checked')];
+      const b = $('btnWepBatchDrop');
+      if (b) { b.disabled = chks.length === 0; b.textContent = `🗑️ 批量丟棄已選 (${chks.length})`; }
+    };
+    body.querySelectorAll('.bag-wep-chk').forEach(c => c.onchange = syncWepBatchBtn);
+    if ($('btnWepSelAll')) $('btnWepSelAll').onclick = () => {
+      const chks = [...body.querySelectorAll('.bag-wep-chk')];
+      const allChecked = chks.length > 0 && chks.every(c => c.checked);
+      chks.forEach(c => c.checked = !allChecked);
+      syncWepBatchBtn();
+    };
+    if ($('btnWepSelCommon')) $('btnWepSelCommon').onclick = () => {
+      body.querySelectorAll('.bag-wep-chk').forEach(c => { c.checked = (c.dataset.rar === '普通'); });
+      syncWepBatchBtn();
+    };
+    if ($('btnWepBatchDrop')) $('btnWepBatchDrop').onclick = () => {
+      const ids = [...body.querySelectorAll('.bag-wep-chk:checked')].map(c => c.dataset.id).filter(id => id !== G.equippedWeaponId);
+      if (!ids.length) return;
+      G.weapons = G.weapons.filter(w => !ids.includes(w.id));
+      AudioSys.sfxClick(); persist();
+      showToast(`🗑️ 已批量丟棄 ${ids.length} 把武器！`);
+      openBagModal('weapons');
+    };
+  } else if (activeTab === 'armors') {
+    body.innerHTML = `
+      <div class="card-item" style="margin-bottom:8px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+        <button class="dg-btn" id="btnArmSelAll">☑️ 全選未穿著</button>
+        <button class="dg-btn" id="btnArmBatchDrop" disabled style="background:#4a2030;border-color:#ff6b78;color:#ffd0d5;">🗑️ 批量丟棄已選 (0)</button>
+      </div>
+      <div class="grid-2">${G.armors.map(a => {
+      const rCol = rarityByName(a.rarity).color;
+      const isEq = a.id === arm.id;
+      return `<div class="card-item ${isEq?'selected':''}" style="display:flex;gap:8px;align-items:flex-start;">
+        ${!isEq ? `<input type="checkbox" class="bag-arm-chk" data-id="${a.id}" style="width:18px;height:18px;margin-top:10px;accent-color:#ff6b78;cursor:pointer;flex-shrink:0;">` : ''}
+        ${equipIconHtml(a, 'armor', 40)}
+        <div style="flex:1;min-width:0;">
+          <div style="font-weight:700;color:${rCol}">${a.name} <span class="badge">${a.rarity}</span></div>
+          <div style="font-size:11px;color:var(--muted);margin:3px 0;">防+${a.def}｜${bufLabel(a.defBuff)}</div>
+          <div style="display:flex;gap:5px;flex-wrap:wrap;">
+            <button class="dg-btn bag-eq-arm" data-id="${a.id}" ${isEq?'disabled':''}>${isEq?'✅ 穿著中':'換穿'}</button>
+            ${!isEq ? `<button class="dg-btn bag-drop-arm" data-id="${a.id}" style="background:#4a2030;border-color:#ff6b78;color:#ffd0d5;">🗑️ 丟棄</button>` : ''}
+          </div>
+        </div>
+      </div>`;
+    }).join('')}</div>`;
+    const syncArmBatchBtn = () => {
+      const chks = [...body.querySelectorAll('.bag-arm-chk:checked')];
+      const b = $('btnArmBatchDrop');
+      if (b) { b.disabled = chks.length === 0; b.textContent = `🗑️ 批量丟棄已選 (${chks.length})`; }
+    };
+    body.querySelectorAll('.bag-arm-chk').forEach(c => c.onchange = syncArmBatchBtn);
+    if ($('btnArmSelAll')) $('btnArmSelAll').onclick = () => {
+      const chks = [...body.querySelectorAll('.bag-arm-chk')];
+      const allChecked = chks.length > 0 && chks.every(c => c.checked);
+      chks.forEach(c => c.checked = !allChecked);
+      syncArmBatchBtn();
+    };
+    if ($('btnArmBatchDrop')) $('btnArmBatchDrop').onclick = () => {
+      const ids = [...body.querySelectorAll('.bag-arm-chk:checked')].map(c => c.dataset.id).filter(id => id !== G.equippedArmorId);
+      if (!ids.length) return;
+      G.armors = G.armors.filter(a => !ids.includes(a.id));
+      AudioSys.sfxClick(); persist();
+      showToast(`🗑️ 已批量丟棄 ${ids.length} 件防具！`);
+      openBagModal('armors');
+    };
+    body.querySelectorAll('.bag-eq-arm').forEach(b => b.onclick = () => {
+      G.equippedArmorId = b.dataset.id; AudioSys.sfxClick(); persist(); openBagModal('armors');
+    });
+    body.querySelectorAll('.bag-drop-arm').forEach(b => b.onclick = () => {
+      if (b.dataset.id === G.equippedArmorId) return showToast('無法丟棄穿著中的防具！');
+      const ta = G.armors.find(x => x.id === b.dataset.id);
+      G.armors = G.armors.filter(x => x.id !== b.dataset.id);
+      AudioSys.sfxClick(); persist();
+      showToast(`🗑️ 已丟棄「${ta ? ta.name : '防具'}」`);
+      openBagModal('armors');
+    });
+  } else if (activeTab === 'acc') {
+    let pickedAccId = window._pickedAccId || null;
+    if (pickedAccId && !G.accessories.find(x => x.id === pickedAccId)) pickedAccId = null;
+    const pickedObj = G.accessories.find(x => x.id === pickedAccId);
+
+    const hintHtml = pickedObj
+      ? `<div class="card-item selected" style="margin-bottom:8px;border-color:#56c2a5;background:#1d3b32;font-size:12px;">
+          ✨ 已選取 <strong>${pickedObj.name}</strong> — 請直接<strong>點擊上方「飾品格 1 / 2 / 3」</strong>完成裝備！
+        </div>`
+      : `<div style="font-size:11px;color:var(--muted);margin-bottom:6px;">💡 操作方式：先點擊下方想穿戴的裝飾品，再點擊上方任一飾品欄位即可裝備（直接點已裝備欄位可卸下）。</div>`;
+
+    const slotsHtml = [0,1,2].map(si => {
+      const aid = G.equippedAccessories[si];
+      const a = G.accessories.find(x => x.id === aid);
+      const pulseStyle = pickedObj ? 'border:2px dashed #56c2a5;cursor:pointer;' : 'cursor:pointer;';
+      return `<div class="card-item acc-slot-card ${a?'selected':''}" data-slot="${si}" style="${pulseStyle}">
+        <div style="font-size:11px;color:var(--accent);font-weight:700;display:flex;justify-content:space-between;">
+          <span>💍 飾品格 ${si + 1}</span>
+          ${pickedObj ? '<span style="color:#7ef2c8;">點此放入</span>' : (a ? '<span style="color:#ff9aa2;">點此卸下</span>' : '')}
+        </div>
+        ${a ? `<div style="font-weight:700;color:${rarityByName(a.rarity).color};margin-top:2px;">${a.name} (${a.rarity})</div>
+          <div style="font-size:10px;color:var(--muted);margin-top:2px;">${a.affixes.map(f=>`${f.label}+${f.val}${f.unit}`).join('、')}</div>`
+          : `<div style="font-size:11px;color:var(--muted);margin-top:6px;">空欄位</div>`}
+      </div>`;
+    }).join('');
+
+    const listHtml = G.accessories.length === 0
+      ? `<div class="card-item" style="margin-top:8px;color:var(--muted);">尚未獲得裝飾品。開啟地下城寶箱並答題升級即可隨機取得帶詞條的裝飾品！</div>`
+      : `<div class="card-item" style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+          <button class="dg-btn" id="btnAccSelAll">☑️ 全選未裝備</button>
+          <button class="dg-btn" id="btnAccSelCommon">☑️ 全選普通</button>
+          <button class="dg-btn" id="btnAccBatchDrop" disabled style="background:#4a2030;border-color:#ff6b78;color:#ffd0d5;">🗑️ 批量丟棄已選 (0)</button>
+        </div>
+        <div class="grid-2" style="margin-top:8px;">${G.accessories.map(a => {
+          const eqIdx = G.equippedAccessories.indexOf(a.id);
+          const isPicked = a.id === pickedAccId;
+          return `<div class="card-item acc-pick-card ${isPicked?'selected':''}" data-id="${a.id}" style="cursor:pointer;${isPicked?'border:2px solid #56c2a5;background:#263d3a;':''}">
+            <div style="font-weight:700;color:${rarityByName(a.rarity).color};display:flex;justify-content:space-between;align-items:center;gap:6px;">
+              <span style="display:flex;align-items:center;gap:5px;">
+                ${eqIdx < 0 ? `<input type="checkbox" class="bag-acc-chk" data-id="${a.id}" data-rar="${a.rarity}" style="width:17px;height:17px;accent-color:#ff6b78;cursor:pointer;flex-shrink:0;">` : ''}
+                <span>${a.name} <span class="badge">${a.rarity}</span></span>
+              </span>
+              ${eqIdx >= 0 ? `<span class="badge" style="background:#1f5c47;color:#a7f3dc;">格${eqIdx+1}裝備中</span>` : (isPicked ? '<span class="badge" style="background:#d99626;color:#171224;">已選取</span>' : '')}
+            </div>
+            <div style="font-size:11px;color:var(--muted);margin-top:4px;">${a.affixes.map(f=>`${f.label}+${f.val}${f.unit}`).join('｜')}</div>
+            ${eqIdx < 0 ? `<div style="margin-top:5px;"><button class="dg-btn bag-drop-acc" data-id="${a.id}" style="background:#4a2030;border-color:#ff6b78;color:#ffd0d5;font-size:10px;padding:3px 7px;">🗑️ 丟棄</button></div>` : ''}
+          </div>`;
+        }).join('')}</div>`;
+
+    body.innerHTML = `${hintHtml}<div class="grid-3">${slotsHtml}</div>${listHtml}`;
+
+    const syncAccBatchBtn = () => {
+      const chks = [...body.querySelectorAll('.bag-acc-chk:checked')];
+      const b = $('btnAccBatchDrop');
+      if (b) { b.disabled = chks.length === 0; b.textContent = `🗑️ 批量丟棄已選 (${chks.length})`; }
+    };
+    body.querySelectorAll('.bag-acc-chk').forEach(c => {
+      c.onclick = (e) => e.stopPropagation();
+      c.onchange = syncAccBatchBtn;
+    });
+    if ($('btnAccSelAll')) $('btnAccSelAll').onclick = () => {
+      const chks = [...body.querySelectorAll('.bag-acc-chk')];
+      const allChecked = chks.length > 0 && chks.every(c => c.checked);
+      chks.forEach(c => c.checked = !allChecked);
+      syncAccBatchBtn();
+    };
+    if ($('btnAccSelCommon')) $('btnAccSelCommon').onclick = () => {
+      body.querySelectorAll('.bag-acc-chk').forEach(c => { c.checked = (c.dataset.rar === '普通'); });
+      syncAccBatchBtn();
+    };
+    if ($('btnAccBatchDrop')) $('btnAccBatchDrop').onclick = () => {
+      const ids = [...body.querySelectorAll('.bag-acc-chk:checked')].map(c => c.dataset.id).filter(id => !G.equippedAccessories.includes(id));
+      if (!ids.length) return;
+      G.accessories = G.accessories.filter(a => !ids.includes(a.id));
+      if (ids.includes(window._pickedAccId)) window._pickedAccId = null;
+      AudioSys.sfxClick(); persist();
+      showToast(`🗑️ 已批量丟棄 ${ids.length} 件裝飾品！`);
+      openBagModal('acc');
+    };
+    body.querySelectorAll('.bag-drop-acc').forEach(btn => btn.onclick = (e) => {
+      e.stopPropagation();
+      const aid = btn.dataset.id;
+      if (G.equippedAccessories.includes(aid)) return showToast('請先卸下裝飾品再丟棄！');
+      const ta = G.accessories.find(x => x.id === aid);
+      G.accessories = G.accessories.filter(x => x.id !== aid);
+      if (window._pickedAccId === aid) window._pickedAccId = null;
+      AudioSys.sfxClick(); persist();
+      showToast(`🗑️ 已丟棄「${ta ? ta.name : '裝飾品'}」（欲換金幣可至商店售出）`);
+      openBagModal('acc');
+    });
+    body.querySelectorAll('.acc-pick-card').forEach(el => el.onclick = () => {
+      window._pickedAccId = (window._pickedAccId === el.dataset.id) ? null : el.dataset.id;
+      AudioSys.sfxClick();
+      openBagModal('acc');
+    });
+    body.querySelectorAll('.acc-slot-card').forEach(el => el.onclick = () => {
+      const si = Number(el.dataset.slot);
+      if (window._pickedAccId) {
+        // Remove from any other slot first so no duplicates
+        G.equippedAccessories = G.equippedAccessories.map(x => x === window._pickedAccId ? null : x);
+        G.equippedAccessories[si] = window._pickedAccId;
+        window._pickedAccId = null;
+        AudioSys.sfxChest();
+        persist();
+        showToast(`💍 已裝備至飾品格 ${si + 1}！`);
+        openBagModal('acc');
+      } else if (G.equippedAccessories[si]) {
+        G.equippedAccessories[si] = null;
+        G.hp = Math.min(G.hp, maxHpForLv(G.level)); G.mp = Math.min(G.mp, maxMpForLv(G.level));
+        AudioSys.sfxClick();
+        persist();
+        showToast(`已卸下飾品格 ${si + 1} 的裝飾品`);
+        openBagModal('acc');
+      }
+    });
+  }
+}
+
+function canUseShop() {
+  return MODE === 'world' || (MODE === 'dungeon' && DG && DG.floor === 1);
+}
+
+/* Equipment & Potion Shop Modal (World Map & Dungeon 1F Only; Cute Shopkeeper NPC 蜜莉亞; MP Potion = 2x HP Potion) */
+function openShopModal(tab = 'hub') {
+  if (!canUseShop()) {
+    return showToast('🏪 商店僅限於「大地圖」或「地下城 1F」使用！');
+  }
+  const effLabel = id => (WEAPON_EFFECTS.find(e => e.id === id) || WEAPON_EFFECTS[0]).label;
+  const bufLabel = id => (ARMOR_BUFFS.find(b => b.id === id) || ARMOR_BUFFS[0]).label;
+  const greeting = MODE === 'dungeon'
+    ? '「呼～我在地下城一樓入口等你喔！往深層前進前記得先補滿藥水或換上新裝備！」'
+    : '「歡迎光臨蜜莉亞的蒸氣工坊雜貨鋪♪ 請選擇下方四個櫃檯挑選裝備、道具或召喚隨從！」';
+  const gearIcon = (c1 = '#f5d487') => `<svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true" style="flex-shrink:0;"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zm9.4 4.8v-2.6l-2.3-.4a7.4 7.4 0 0 0-.7-1.7l1.3-1.9-1.8-1.8-1.9 1.3a7.4 7.4 0 0 0-1.7-.7L13.3 2.6h-2.6l-.4 2.3a7.4 7.4 0 0 0-1.7.7L6.7 4.3 4.9 6.1 6.2 8a7.4 7.4 0 0 0-.7 1.7l-2.3.4v2.6l2.3.4c.2.6.4 1.2.7 1.7l-1.3 1.9 1.8 1.8 1.9-1.3c.5.3 1.1.5 1.7.7l.4 2.3h2.6l.4-2.3c.6-.2 1.2-.4 1.7-.7l1.9 1.3 1.8-1.8-1.3-1.9c.3-.5.5-1.1.7-1.7l2.3-.4z" fill="${c1}" stroke="#24160e" stroke-width="1.2"/></svg>`;
+
+  const isWepCat = (tab === 'weapons' || tab === 'wepGacha');
+  const isArmCat = (tab === 'armors');
+  const subNavHtml = tab === 'hub' ? '' : `
+    <div style="display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap;align-items:center;">
+      <button class="btn" id="sBtnBackHub" style="padding:5px 10px;font-size:12px;">← 返回商店首頁</button>
+      ${isWepCat ? `
+        <button class="skill-tab ${tab==='weapons'?'active':''}" id="sTabWep">⚔️ 武器購買</button>
+        <button class="skill-tab ${tab==='wepGacha'?'active':''}" id="sTabWepGacha">🎲 武器碎片抽卡</button>
+        <button class="skill-tab" id="sTabSell">💰 裝備售出</button>
+      ` : isArmCat ? `
+        <button class="skill-tab active" id="sTabArm">🛡️ 防具購買</button>
+        <button class="skill-tab" id="sTabSell">💰 裝備售出</button>
+      ` : tab === 'sell' ? `
+        <button class="skill-tab active" id="sTabSell">💰 裝備售出</button>
+      ` : ''}
+    </div>`;
+
+  openModal(`
+    <div class="modal-header">
+      <h2>⚙️ 蜜莉亞的蒸氣工坊雜貨鋪</h2>
+      <button class="close-btn" id="mClose">✕</button>
+    </div>
+    <div class="card-item" style="display:flex;align-items:center;gap:12px;margin-bottom:8px;border-color:var(--accent);background:#2e1d13;">
+      <img src="${SHOPKEEPER_IMG}" alt="商店老闆娘蜜莉亞" style="width:70px;height:70px;border-radius:10px;border:2px solid var(--accent);object-fit:cover;flex-shrink:0;">
+      <div style="font-size:12px;line-height:1.5;">
+        <div style="font-weight:700;color:#ffe08a;font-size:13px;">🔔 商店老闆娘・蜜莉亞</div>
+        <div style="color:#f5effa;margin-top:2px;">${greeting}</div>
+      </div>
+    </div>
+    <div class="card-item" style="margin-bottom:8px;font-size:12px;">
+      <svg viewBox="0 0 16 16" width="15" height="15" style="vertical-align:-2px;image-rendering:pixelated;flex-shrink:0;" aria-hidden="true"><rect x="5" y="1" width="6" height="1" fill="#2a1e36"/><rect x="3" y="2" width="2" height="1" fill="#2a1e36"/><rect x="11" y="2" width="2" height="1" fill="#2a1e36"/><rect x="2" y="3" width="1" height="2" fill="#2a1e36"/><rect x="13" y="3" width="1" height="2" fill="#2a1e36"/><rect x="1" y="5" width="1" height="6" fill="#2a1e36"/><rect x="14" y="5" width="1" height="6" fill="#2a1e36"/><rect x="2" y="11" width="1" height="2" fill="#2a1e36"/><rect x="13" y="11" width="1" height="2" fill="#2a1e36"/><rect x="3" y="13" width="2" height="1" fill="#2a1e36"/><rect x="11" y="13" width="2" height="1" fill="#2a1e36"/><rect x="5" y="14" width="6" height="1" fill="#2a1e36"/><rect x="5" y="2" width="6" height="12" fill="#f2b824"/><rect x="3" y="3" width="10" height="10" fill="#f2b824"/><rect x="2" y="5" width="12" height="6" fill="#f2b824"/><rect x="5" y="2" width="5" height="2" fill="#fff3a1"/><rect x="3" y="3" width="3" height="3" fill="#fff3a1"/><rect x="2" y="5" width="2" height="3" fill="#ffe066"/><rect x="5" y="12" width="6" height="2" fill="#b87314"/><rect x="11" y="10" width="2" height="3" fill="#b87314"/><rect x="12" y="6" width="2" height="5" fill="#d48c1c"/><rect x="6" y="4" width="4" height="8" fill="#ffe878"/><rect x="7" y="5" width="2" height="6" fill="#c97d12"/><rect x="7" y="5" width="1" height="4" fill="#fff7c2"/></svg> 金幣：<strong>${G.gold}</strong>｜${RARITIES.map(r => `<span style="color:${r.color};display:inline-flex;align-items:center;gap:2px;">${shardIconHtml(r.id, 15)}${r.name}:${G.shardsByRarity[r.id]||0}</span>`).join(' ')}
+    </div>
+    ${subNavHtml}
+    <div id="shopBody" style="max-height:260px;overflow-y:auto;"></div>
+  `);
+  $('mClose').onclick = closeModal;
+  if ($('sBtnBackHub')) $('sBtnBackHub').onclick = () => openShopModal('hub');
+  if ($('sTabWep')) $('sTabWep').onclick = () => openShopModal('weapons');
+  if ($('sTabWepGacha')) $('sTabWepGacha').onclick = () => openShopModal('wepGacha');
+  if ($('sTabArm')) $('sTabArm').onclick = () => openShopModal('armors');
+  if ($('sTabSell')) $('sTabSell').onclick = () => openShopModal('sell');
+
+  const body = $('shopBody');
+  if (tab === 'hub') {
+    body.innerHTML = `
+      <div class="shop-hub-grid">
+        <button class="shop-cat-btn cat-weapon" id="hubBtnWeapon" type="button">
+          ${gearIcon('#f5b79c')}
+          <div class="shop-cat-title">⚔️ 武器</div>
+          <div class="shop-cat-sub">購買各級神兵・武器碎片抽卡・裝備售出</div>
+        </button>
+        <button class="shop-cat-btn cat-armor" id="hubBtnArmor" type="button">
+          ${gearIcon('#9cc8f5')}
+          <div class="shop-cat-title">🛡️ 防具</div>
+          <div class="shop-cat-sub">購買職業護甲與披風・防具售出</div>
+        </button>
+        <button class="shop-cat-btn cat-item" id="hubBtnItem" type="button">
+          ${gearIcon('#9ae6bd')}
+          <div class="shop-cat-title">🧰 道具</div>
+          <div class="shop-cat-sub">回復藥水・攻防強化齒輪裝置</div>
+        </button>
+        <button class="shop-cat-btn cat-comp" id="hubBtnComp" type="button">
+          ${gearIcon('#bce8ff')}
+          <div class="shop-cat-title">🌟 隨從</div>
+          <div class="shop-cat-sub">召喚券與金幣抽取異世界夥伴</div>
+        </button>
+      </div>
+    `;
+    $('hubBtnWeapon').onclick = () => { AudioSys.sfxClick(); openShopModal('weapons'); };
+    $('hubBtnArmor').onclick = () => { AudioSys.sfxClick(); openShopModal('armors'); };
+    $('hubBtnItem').onclick = () => { AudioSys.sfxClick(); openShopModal('potions'); };
+    $('hubBtnComp').onclick = () => { AudioSys.sfxClick(); openShopModal('gacha'); };
+  } else if (tab === 'sell') {
+    const sellWeps = G.weapons.filter(w => w.id !== G.equippedWeaponId);
+    const sellArms = G.armors.filter(a => a.id !== G.equippedArmorId);
+    const sellAccs = G.accessories.filter(a => !G.equippedAccessories.includes(a.id));
+    body.innerHTML = `
+      <div class="card-item" style="margin-bottom:8px;border-color:var(--accent);font-size:12px;">
+        <div>💰 <strong>蜜莉亞批量裝備收購</strong>（等差收購價：普通 20｜精良 40｜稀有 60｜史詩 80｜傳說 100 金幣）</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;align-items:center;">
+          <button class="dg-btn" id="btnSellSelAll">☑️ 全選全部</button>
+          <button class="dg-btn" id="btnSellSelCommon">☑️ 全選普通</button>
+          <button class="dg-btn" id="btnBatchSellExec" disabled style="background:#5c4318;border-color:var(--accent);color:#ffe6a3;">💰 批量售出已選 (0件｜+0金幣)</button>
+        </div>
+      </div>
+      <div style="font-weight:700;font-size:12px;color:#ffe08a;margin:6px 0;">⚔️ 可售出武器 (${sellWeps.length})</div>
+      ${sellWeps.length === 0 ? '<div class="card-item" style="font-size:11px;color:var(--muted);">沒有未裝備的武器可售出。</div>' : `<div class="grid-2">${sellWeps.map(w => {
+        const price = getWeaponSellPrice(w);
+        const rCol = rarityByName(w.rarity).color;
+        return `<div class="card-item" style="display:flex;gap:8px;align-items:center;">
+          <input type="checkbox" class="sell-batch-chk" data-kind="wep" data-id="${w.id}" data-price="${price}" data-rar="${w.rarity}" style="width:18px;height:18px;accent-color:#f2b749;cursor:pointer;flex-shrink:0;">
+          ${equipIconHtml(w, 'weapon', 34)}
+          <div style="flex:1;min-width:0;">
+            <div style="font-weight:700;color:${rCol};font-size:12px;">${w.name}${w.upgLv>0?` +${w.upgLv}`:''} <span class="badge">${w.rarity}</span></div>
+            <div style="font-size:10px;color:var(--muted);">Lv.${w.level}｜攻+${w.atk}｜${weaponRangeLabel(w)}</div>
+            <button class="dg-btn sell-wep-btn" data-id="${w.id}" style="margin-top:4px;background:#5c4318;border-color:var(--accent);color:#ffe6a3;">售出 +${price}</button>
+          </div>
+        </div>`;
+      }).join('')}</div>`}
+      <div style="font-weight:700;font-size:12px;color:#ffe08a;margin:10px 0 6px;">🛡️ 可售出防具 (${sellArms.length})</div>
+      ${sellArms.length === 0 ? '<div class="card-item" style="font-size:11px;color:var(--muted);">沒有未穿著的防具可售出。</div>' : `<div class="grid-2">${sellArms.map(a => {
+        const price = getArmorSellPrice(a);
+        const rCol = rarityByName(a.rarity).color;
+        return `<div class="card-item" style="display:flex;gap:8px;align-items:center;">
+          <input type="checkbox" class="sell-batch-chk" data-kind="arm" data-id="${a.id}" data-price="${price}" data-rar="${a.rarity}" style="width:18px;height:18px;accent-color:#f2b749;cursor:pointer;flex-shrink:0;">
+          ${equipIconHtml(a, 'armor', 36)}
+          <div style="flex:1;min-width:0;">
+            <div style="font-weight:700;color:${rCol};font-size:12px;">${a.name} <span class="badge">${a.rarity}</span></div>
+            <div style="font-size:10px;color:var(--muted);">防+${a.def}</div>
+            <button class="dg-btn sell-arm-btn" data-id="${a.id}" style="margin-top:4px;background:#5c4318;border-color:var(--accent);color:#ffe6a3;">售出 +${price}</button>
+          </div>
+        </div>`;
+      }).join('')}</div>`}
+      <div style="font-weight:700;font-size:12px;color:#ffe08a;margin:10px 0 6px;">💍 可售出裝飾品 (${sellAccs.length})</div>
+      ${sellAccs.length === 0 ? '<div class="card-item" style="font-size:11px;color:var(--muted);">沒有未裝備的裝飾品可售出。</div>' : `<div class="grid-2">${sellAccs.map(a => {
+        const price = getAccSellPrice(a);
+        const rCol = rarityByName(a.rarity).color;
+        return `<div class="card-item" style="display:flex;gap:8px;align-items:center;">
+          <input type="checkbox" class="sell-batch-chk" data-kind="acc" data-id="${a.id}" data-price="${price}" data-rar="${a.rarity}" style="width:18px;height:18px;accent-color:#f2b749;cursor:pointer;flex-shrink:0;">
+          <div style="flex:1;min-width:0;">
+            <div style="font-weight:700;color:${rCol};font-size:12px;">${a.name} <span class="badge">${a.rarity}</span></div>
+            <div style="font-size:10px;color:var(--muted);margin:3px 0;">${a.affixes.map(f=>`${f.label}+${f.val}${f.unit}`).join('｜')}</div>
+            <button class="dg-btn sell-acc-btn" data-id="${a.id}" style="background:#5c4318;border-color:var(--accent);color:#ffe6a3;">售出 +${price}</button>
+          </div>
+        </div>`;
+      }).join('')}</div>`}
+    `;
+    const syncSellBatchBtn = () => {
+      const chks = [...body.querySelectorAll('.sell-batch-chk:checked')];
+      const total = chks.reduce((s, c) => s + Number(c.dataset.price || 0), 0);
+      const b = $('btnBatchSellExec');
+      if (b) { b.disabled = chks.length === 0; b.textContent = `💰 批量售出已選 (${chks.length}件｜+${total}金幣)`; }
+    };
+    body.querySelectorAll('.sell-batch-chk').forEach(c => c.onchange = syncSellBatchBtn);
+    if ($('btnSellSelAll')) $('btnSellSelAll').onclick = () => {
+      const chks = [...body.querySelectorAll('.sell-batch-chk')];
+      const allChecked = chks.length > 0 && chks.every(c => c.checked);
+      chks.forEach(c => c.checked = !allChecked);
+      syncSellBatchBtn();
+    };
+    if ($('btnSellSelCommon')) $('btnSellSelCommon').onclick = () => {
+      body.querySelectorAll('.sell-batch-chk').forEach(c => { c.checked = (c.dataset.rar === '普通'); });
+      syncSellBatchBtn();
+    };
+    if ($('btnBatchSellExec')) $('btnBatchSellExec').onclick = () => {
+      const chks = [...body.querySelectorAll('.sell-batch-chk:checked')];
+      if (!chks.length) return;
+      const wepIds = new Set(), armIds = new Set(), accIds = new Set();
+      let earned = 0, soldCnt = 0;
+      chks.forEach(c => {
+        const id = c.dataset.id, k = c.dataset.kind;
+        if (k === 'wep' && id !== G.equippedWeaponId) { wepIds.add(id); earned += Number(c.dataset.price||0); soldCnt++; }
+        if (k === 'arm' && id !== G.equippedArmorId) { armIds.add(id); earned += Number(c.dataset.price||0); soldCnt++; }
+        if (k === 'acc' && !G.equippedAccessories.includes(id)) { accIds.add(id); earned += Number(c.dataset.price||0); soldCnt++; }
+      });
+      if (!soldCnt) return;
+      G.weapons = G.weapons.filter(w => !wepIds.has(w.id));
+      G.armors = G.armors.filter(a => !armIds.has(a.id));
+      G.accessories = G.accessories.filter(a => !accIds.has(a.id));
+      G.gold += earned;
+      AudioSys.sfxChest(); persist();
+      showToast(`💰 已批量售出 ${soldCnt} 件裝備，獲得 ${earned} 金幣！`);
+      openShopModal('sell');
+    };
+    body.querySelectorAll('.sell-wep-btn').forEach(b => b.onclick = () => {
+      const tw = G.weapons.find(x => x.id === b.dataset.id);
+      if (!tw || tw.id === G.equippedWeaponId) return;
+      const price = getWeaponSellPrice(tw);
+      G.weapons = G.weapons.filter(x => x.id !== tw.id);
+      G.gold += price;
+      AudioSys.sfxChest(); persist();
+      showToast(`已售出「${tw.name}」，獲得 ${price} 金幣！`);
+      openShopModal('sell');
+    });
+    body.querySelectorAll('.sell-arm-btn').forEach(b => b.onclick = () => {
+      const ta = G.armors.find(x => x.id === b.dataset.id);
+      if (!ta || ta.id === G.equippedArmorId) return;
+      const price = getArmorSellPrice(ta);
+      G.armors = G.armors.filter(x => x.id !== ta.id);
+      G.gold += price;
+      AudioSys.sfxChest(); persist();
+      showToast(`已售出「${ta.name}」，獲得 ${price} 金幣！`);
+      openShopModal('sell');
+    });
+    body.querySelectorAll('.sell-acc-btn').forEach(b => b.onclick = () => {
+      const ta = G.accessories.find(x => x.id === b.dataset.id);
+      if (!ta || G.equippedAccessories.includes(ta.id)) return;
+      const price = getAccSellPrice(ta);
+      G.accessories = G.accessories.filter(x => x.id !== ta.id);
+      G.gold += price;
+      AudioSys.sfxChest(); persist();
+      showToast(`已售出「${ta.name}」，獲得 ${price} 金幣！`);
+      openShopModal('sell');
+    });
+  } else if (tab === 'wepGacha') {
+    body.innerHTML = `
+      <div class="card-item" style="margin-bottom:8px;border-color:var(--accent);background:#251d3d;">
+        <strong>⚒️ 武器碎片星界鍛造池（目前等級 Lv.${G.level}）</strong>
+        <div style="font-size:11px;color:var(--muted);margin-top:4px;line-height:1.5;">
+          消耗「<strong>武器碎片</strong>」抽取 21 款專屬像素武器（含 SSR 星界銀河法杖、熔岩龍鱗巨劍、虛空龍焰魔導砲、熾天使雙匕、日輪炎刀等）！<br>
+          📊 機率公示：普通 60%｜精良 38%｜<strong style="color:#ffd859;">稀有以上合計 2%（稀有 1.3%｜史詩 0.5%｜傳說 0.2%）</strong>，並有 10% 機率觸發高階越級鍛造！<br>
+          目前持有武器碎片：<strong style="color:#ffe066;font-size:13px;">${G.shards.weapon}</strong> 個
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="card-item">
+          <strong>🎲 單次武器抽卡</strong>
+          <div style="font-size:11px;color:var(--muted);margin:4px 0;">消耗 5 個武器碎片，隨機鍛造 1 把武器。</div>
+          <button class="btn btn-primary" id="btnShopWepPull1" ${G.shards.weapon < 5 ? 'disabled' : ''}>⚒️ 單抽 (5 武器碎片)</button>
+        </div>
+        <div class="card-item" style="border-color:#5dade2;">
+          <strong>🌟 五連武器鍛造</strong>
+          <div style="font-size:11px;color:var(--muted);margin:4px 0;">消耗 22 個武器碎片，一次鍛造 5 把武器（省 3 碎片）！</div>
+          <button class="btn btn-green" id="btnShopWepPull5" ${G.shards.weapon < 22 ? 'disabled' : ''}>🔥 五連抽 (22 武器碎片)</button>
+        </div>
+      </div>
+    `;
+    $('btnShopWepPull1').onclick = () => {
+      if (G.shards.weapon < 5) return showToast('武器碎片不足！');
+      G.shards.weapon -= 5;
+      const res = [rollWeaponFromShards()];
+      res.forEach(w => G.weapons.push(w));
+      AudioSys.sfxWin(); persist();
+      showWeaponGachaResultModal(res, () => openShopModal('wepGacha'));
+    };
+    $('btnShopWepPull5').onclick = () => {
+      if (G.shards.weapon < 22) return showToast('武器碎片不足（需要 22 個）！');
+      G.shards.weapon -= 22;
+      const res = [0,1,2,3,4].map(() => rollWeaponFromShards());
+      res.forEach(w => G.weapons.push(w));
+      AudioSys.sfxWin(); persist();
+      showWeaponGachaResultModal(res, () => openShopModal('wepGacha'));
+    };
+  } else if (tab === 'gacha') {
+    const today = todayStr();
+    const canFree = (!G.gacha || G.gacha.lastFreeDate !== today);
+    const cycStep = (G.gacha && G.gacha.tenPullCycleCount) || 0;
+    const cycSsr = (G.gacha && G.gacha.tenPullCycleSsr) || 0;
+    body.innerHTML = `
+      <div class="card-item" style="margin-bottom:8px;border-color:var(--accent);">
+        <strong>✨ 隨從星界召喚祭壇（十連保底機制）</strong>
+        <div style="font-size:11px;color:var(--muted);margin-top:4px;">
+          機率公示：<strong style="color:#fde047;">SSR 2%</strong>｜<strong style="color:#60a5fa;">R 20%</strong>｜<strong style="color:#cbd5e1;">N 78%</strong>（9 種族×5 屬性共 45 隻隨從・重複自動轉化為結晶碎片）
+        </div>
+        <div style="font-size:11px;color:#fde047;margin-top:4px;font-weight:700;">
+          🛡️ 十連保底規則：每 5 次十連召喚，至少出現 1 隻 SSR、最多不超過 2 隻 SSR（本輪進度：${cycStep} / 5 次十連｜已出 ${cycSsr} / 2 隻 SSR）
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="card-item">
+          <strong>🎲 每日免費單抽</strong>
+          <div style="font-size:11px;color:var(--muted);margin:4px 0;">每天可免費召喚 1 次隨從（凌晨 00:00 重置）。</div>
+          <button class="btn btn-primary" id="btnGachaFree" ${canFree ? '' : 'disabled'}>${canFree ? '✨ 免費單抽 (1/1)' : '✅ 今日已抽取'}</button>
+        </div>
+        <div class="card-item" style="border-color:#56c2a5;">
+          <strong>🧠 考題挑戰・十連抽！</strong>
+          <div style="font-size:11px;color:var(--muted);margin:4px 0;">答對 <strong>8 / 10 題</strong>以上即可進行「隨從十連抽」（未達 8 題須重新作答；教師模式免答題）。</div>
+          <select id="gachaSemSel" style="margin-bottom:6px;padding:4px 6px;font-size:12px;">${semesterOptionsHtml(G.quizSem)}</select>
+          <button class="btn btn-green" id="btnGachaTenQuiz">${window._teacherModeUnlocked ? '🛠️ 教師模式：免答題直接十連抽' : '📚 開始 10 題測驗抽十連（需對8題）'}</button>
+        </div>
+      </div>
+    `;
+    $('btnGachaFree').onclick = () => {
+      if (!canFree) return;
+      G.gacha = G.gacha || {};
+      G.gacha.lastFreeDate = today;
+      const results = [rollOneCompanion()];
+      applyCompanionPulls(results);
+      showGachaResultModal(results, '🎲 每日免費單抽結果');
+    };
+    $('btnGachaTenQuiz').onclick = () => {
+      G.quizSem = $('gachaSemSel').value;
+      persist();
+      if (window._teacherModeUnlocked) {
+        const { pulls, pityTriggered } = rollTenCompanionsWithPity();
+        applyCompanionPulls(pulls);
+        showGachaResultModal(pulls, `🛠️ 教師測試模式（免答題）— 隨從十連抽結果！${pityTriggered ? ' 🌟 觸發五連保底 SSR！' : ''}`);
+        return;
+      }
+      launchTenPullQuiz(G.quizSem);
+    };
+  } else if (tab === 'potions') {
+    const lv30 = G.level >= 30;
+    const shopItems = [
+      { id:'hpPot',     name:'❤️ 回復藥水',     reqLv:1,  price:60,  desc:'恢復 40% 最大 HP。' },
+      { id:'mpPot',     name:'💙 魔力藥水',     reqLv:1,  price:120, desc:'恢復 40% 最大 MP。' },
+      { id:'hiHpPot',   name:'💖 高級回復藥水', reqLv:30, price:200, desc:'恢復 80% 最大 HP（一般版兩倍）。' },
+      { id:'hiMpPot',   name:'💎 高級魔力藥水', reqLv:30, price:400, desc:'恢復 80% 最大 MP（一般版兩倍）。' },
+      { id:'atkElixir', name:'⚔️ 攻擊強化道具', reqLv:30, price:200, desc:'戰鬥中攻擊力 +30% 三回合（不可疊加）。' },
+      { id:'defElixir', name:'🛡️ 防禦強化道具', reqLv:30, price:200, desc:'戰鬥中防禦力 +30% 三回合（不可疊加）。' },
+    ];
+    body.innerHTML = `<div class="grid-2">${shopItems.map(it => {
+      const locked = G.level < it.reqLv;
+      return `<div class="card-item" style="opacity:${locked?0.52:1};display:flex;gap:8px;align-items:flex-start;">
+        ${equipIconHtml({ id: it.id, rarity: it.reqLv>=30?'稀有':'普通' }, 'potion', 38)}
+        <div style="flex:1;min-width:0;">
+          <strong>${it.name}（${G.items[it.id] || 0}）${it.reqLv>1 ? `<span class="badge">Lv.${it.reqLv}</span>` : ''}</strong>
+          <div style="font-size:11px;color:var(--muted);margin:3px 0;">${it.desc}</div>
+          <button class="btn btn-primary buy-pot-btn" style="padding:5px 9px;font-size:12px;" data-id="${it.id}" data-price="${it.price}" ${(locked || G.gold < it.price)?'disabled':''}><svg viewBox="0 0 16 16" width="15" height="15" style="vertical-align:-2px;image-rendering:pixelated;flex-shrink:0;" aria-hidden="true"><rect x="5" y="1" width="6" height="1" fill="#2a1e36"/><rect x="3" y="2" width="2" height="1" fill="#2a1e36"/><rect x="11" y="2" width="2" height="1" fill="#2a1e36"/><rect x="2" y="3" width="1" height="2" fill="#2a1e36"/><rect x="13" y="3" width="1" height="2" fill="#2a1e36"/><rect x="1" y="5" width="1" height="6" fill="#2a1e36"/><rect x="14" y="5" width="1" height="6" fill="#2a1e36"/><rect x="2" y="11" width="1" height="2" fill="#2a1e36"/><rect x="13" y="11" width="1" height="2" fill="#2a1e36"/><rect x="3" y="13" width="2" height="1" fill="#2a1e36"/><rect x="11" y="13" width="2" height="1" fill="#2a1e36"/><rect x="5" y="14" width="6" height="1" fill="#2a1e36"/><rect x="5" y="2" width="6" height="12" fill="#f2b824"/><rect x="3" y="3" width="10" height="10" fill="#f2b824"/><rect x="2" y="5" width="12" height="6" fill="#f2b824"/><rect x="5" y="2" width="5" height="2" fill="#fff3a1"/><rect x="3" y="3" width="3" height="3" fill="#fff3a1"/><rect x="2" y="5" width="2" height="3" fill="#ffe066"/><rect x="5" y="12" width="6" height="2" fill="#b87314"/><rect x="11" y="10" width="2" height="3" fill="#b87314"/><rect x="12" y="6" width="2" height="5" fill="#d48c1c"/><rect x="6" y="4" width="4" height="8" fill="#ffe878"/><rect x="7" y="5" width="2" height="6" fill="#c97d12"/><rect x="7" y="5" width="1" height="4" fill="#fff7c2"/></svg> ${it.price} 金幣購買</button>
+        </div>
+      </div>`;
+    }).join('')}</div>`;
+    body.querySelectorAll('.buy-pot-btn').forEach(b => b.onclick = () => {
+      const id = b.dataset.id, price = Number(b.dataset.price);
+      if (G.gold >= price) {
+        G.gold -= price;
+        G.items[id] = (G.items[id] || 0) + 1;
+        AudioSys.sfxChest(); persist(); openShopModal('potions');
+      }
+    });
+  } else if (tab === 'weapons') {
+    body.innerHTML = `<div class="grid-2">${SHOP_WEAPONS.map(w => {
+      const locked = G.level < w.reqLv;
+      const rar = rarityByName(w.rarity);
+      const haveShards = G.shardsByRarity[rar.id] || 0;
+      return `<div class="card-item" style="opacity:${locked?0.5:1};display:flex;gap:8px;align-items:flex-start;">
+        ${equipIconHtml(w, 'weapon', 40)}
+        <div style="flex:1;min-width:0;">
+          <div style="font-weight:700;color:${rar.color}">${w.name} <span class="badge">${w.rarity}｜Lv.${w.reqLv}</span></div>
+          <div style="font-size:11px;color:var(--muted);margin:3px 0;">攻+${w.atk}｜${elemById(w.element).icon}${elemById(w.element).name}｜${effLabel(w.effect)}</div>
+          <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:4px;">
+            <button class="dg-btn buy-w-gold" data-id="${w.id}" ${locked || G.gold < w.gold ? 'disabled' : ''}><svg viewBox="0 0 16 16" width="15" height="15" style="vertical-align:-2px;image-rendering:pixelated;flex-shrink:0;" aria-hidden="true"><rect x="5" y="1" width="6" height="1" fill="#2a1e36"/><rect x="3" y="2" width="2" height="1" fill="#2a1e36"/><rect x="11" y="2" width="2" height="1" fill="#2a1e36"/><rect x="2" y="3" width="1" height="2" fill="#2a1e36"/><rect x="13" y="3" width="1" height="2" fill="#2a1e36"/><rect x="1" y="5" width="1" height="6" fill="#2a1e36"/><rect x="14" y="5" width="1" height="6" fill="#2a1e36"/><rect x="2" y="11" width="1" height="2" fill="#2a1e36"/><rect x="13" y="11" width="1" height="2" fill="#2a1e36"/><rect x="3" y="13" width="2" height="1" fill="#2a1e36"/><rect x="11" y="13" width="2" height="1" fill="#2a1e36"/><rect x="5" y="14" width="6" height="1" fill="#2a1e36"/><rect x="5" y="2" width="6" height="12" fill="#f2b824"/><rect x="3" y="3" width="10" height="10" fill="#f2b824"/><rect x="2" y="5" width="12" height="6" fill="#f2b824"/><rect x="5" y="2" width="5" height="2" fill="#fff3a1"/><rect x="3" y="3" width="3" height="3" fill="#fff3a1"/><rect x="2" y="5" width="2" height="3" fill="#ffe066"/><rect x="5" y="12" width="6" height="2" fill="#b87314"/><rect x="11" y="10" width="2" height="3" fill="#b87314"/><rect x="12" y="6" width="2" height="5" fill="#d48c1c"/><rect x="6" y="4" width="4" height="8" fill="#ffe878"/><rect x="7" y="5" width="2" height="6" fill="#c97d12"/><rect x="7" y="5" width="1" height="4" fill="#fff7c2"/></svg> ${w.gold}</button>
+            <button class="dg-btn buy-w-shard" data-id="${w.id}" ${locked || haveShards < w.shardCost ? 'disabled' : ''} style="display:inline-flex;align-items:center;gap:3px;">${shardIconHtml(rar.id, 14)} ${w.rarity}碎片×${w.shardCost}</button>
+          </div>
+        </div>
+      </div>`;
+    }).join('')}</div>`;
+    const grantWep = (item) => {
+      const nw = { id:'w_'+Date.now(), name:item.name, rarity:item.rarity, level:item.reqLv, upgLv:0, atk:item.atk, element:item.element, style:item.style, effect:item.effect };
+      G.weapons.push(nw);
+      const reason = getWeaponEquipBlockReason(nw);
+      if (!reason) G.equippedWeaponId = nw.id;
+      AudioSys.sfxWin(); persist();
+      showToast(!reason ? `⚔️ 獲得並裝備了「${nw.name}」！` : `⚔️ 獲得「${nw.name}」並收入背包（${reason}）`);
+      openShopModal('hub');
+    };
+    body.querySelectorAll('.buy-w-gold').forEach(b => b.onclick = () => {
+      const it = SHOP_WEAPONS.find(x => x.id === b.dataset.id);
+      if (it && G.gold >= it.gold) { G.gold -= it.gold; grantWep(it); }
+    });
+    body.querySelectorAll('.buy-w-shard').forEach(b => b.onclick = () => {
+      const it = SHOP_WEAPONS.find(x => x.id === b.dataset.id);
+      const rid = rarityByName(it.rarity).id;
+      if (it && (G.shardsByRarity[rid] || 0) >= it.shardCost) { G.shardsByRarity[rid] -= it.shardCost; grantWep(it); }
+    });
+  } else if (tab === 'armors') {
+    body.innerHTML = `<div class="grid-2">${SHOP_ARMORS.map(a => {
+      const locked = G.level < a.reqLv;
+      const rar = rarityByName(a.rarity);
+      const haveShards = G.shardsByRarity[rar.id] || 0;
+      return `<div class="card-item" style="opacity:${locked?0.5:1};display:flex;gap:8px;align-items:flex-start;">
+        ${equipIconHtml(a, 'armor', 40)}
+        <div style="flex:1;min-width:0;">
+          <div style="font-weight:700;color:${rar.color}">${a.name} <span class="badge">${a.rarity}｜Lv.${a.reqLv}</span></div>
+          <div style="font-size:11px;color:var(--muted);margin:3px 0;">防+${a.def}｜${bufLabel(a.defBuff)}</div>
+          <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:4px;">
+            <button class="dg-btn buy-a-gold" data-id="${a.id}" ${locked || G.gold < a.gold ? 'disabled' : ''}><svg viewBox="0 0 16 16" width="15" height="15" style="vertical-align:-2px;image-rendering:pixelated;flex-shrink:0;" aria-hidden="true"><rect x="5" y="1" width="6" height="1" fill="#2a1e36"/><rect x="3" y="2" width="2" height="1" fill="#2a1e36"/><rect x="11" y="2" width="2" height="1" fill="#2a1e36"/><rect x="2" y="3" width="1" height="2" fill="#2a1e36"/><rect x="13" y="3" width="1" height="2" fill="#2a1e36"/><rect x="1" y="5" width="1" height="6" fill="#2a1e36"/><rect x="14" y="5" width="1" height="6" fill="#2a1e36"/><rect x="2" y="11" width="1" height="2" fill="#2a1e36"/><rect x="13" y="11" width="1" height="2" fill="#2a1e36"/><rect x="3" y="13" width="2" height="1" fill="#2a1e36"/><rect x="11" y="13" width="2" height="1" fill="#2a1e36"/><rect x="5" y="14" width="6" height="1" fill="#2a1e36"/><rect x="5" y="2" width="6" height="12" fill="#f2b824"/><rect x="3" y="3" width="10" height="10" fill="#f2b824"/><rect x="2" y="5" width="12" height="6" fill="#f2b824"/><rect x="5" y="2" width="5" height="2" fill="#fff3a1"/><rect x="3" y="3" width="3" height="3" fill="#fff3a1"/><rect x="2" y="5" width="2" height="3" fill="#ffe066"/><rect x="5" y="12" width="6" height="2" fill="#b87314"/><rect x="11" y="10" width="2" height="3" fill="#b87314"/><rect x="12" y="6" width="2" height="5" fill="#d48c1c"/><rect x="6" y="4" width="4" height="8" fill="#ffe878"/><rect x="7" y="5" width="2" height="6" fill="#c97d12"/><rect x="7" y="5" width="1" height="4" fill="#fff7c2"/></svg> ${a.gold}</button>
+            <button class="dg-btn buy-a-shard" data-id="${a.id}" ${locked || haveShards < a.shardCost ? 'disabled' : ''} style="display:inline-flex;align-items:center;gap:3px;">${shardIconHtml(rar.id, 14)} ${a.rarity}碎片×${a.shardCost}</button>
+          </div>
+        </div>
+      </div>`;
+    }).join('')}</div>`;
+    const grantArm = (item) => {
+      const na = { id:'a_'+Date.now(), name:item.name, rarity:item.rarity, level:item.reqLv, def:item.def, style:item.style, defBuff:item.defBuff };
+      G.armors.push(na); G.equippedArmorId = na.id;
+      AudioSys.sfxWin(); persist(); showToast(`🛡️ 獲得並穿上了「${na.name}」！`); openShopModal('armors');
+    };
+    body.querySelectorAll('.buy-a-gold').forEach(b => b.onclick = () => {
+      const it = SHOP_ARMORS.find(x => x.id === b.dataset.id);
+      if (it && G.gold >= it.gold) { G.gold -= it.gold; grantArm(it); }
+    });
+    body.querySelectorAll('.buy-a-shard').forEach(b => b.onclick = () => {
+      const it = SHOP_ARMORS.find(x => x.id === b.dataset.id);
+      const rid = rarityByName(it.rarity).id;
+      if (it && (G.shardsByRarity[rid] || 0) >= it.shardCost) { G.shardsByRarity[rid] -= it.shardCost; grantArm(it); }
+    });
+  }
+}
+
+function openCompModal(filter = 'owned') {
+  const filtered = COMPANION_POOL.filter(c => {
+    if (filter === 'owned') return G.companions.includes(c.id);
+    if (filter === 'all') return true;
+    return c.rarity === filter;
+  });
+  openModal(`
+    <div class="modal-header">
+      <h2>🐾 隨從圖鑑與編隊（已收集 ${G.companions.length} / ${COMPANION_POOL.length}｜最多出戰 2 名）</h2>
+      <button class="close-btn" id="mClose">✕</button>
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px;">
+      <div style="display:flex;gap:4px;flex-wrap:wrap;">
+        ${[['owned',`已擁有(${G.companions.length})`],['all','全部(50)'],['N','N'],['R','R'],['SSR','SSR']].map(([k,l]) =>
+          `<button class="skill-tab ${filter===k?'active':''} comp-flt" data-f="${k}">${l}</button>`
+        ).join('')}
+      </div>
+      <div style="display:flex;gap:5px;">
+        <button class="dg-btn" id="btnSummonTicket" ${(G.items.summonTicket||0)<=0?'disabled':''}>🎫 召喚券(${G.items.summonTicket||0})</button>
+        <button class="dg-btn" id="btnGoShopGacha" style="background:#5c4318;border-color:var(--accent);color:#ffe6a3;">🌟 商店抽隨從</button>
+      </div>
+    </div>
+    <div class="grid-2" style="max-height:290px;overflow-y:auto;">
+      ${filtered.length ? filtered.map(c => {
+        const owned = G.companions.includes(c.id);
+        const active = G.activeCompanions.includes(c.id);
+        const col = sgTierColor(c.rarity);
+        return `<div class="card-item ${active ? 'selected' : ''}" style="opacity:${owned?1:0.55};display:flex;gap:8px;align-items:center;border-color:${active?'var(--accent)':col};">
+          <canvas class="dex-comp-cvs" data-cid="${c.id}" width="64" height="64" style="width:56px;height:56px;image-rendering:pixelated;image-rendering:crisp-edges;background:#151126;border-radius:8px;flex-shrink:0;${owned?'':'filter:brightness(0.25) contrast(1.4);'}"></canvas>
+          <div style="flex:1;min-width:0;">
+            <div style="font-weight:800;color:${col};font-size:12px;">${c.code} ${c.name} <span class="badge">${c.rarity}・${c.role}</span></div>
+            <div style="font-size:10px;color:var(--muted);margin:2px 0;">${c.desc}</div>
+            <div style="font-size:10px;color:#8be8cb;margin-bottom:4px;">${getCompanionRoleSkillText(c.role)}</div>
+            <button class="dg-btn comp-toggle" data-id="${c.id}" ${owned?'':'disabled'}>${!owned?'尚未獲得':active?'✅ 出戰中(取消)':'派駐出戰'}</button>
+          </div>
+        </div>`;
+      }).join('') : '<div class="card-item" style="grid-column:1/-1;text-align:center;color:var(--muted);">尚未收集任何隨從，請點擊右上角「商店抽隨從」或使用召喚券！</div>'}
+    </div>
+  `);
+  startSgModalSpriteAnim('.dex-comp-cvs');
+  $('mClose').onclick = closeModal;
+  document.querySelectorAll('.comp-flt').forEach(b => b.onclick = () => openCompModal(b.dataset.f));
+  $('btnGoShopGacha').onclick = () => { if (canUseShop()) openShopModal('gacha'); else showToast('🏪 請回到大地圖或地下城 1F 開啟商店召喚！'); };
+  $('btnSummonTicket').onclick = () => {
+    if ((G.items.summonTicket || 0) <= 0) return;
+    G.items.summonTicket--;
+    const res = [rollOneCompanion()];
+    applyCompanionPulls(res);
+    showGachaResultModal(res, '🎫 召喚券抽取結果');
+  };
+  document.querySelectorAll('.comp-toggle').forEach(b => b.onclick = () => {
+    const id = b.dataset.id;
+    if (G.activeCompanions.includes(id)) {
+      G.activeCompanions = G.activeCompanions.filter(x => x !== id);
+    } else {
+      if (G.activeCompanions.length >= 2) G.activeCompanions.shift();
+      G.activeCompanions.push(id);
+    }
+    persist(); openCompModal(filter);
+  });
+}
+
+/* Quiz Preference Modal */
+function openQuizPrefModal() {
+  const rate = G.stats.quizTotal ? Math.round((G.stats.quizCorrect / G.stats.quizTotal) * 100) : 0;
+  openModal(`
+    <div class="modal-header">
+      <h2>📚 自然科題庫設定（v1.0 生物・理化・地科）</h2>
+      <button class="close-btn" id="mClose">✕</button>
+    </div>
+    <div class="card-item" style="margin-bottom:10px;">
+      累積答題戰績：<strong>${G.stats.quizCorrect} / ${G.stats.quizTotal}</strong> 題（正確率 ${rate}%）
+    </div>
+    <div class="form-row">
+      <label>選擇預設出題年級與學期（可隨時切換）</label>
+      <select id="prefSemSel">${semesterOptionsHtml(G.quizSem)}</select>
+    </div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;">
+      <button class="btn btn-primary" id="btnSaveSem">儲存題庫設定</button>
+    </div>
+  `);
+  $('mClose').onclick = closeModal;
+  $('btnSaveSem').onclick = () => {
+    G.quizSem = $('prefSemSel').value;
+    persist();
+    showToast(`📚 題庫已切換為：${QUESTION_BANK[G.quizSem].label}`);
+    closeModal();
+  };
+}
+
+function buildClassTriangleSvg(cls) {
+  // Triangle Radar Chart: Top = 近戰, Bottom-Right = 遠程, Bottom-Left = 防禦 (range 0.4 ~ 1.4)
+  const cx = 74, cy = 68, R = 44;
+  const norm = v => Math.max(0.25, Math.min(1, (v - 0.35) / 1.0));
+  const pt = (angDeg, ratio) => {
+    const rad = (angDeg * Math.PI) / 180;
+    return [+(cx + Math.cos(rad) * R * ratio).toFixed(1), +(cy + Math.sin(rad) * R * ratio).toFixed(1)];
+  };
+  const outer = [pt(-90, 1), pt(30, 1), pt(150, 1)].map(p => p.join(',')).join(' ');
+  const mid   = [pt(-90, 0.65), pt(30, 0.65), pt(150, 0.65)].map(p => p.join(',')).join(' ');
+  const inner = [pt(-90, 0.35), pt(30, 0.35), pt(150, 0.35)].map(p => p.join(',')).join(' ');
+  const valPts = [pt(-90, norm(cls.meleeMul)), pt(30, norm(cls.rangedMul)), pt(150, norm(cls.defMul))];
+  const valPoly = valPts.map(p => p.join(',')).join(' ');
+  return `<svg width="148" height="128" viewBox="0 0 148 128" style="flex-shrink:0;" aria-label="職業能力三角圖">
+    <polygon points="${outer}" fill="rgba(255,255,255,0.04)" stroke="#5a4d7a" stroke-width="1.2"/>
+    <polygon points="${mid}" fill="none" stroke="rgba(140,128,175,0.45)" stroke-width="1" stroke-dasharray="2,2"/>
+    <polygon points="${inner}" fill="none" stroke="rgba(140,128,175,0.3)" stroke-width="1"/>
+    <line x1="${cx}" y1="${cy}" x2="${pt(-90,1)[0]}" y2="${pt(-90,1)[1]}" stroke="rgba(140,128,175,0.4)" stroke-width="1"/>
+    <line x1="${cx}" y1="${cy}" x2="${pt(30,1)[0]}" y2="${pt(30,1)[1]}" stroke="rgba(140,128,175,0.4)" stroke-width="1"/>
+    <line x1="${cx}" y1="${cy}" x2="${pt(150,1)[0]}" y2="${pt(150,1)[1]}" stroke="rgba(140,128,175,0.4)" stroke-width="1"/>
+    <polygon points="${valPoly}" fill="rgba(242, 183, 73, 0.36)" stroke="#ffd859" stroke-width="2"/>
+    ${valPts.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="3" fill="#fff299" stroke="#d99626" stroke-width="1"/>`).join('')}
+    <text x="${cx}" y="14" text-anchor="middle" fill="#ff9aa2" font-size="11" font-weight="700">⚔️近戰 ×${cls.meleeMul}</text>
+    <text x="142" y="106" text-anchor="end" fill="#8ac6ff" font-size="11" font-weight="700">🏹遠程 ×${cls.rangedMul}</text>
+    <text x="6" y="106" text-anchor="start" fill="#7ef2c8" font-size="11" font-weight="700">🛡️防禦 ×${cls.defMul}</text>
+  </svg>`;
+}
+
+/* Account, Cross-Platform Save & Teacher Test Helper Modal */
+function openAccountModal(isFirstRun = false) {
+  const code = btoa(unescape(encodeURIComponent(JSON.stringify(G || createDefaultSave()))));
+  openModal(`
+    <div class="modal-header">
+      <h2 id="accModalTitle">☁️ ${isFirstRun ? '冒險者登入' : '跨平台帳號與雲端存檔'}</h2>
+      ${isFirstRun ? '' : '<button class="close-btn" id="mClose">✕</button>'}
+    </div>
+    ${isFirstRun ? '' : `<div style="display:flex;gap:6px;margin-bottom:10px;">
+      <button class="btn" id="tabLogin">🔑 切換 / 登入帳號</button>
+      <button class="btn btn-primary" id="tabSync">☁️ 雲端同步與存檔碼</button>
+    </div>`}
+    <div id="accBody"></div>
+  `);
+  if (!isFirstRun) $('mClose').onclick = closeModal;
+
+  // STEP 1: Minimal Entry Screen (ONLY Username, PIN, Login & Create New Account!)
+  const renderLoginView = (prefillUser = '', prefillPin = '') => {
+    if ($('accModalTitle')) $('accModalTitle').textContent = '☁️ 冒險者登入';
+    $('accBody').innerHTML = `
+      <div class="form-row">
+        <label>學生帳號名稱</label>
+        <input type="text" id="inUser" value="${prefillUser}" placeholder="請輸入帳號名稱（例如：小宇）">
+      </div>
+      <div class="form-row">
+        <label>密碼 (4位數 PIN)</label>
+        <input type="password" id="inPin" value="${prefillPin}" placeholder="請輸入密碼（例如：1234）">
+      </div>
+      <div class="grid-2" style="margin-top:14px;">
+        <button class="btn btn-primary" id="btnLoginExisting" style="padding:11px;font-size:15px;">🔑 登入</button>
+        <button class="btn btn-green" id="btnGoCreate" style="padding:11px;font-size:15px;">✨ 創建新帳號</button>
+      </div>
+    `;
+    $('btnGoCreate').onclick = () => {
+      AudioSys.sfxClick();
+      renderCreateCharView($('inUser').value.trim(), $('inPin').value.trim());
+    };
+    $('btnLoginExisting').onclick = async () => {
+      const uRaw = $('inUser').value.trim();
+      const u = uRaw.toLowerCase();
+      const p = $('inPin').value.trim();
+      if (!u || !p) return showToast('請輸入帳號與密碼 (PIN)！');
+      const btn = $('btnLoginExisting');
+      btn.disabled = true; btn.textContent = '☁️ 驗證登入中...';
+      const r = await SaveSystem.loadCloud(uRaw, p);
+      if (r && r.ok && r.saveData) {
+        G = migrateSave(r.saveData);
+        G.account.username = uRaw; G.account.pin = p;
+        persist(true);
+        if ($('btnAccount') && $('btnAccount').querySelector('span')) $('btnAccount').querySelector('span').textContent = '存檔已同步';
+        closeModal(); populateDungeonChips();
+        showToast(`☁️ 已從雲端載入 ${G.account.username}（Lv.${G.level}）的存檔！`);
+        return;
+      } else if (r && r.error && r.error.includes('密碼')) {
+        btn.disabled = false; btn.textContent = '🔑 登入';
+        return showToast('❌ ' + r.error);
+      }
+      const all = loadAllLocalAccounts();
+      if (!all[u]) {
+        btn.disabled = false; btn.textContent = '🔑 登入';
+        return showToast('找不到此帳號，請點選「創建新帳號」！');
+      }
+      if (all[u].account.pin !== p) {
+        btn.disabled = false; btn.textContent = '🔑 登入';
+        return showToast('密碼 (PIN) 不正確！');
+      }
+      G = migrateSave(all[u]);
+      persist();
+      closeModal(); populateDungeonChips();
+      showToast(`✅ 歡迎回來，${G.account.username}！`);
+    };
+  };
+
+  // STEP 2: Dedicated Character Creation Screen with Live Hero Preview + Triangle Stat Radar Chart!
+  const renderCreateCharView = (initUser = '', initPin = '') => {
+    if ($('accModalTitle')) $('accModalTitle').textContent = '✨ 創建新角色';
+    $('accBody').innerHTML = `
+      <div style="margin-bottom:8px;">
+        <button class="dg-btn" id="btnBackLogin" type="button">← 返回登入頁面</button>
+      </div>
+      <div class="grid-2">
+        <div class="form-row"><label>設定帳號名稱</label><input type="text" id="newUser" value="${initUser}" placeholder="例如：小宇"></div>
+        <div class="form-row"><label>設定 4位數密碼 (PIN)</label><input type="password" id="newPin" value="${initPin}" placeholder="例如：1234"></div>
+      </div>
+      <div class="grid-3">
+        <div class="form-row">
+          <label>角色性別</label>
+          <select id="inGender"><option value="male">男冒險者</option><option value="female">女冒險者</option></select>
+        </div>
+        <div class="form-row">
+          <label>初始職業</label>
+          <select id="inClass">
+            <option value="explorer">探險家（均衡）</option>
+            <option value="mage">法師（高遠程）</option>
+            <option value="warrior">戰士（高防禦）</option>
+          </select>
+        </div>
+        <div class="form-row">
+          <label>自然科年級學期</label>
+          <select id="inSem">${semesterOptionsHtml('7-1')}</select>
+        </div>
+      </div>
+      <div class="card-item" style="display:flex;align-items:center;justify-content:space-around;gap:10px;margin-bottom:10px;flex-wrap:wrap;">
+        <div style="display:flex;flex-direction:column;align-items:center;gap:4px;">
+          <canvas id="charPrev" width="64" height="96" style="width:58px;height:87px;image-rendering:pixelated;background:#171326;border:1.5px solid var(--border);border-radius:8px;"></canvas>
+          <div id="clsPrevName" style="font-size:12px;font-weight:800;color:var(--accent);"></div>
+        </div>
+        <div id="clsTriangleWrap"></div>
+        <div id="clsPrevDesc" style="font-size:12px;color:var(--muted);flex:1 1 160px;line-height:1.45;"></div>
+      </div>
+      <div style="display:flex;justify-content:flex-end;">
+        <button class="btn btn-primary" id="btnCreateStart" style="width:100%;padding:11px;font-size:15px;">🚀 完成創建並開始冒險</button>
+      </div>
+    `;
+    const drawPrev = () => {
+      const clsObj = CLASSES[$('inClass').value];
+      const pc = $('charPrev').getContext('2d');
+      pc.clearRect(0, 0, 64, 96);
+      drawHeroSprite(pc, 0, 0, 2, $('inGender').value, clsObj.id, 0, null, null, 'down');
+      $('clsPrevName').textContent = clsObj.name;
+      $('clsTriangleWrap').innerHTML = buildClassTriangleSvg(clsObj);
+      $('clsPrevDesc').textContent = clsObj.desc;
+    };
+    drawPrev();
+    $('inGender').onchange = $('inClass').onchange = drawPrev;
+    $('btnBackLogin').onclick = () => { AudioSys.sfxClick(); renderLoginView($('newUser').value.trim(), $('newPin').value.trim()); };
+
+    $('btnCreateStart').onclick = async () => {
+      const u = $('newUser').value.trim();
+      const p = $('newPin').value.trim();
+      if (!u || !p) return showToast('請先輸入帳號名稱與密碼 (PIN)！');
+      const btn = $('btnCreateStart');
+      btn.disabled = true; btn.textContent = '☁️ 綁定雲端存檔中...';
+      G = createDefaultSave(u, p, $('inGender').value, $('inClass').value, $('inSem').value);
+      const r = await SaveSystem.upsertCloud();
+      const cloudMsg = (r && r.ok) ? (r.opaque ? '（已送出雲端建檔！）' : '（已綁定雲端存檔！）') : '（已於本機建立）';
+      persist(true);
+      closeModal();
+      populateDungeonChips();
+      showToast(`🎉 歡迎 ${u}！${cloudMsg}`);
+      openDailyModal();
+    };
+  };
+
+  // Cloud Sync & Save Code Manager (when already logged in)
+  const renderSyncForm = () => {
+    if ($('accModalTitle')) $('accModalTitle').textContent = '☁️ 跨平台帳號與雲端存檔';
+    $('accBody').innerHTML = `
+      <div class="card-item" style="margin-bottom:10px;font-size:12px;">
+        目前帳號：<strong>${G.account.username}</strong>｜存檔版本：<strong>v${G.schemaVersion}</strong><br>
+        <span style="color:var(--accent);">後台狀態：</span><span id="cloudStatusTxt">${SaveSystem.statusText}</span>
+      </div>
+      <div class="form-row">
+        <label>跨裝置存檔碼（可複製到手機/平板/電腦無縫接續）</label>
+        <textarea id="saveCodeArea" rows="3" style="font-size:12px;">${code}</textarea>
+        <div style="display:flex;gap:6px;margin-top:4px;flex-wrap:wrap;">
+          <button class="btn" id="btnCopyCode">📋 複製存檔碼</button>
+          <button class="btn btn-green" id="btnImportCode">📥 匯入並載入存檔碼</button>
+        </div>
+      </div>
+      <div class="form-row">
+        <label>雲端文件存檔後台網址（對應「玩家存檔資料庫_Players」資料夾）</label>
+        <input type="text" id="inGasUrl" value="${G.account.cloudUrl || DEFAULT_CLOUD_URL}" placeholder="https://script.google.com/macros/s/.../exec">
+        <div style="display:flex;gap:6px;margin-top:4px;flex-wrap:wrap;">
+          <button class="btn btn-primary" id="btnCloudSave">☁️ 立即雲端備份</button>
+          <button class="btn" id="btnCloudLoad">⬇️ 從雲端還原</button>
+          <button class="btn btn-green" id="btnCloudDiag">🔌 測試後台連線</button>
+          <a class="btn" href="${DEFAULT_CLOUD_URL}?test=1" target="_blank" rel="noopener" style="text-decoration:none;">🌐 開啟後台寫入測試</a>
+        </div>
+      </div>
+      <details id="teacherDetails" style="margin-top:8px;font-size:12px;color:var(--muted);">
+        <summary style="cursor:pointer;font-weight:700;color:var(--accent);">🛠️ 教師測試模式（需密碼啟用）</summary>
+        <div id="teacherLockBox" style="display:${window._teacherModeUnlocked ? 'none' : 'flex'};gap:6px;align-items:center;flex-wrap:wrap;margin-top:6px;">
+          <input type="password" id="inTeacherPwd" inputmode="numeric" placeholder="請輸入教師測試密碼" style="flex:1;min-width:140px;padding:7px 10px;font-size:16px;">
+          <button class="dg-btn" id="btnUnlockTeacher" style="background:#5c4318;border-color:var(--accent);color:#ffe6a3;">🔓 啟用測試模式</button>
+        </div>
+        <div id="teacherToolsBox" style="display:${window._teacherModeUnlocked ? 'flex' : 'none'};gap:6px;flex-wrap:wrap;margin-top:6px;align-items:center;">
+          <button class="dg-btn" id="btnTestLv30">升至 Lv.30(測轉職)</button>
+          <button class="dg-btn" id="btnTestLv80">升至 Lv.80(測最終關)</button>
+          <button class="dg-btn" id="btnTestRes">補充體力與金幣</button>
+          <button class="dg-btn" id="btnLockTeacher" style="background:#4a2030;border-color:#ff6b78;color:#ffd0d5;">🔒 鎖定</button>
+        </div>
+      </details>
+    `;
+    $('btnCopyCode').onclick = () => {
+      const ta = $('saveCodeArea'); ta.select();
+      try { navigator.clipboard.writeText(ta.value); } catch { document.execCommand('copy'); }
+      showToast('📋 已複製跨裝置存檔碼！');
+    };
+    $('btnImportCode').onclick = () => {
+      try {
+        const parsed = JSON.parse(decodeURIComponent(escape(atob($('saveCodeArea').value.trim()))));
+        G = migrateSave(parsed);
+        persist(); populateDungeonChips(); closeModal();
+        showToast(`✅ 成功匯入 ${G.account.username} 的存檔！`);
+      } catch { showToast('❌ 存檔碼格式不正確！'); }
+    };
+    $('btnCloudSave').onclick = async () => {
+      const url = $('inGasUrl').value.trim() || DEFAULT_CLOUD_URL;
+      G.account.cloudUrl = url; persist(true);
+      if ($('cloudStatusTxt')) $('cloudStatusTxt').textContent = '⏳ 正在寫入雲端...';
+      const j = await SaveSystem.upsertCloud();
+      if ($('cloudStatusTxt')) $('cloudStatusTxt').textContent = SaveSystem.statusText;
+      showToast(j.ok ? '🟢 雲端存檔同步完成！' : ('❌ ' + (j.error || '同步失敗')));
+    };
+    $('btnCloudDiag').onclick = async () => {
+      const url = $('inGasUrl').value.trim() || DEFAULT_CLOUD_URL;
+      G.account.cloudUrl = url; persist(true);
+      if ($('cloudStatusTxt')) $('cloudStatusTxt').textContent = '🔌 正在測試後台連線...';
+      const p = await SaveSystem.ping(url);
+      SaveSystem.statusText = p.ok ? p.message : ('⚠️ ' + p.error);
+      if ($('cloudStatusTxt')) $('cloudStatusTxt').textContent = SaveSystem.statusText;
+      showToast(SaveSystem.statusText);
+    };
+    $('btnCloudLoad').onclick = async () => {
+      const url = $('inGasUrl').value.trim() || DEFAULT_CLOUD_URL;
+      G.account.cloudUrl = url; persist(true);
+      if ($('cloudStatusTxt')) $('cloudStatusTxt').textContent = '⬇️ 正在從雲端讀取...';
+      const j = await SaveSystem.loadCloud(G.account.username, G.account.pin);
+      if (j.ok && j.saveData) {
+        G = migrateSave(j.saveData); G.account.cloudUrl = url;
+        persist(true); populateDungeonChips(); closeModal();
+        showToast('🟢 已從雲端還原最新存檔！');
+      } else {
+        SaveSystem.statusText = '🔴 讀取失敗：' + (j.error || '找不到存檔');
+        if ($('cloudStatusTxt')) $('cloudStatusTxt').textContent = SaveSystem.statusText;
+        showToast(SaveSystem.statusText);
+      }
+    };
+    const tryUnlockTeacher = () => {
+      const val = ($('inTeacherPwd') ? $('inTeacherPwd').value.trim() : '');
+      if (val === '35263526') {
+        window._teacherModeUnlocked = true;
+        if ($('teacherLockBox')) $('teacherLockBox').style.display = 'none';
+        if ($('teacherToolsBox')) $('teacherToolsBox').style.display = 'flex';
+        if ($('inTeacherPwd')) $('inTeacherPwd').value = '';
+        AudioSys.sfxWin();
+        showToast('🔓 教師測試模式已啟用！');
+      } else {
+        AudioSys.sfxWrong();
+        showToast('❌ 教師密碼錯誤，無法啟用測試模式！');
+        if ($('inTeacherPwd')) { $('inTeacherPwd').value = ''; $('inTeacherPwd').focus(); }
+      }
+    };
+    if ($('btnUnlockTeacher')) $('btnUnlockTeacher').onclick = tryUnlockTeacher;
+    if ($('inTeacherPwd')) $('inTeacherPwd').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); tryUnlockTeacher(); } });
+    if ($('btnLockTeacher')) $('btnLockTeacher').onclick = () => {
+      window._teacherModeUnlocked = false;
+      if ($('teacherLockBox')) $('teacherLockBox').style.display = 'flex';
+      if ($('teacherToolsBox')) $('teacherToolsBox').style.display = 'none';
+      AudioSys.sfxClick();
+      showToast('🔒 已鎖定教師測試模式');
+    };
+    $('btnTestLv30').onclick = () => { if (!window._teacherModeUnlocked) return; G.level = Math.max(G.level, 30); G.hp = maxHpForLv(G.level); G.mp = maxMpForLv(G.level); persist(); populateDungeonChips(); showToast('🛠️ 已升至 Lv.30，可至「角色轉職」測試！'); closeModal(); };
+    $('btnTestLv80').onclick = () => { if (!window._teacherModeUnlocked) return; G.level = Math.max(G.level, 80); G.hp = maxHpForLv(G.level); G.mp = maxMpForLv(G.level); persist(); populateDungeonChips(); showToast('🛠️ 已升至 Lv.80，已解鎖第 20 關！'); closeModal(); };
+    $('btnTestRes').onclick = () => { if (!window._teacherModeUnlocked) return; G.stamina = 5; G.gold += 3000; G.shards.weapon += 15; G.shards.armor += 15; RARITIES.forEach(r => G.shardsByRarity[r.id] = (G.shardsByRarity[r.id]||0) + 10); G.accessories.push(generateRandomAccessory(G.level, '史詩')); persist(); showToast('🛠️ 已補充體力、金幣與碎片！'); closeModal(); };
+  };
+
+  if ($('tabLogin')) $('tabLogin').onclick = () => renderLoginView();
+  if ($('tabSync')) $('tabSync').onclick = renderSyncForm;
+  if (isFirstRun) renderLoginView(); else renderSyncForm();
+}
+
+/* ============================================================
+   13. RIGHT-SIDE VIRTUAL JOYSTICK + KEYBOARD + HUD BINDINGS
+   ============================================================ */
+function initJoystick() {
+  const zone = $('joystickZone');
+  const knob = $('joystickKnob');
+  let active = false, startX = 0, startY = 0;
+  const maxR = 34;
+
+  const setKnob = (clientX, clientY) => {
+    const rect = zone.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    let dx = clientX - cx, dy = clientY - cy;
+    const dist = Math.hypot(dx, dy);
+    if (dist > maxR) { dx = (dx / dist) * maxR; dy = (dy / dist) * maxR; }
+    knob.style.transform = `translate(${dx}px, ${dy}px)`;
+    const ratio = Math.min(1, dist / maxR);
+    const deadzone = 0.22;
+    if (ratio <= deadzone) {
+      INPUT.dx = 0; INPUT.dy = 0;
+    } else {
+      const scaled = Math.pow((ratio - deadzone) / (1 - deadzone), 1.35) * 0.85;
+      INPUT.dx = (dx / Math.max(1e-6, dist)) * scaled;
+      INPUT.dy = (dy / Math.max(1e-6, dist)) * scaled;
+    }
+  };
+  const reset = () => {
+    active = false;
+    knob.style.transform = 'translate(0px, 0px)';
+    INPUT.dx = 0; INPUT.dy = 0;
+  };
+
+  zone.addEventListener('pointerdown', e => {
+    active = true; zone.setPointerCapture(e.pointerId);
+    setKnob(e.clientX, e.clientY);
+  });
+  zone.addEventListener('pointermove', e => { if (active) setKnob(e.clientX, e.clientY); });
+  zone.addEventListener('pointerup', reset);
+  zone.addEventListener('pointercancel', reset);
+}
+
+function triggerDungeonInteract() {
+  if (MODE !== 'dungeon' || !DG || !DG.nearbyInteract || $('modalBackdrop').classList.contains('open')) return;
+  const it = DG.nearbyInteract;
+  if (it.type === 'shop') {
+    AudioSys.sfxClick();
+    openShopModal('hub');
+  } else if (it.type === 'chest') {
+    if (it.locked) {
+      AudioSys.sfxWrong();
+      showToast('🔒 需先擊敗最終大 Boss 才能開啟稀有武器寶箱！');
+      return;
+    }
+    openChestModal(it.target);
+  } else if (it.type === 'pot') {
+    const pot = it.target;
+    if (!pot || pot.broken) return;
+    pot.broken = true;
+    AudioSys.sfxHit();
+    // Spawn terracotta shatter particles!
+    DG.potParticles = DG.potParticles || [];
+    const cols = ['#b8623d', '#e68e63', '#7d3c22', '#f2c94c'];
+    for (let k = 0; k < 10; k++) {
+      const ang = (Math.PI * 2 * k) / 10 + Math.random() * 0.4;
+      DG.potParticles.push({
+        x: pot.x, y: pot.y,
+        vx: Math.cos(ang) * (1.2 + Math.random() * 1.6),
+        vy: Math.sin(ang) * (1.2 + Math.random() * 1.4) - 1.5,
+        sz: 3, col: cols[k % cols.length], life: 18 + Math.floor(Math.random() * 10)
+      });
+    }
+    const roll = Math.random();
+    if (roll < 0.30) {
+      const mhp = maxHpForLv(G.level);
+      const heal = Math.max(3, Math.round(mhp * (0.12 + Math.random() * 0.08)));
+      G.hp = Math.min(mhp, G.hp + heal);
+      AudioSys.sfxHeal();
+      persist();
+      showToast(`🏺 打破小陶罐！發現治療草藥，直接回復 ${heal} HP！`);
+    } else if (roll < 0.48) {
+      G.shards.weapon += 1;
+      persist();
+      showToast('🏺 打破小陶罐！獲得 武器碎片 ×1！');
+    } else if (roll < 0.63) {
+      G.shards.armor += 1;
+      persist();
+      showToast('🏺 打破小陶罐！獲得 裝備碎片 ×1！');
+    } else if (roll < 0.78) {
+      const buffPick = Math.random();
+      if (buffPick < 0.38) {
+        G.items.atkElixir = (G.items.atkElixir || 0) + 1;
+        persist();
+        showToast('🏺 打破小陶罐！獲得增益道具「⚔️ 攻擊強化 ×1」！');
+      } else if (buffPick < 0.76) {
+        G.items.defElixir = (G.items.defElixir || 0) + 1;
+        persist();
+        showToast('🏺 打破小陶罐！獲得增益道具「🛡️ 防禦強化 ×1」！');
+      } else {
+        G.items.hpPot = (G.items.hpPot || 0) + 1;
+        persist();
+        showToast('🏺 打破小陶罐！獲得補給道具「❤️ 回復藥水 ×1」！');
+      }
+    } else if (roll < 0.90) {
+      const gAdd = 15 + Math.floor(Math.random() * 21);
+      G.gold += gAdd;
+      persist();
+      showToast(`🏺 打破小陶罐！撿到 ${gAdd} 金幣！`);
+    } else {
+      showToast('🏺 打破小陶罐！裡面空空如也……');
+    }
+  } else if (it.type === 'key') {
+    const ky = it.target;
+    if (!ky || ky.collected) return;
+    ky.collected = true;
+    G.items.smallKey = (G.items.smallKey || 0) + 1;
+    AudioSys.sfxChest();
+    persist();
+    updateDungeonHeader();
+    showToast('🔑 拾取了「小鑰匙」×1！可用於開啟迷宮中鎖上的鐵欄杆。');
+  } else if (it.type === 'gate') {
+    const gt = it.target;
+    if (!gt || gt.opened) return;
+    if ((G.items.smallKey || 0) <= 0) {
+      AudioSys.sfxWrong();
+      showToast('🔒 需要「小鑰匙」才能打開這道鐵欄杆！請先在迷宮中尋找小鑰匙。');
+      return;
+    }
+    G.items.smallKey -= 1;
+    gt.opened = true;
+    gt.tiles.forEach(([gx, gy]) => { DG.grid[gy][gx] = 0; });
+    AudioSys.sfxChest();
+    persist();
+    updateDungeonHeader();
+    showToast(`🔓 使用了 1 把小鑰匙，打開了鎖上的鐵欄杆！（剩餘 ${G.items.smallKey} 把）`);
+  } else if (it.type === 'stairs') {
+    if (it.locked) {
+      AudioSys.sfxWrong();
+      showToast('🔒 請先擊敗本層中 Boss，再前往下一層！');
+      return;
+    }
+    AudioSys.sfxChest();
+    generateFloor(DG.floor + 1);
+    showToast(`🪜 進入第 ${DG.floor} 層！`);
+  }
+}
+if ($('btnDgInteract')) $('btnDgInteract').onclick = (e) => { e.stopPropagation(); triggerDungeonInteract(); };
+if ($('btnDgRun')) {
+  const stopOnly = (e) => { e.stopPropagation(); };
+  $('btnDgRun').addEventListener('pointerdown', stopOnly);
+  $('btnDgRun').addEventListener('touchstart', stopOnly, { passive: true });
+  $('btnDgRun').addEventListener('mousedown', stopOnly);
+  $('btnDgRun').onclick = (e) => { e.stopPropagation(); toggleDungeonRun(); };
+}
+
+window._kbDungeonIdx = 0;
+function syncKbDungeonChip() {
+  const chips = Array.from(document.querySelectorAll('#dungeonChipBar .dungeon-chip'));
+  chips.forEach((c, i) => c.classList.toggle('kb-selected', i === window._kbDungeonIdx));
+  if (chips[window._kbDungeonIdx]) chips[window._kbDungeonIdx].scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+function moveKbFocusIn(containerSel, step) {
+  const root = document.querySelector(containerSel);
+  if (!root) return;
+  const items = Array.from(root.querySelectorAll('button:not([disabled]), a.btn, select, input:not([type="hidden"]), textarea')).filter(el => el.offsetParent !== null);
+  if (!items.length) return;
+  const cur = items.indexOf(document.activeElement);
+  const next = cur === -1 ? 0 : (cur + step + items.length) % items.length;
+  items[next].focus();
+}
+window.addEventListener('keydown', e => {
+  const tag = (document.activeElement && document.activeElement.tagName) || '';
+  const isTyping = (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT');
+  const modalOpen = $('modalBackdrop').classList.contains('open');
+  const menuOpen = $('mainMenuDropdown').classList.contains('open');
+
+  if (isTyping) {
+    if (e.code === 'Escape') { document.activeElement.blur(); if (modalOpen) closeModal(); }
+    return;
+  }
+
+  // 1) Modal Navigation (Quizzes, Dungeon Entry, Bag, Shop, Class, Companions, Account)
+  if (modalOpen) {
+    if (e.code === 'Escape') { e.preventDefault(); closeModal(); return; }
+    if (['Digit1','Digit2','Digit3','Digit4'].includes(e.code)) {
+      const qOpts = Array.from(document.querySelectorAll('#modalCard .quiz-opt:not([disabled])'));
+      const qi = parseInt(e.code.replace('Digit', ''), 10) - 1;
+      if (qOpts[qi]) { e.preventDefault(); qOpts[qi].click(); return; }
+    }
+    if (e.code === 'ArrowDown' || e.code === 'ArrowRight') { e.preventDefault(); moveKbFocusIn('#modalCard', 1); return; }
+    if (e.code === 'ArrowUp' || e.code === 'ArrowLeft') { e.preventDefault(); moveKbFocusIn('#modalCard', -1); return; }
+    if (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyE') {
+      const card = $('modalCard');
+      if (card && card.contains(document.activeElement) && document.activeElement.tagName === 'BUTTON') {
+        e.preventDefault(); document.activeElement.click(); return;
+      }
+      const defBtn = $('btnEnterDg') || $('btnNextFloor') || card.querySelector('button.btn-green:not([disabled]), button.btn-primary:not([disabled]), button:not([disabled])');
+      if (defBtn) { e.preventDefault(); defBtn.click(); }
+      return;
+    }
+    return;
+  }
+
+  // 2) Main Menu Dropdown Navigation
+  if (menuOpen) {
+    if (e.code === 'Escape' || e.code === 'KeyM') { e.preventDefault(); closeMenu(); return; }
+    if (e.code === 'ArrowRight' || e.code === 'ArrowDown') { e.preventDefault(); moveKbFocusIn('#mainMenuDropdown', 1); return; }
+    if (e.code === 'ArrowLeft' || e.code === 'ArrowUp') { e.preventDefault(); moveKbFocusIn('#mainMenuDropdown', -1); return; }
+    if (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyE') {
+      e.preventDefault();
+      if ($('mainMenuDropdown').contains(document.activeElement)) {
+        document.activeElement.click();
+      } else {
+        const firstMenuBtn = $('mainMenuDropdown').querySelector('.menu-grid-btn:not([disabled]), button:not([disabled])');
+        if (firstMenuBtn) firstMenuBtn.click();
+      }
+      return;
+    }
+    return;
+  }
+
+  // Global Main Menu shortcut
+  if (e.code === 'KeyM') {
+    e.preventDefault();
+    if (MODE === 'battle' || BATTLE_TRANSITION.active) {
+      closeMenu();
+      showToast('⚔️ 戰鬥中無法開啟主選單！');
+      return;
+    }
+    $('btnMainMenu').click();
+    moveKbFocusIn('#mainMenuDropdown', 1);
+    return;
+  }
+
+  // 3) World Map Mode
+  if (MODE === 'world') {
+    if (e.code === 'ArrowRight' || e.code === 'KeyD' || e.code === 'ArrowDown' || e.code === 'KeyS') {
+      e.preventDefault();
+      window._kbDungeonIdx = (window._kbDungeonIdx + 1) % DUNGEONS.length;
+      syncKbDungeonChip(); AudioSys.sfxClick(); return;
+    }
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+      e.preventDefault();
+      window._kbDungeonIdx = (window._kbDungeonIdx - 1 + DUNGEONS.length) % DUNGEONS.length;
+      syncKbDungeonChip(); AudioSys.sfxClick(); return;
+    }
+    if (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyE') {
+      e.preventDefault();
+      const d = DUNGEONS[window._kbDungeonIdx || 0];
+      if (d) { AudioSys.sfxClick(); openDungeonEntryModal(d); }
+      return;
+    }
+    if (e.code === 'KeyQ' && $('btnStaminaQuiz')) { e.preventDefault(); $('btnStaminaQuiz').click(); return; }
+    return;
+  }
+
+  // 4) Dungeon Mode (WASD/Arrows Move, Space Toggle Run, E/Enter Interact, 1 Exit, 2 PrevFloor)
+  if (MODE === 'dungeon') {
+    if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyA','KeyS','KeyD'].includes(e.code)) {
+      INPUT.keys[e.code] = true;
+    }
+    if (e.code === 'Space') {
+      e.preventDefault();
+      if (!e.repeat) toggleDungeonRun();
+    } else if (e.code === 'KeyE' || e.code === 'Enter') {
+      if (DG && DG.nearbyInteract) { e.preventDefault(); triggerDungeonInteract(); }
+    } else if (e.code === 'Digit1' && $('btnExitDungeon')) {
+      e.preventDefault(); $('btnExitDungeon').click();
+    } else if (e.code === 'Digit2' && $('btnPrevFloor') && $('btnPrevFloor').style.display !== 'none') {
+      e.preventDefault(); $('btnPrevFloor').click();
+    }
+    return;
+  }
+
+  // 5) Battle Mode (1-9 Direct Action/Skill, Arrows+Enter Navigate, Esc/Backspace Back, A Auto)
+  if (MODE === 'battle') {
+    const btns = Array.from(document.querySelectorAll('#battleCmdPanel button:not([disabled])')).filter(b => b.offsetParent !== null);
+    if (e.code.startsWith('Digit')) {
+      const idx = parseInt(e.code.replace('Digit', ''), 10) - 1;
+      if (idx >= 0 && btns[idx]) { e.preventDefault(); btns[idx].click(); return; }
+    }
+    if (e.code === 'ArrowRight' || e.code === 'ArrowDown') { e.preventDefault(); moveKbFocusIn('#battleCmdPanel', 1); return; }
+    if (e.code === 'ArrowLeft' || e.code === 'ArrowUp') { e.preventDefault(); moveKbFocusIn('#battleCmdPanel', -1); return; }
+    if (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyE') {
+      if ($('battleCmdPanel').contains(document.activeElement) && document.activeElement.tagName === 'BUTTON') {
+        e.preventDefault(); document.activeElement.click();
+      } else if (btns[0]) { e.preventDefault(); btns[0].click(); }
+      return;
+    }
+    if ((e.code === 'Escape' || e.code === 'Backspace') && BT && BT.menuView !== 'main') {
+      e.preventDefault(); BT.menuView = 'main'; renderBattleUI(); return;
+    }
+    if (e.code === 'KeyA' && $('btnAutoBattle')) { e.preventDefault(); $('btnAutoBattle').click(); return; }
+  }
+});
+window.addEventListener('keyup', e => { INPUT.keys[e.code] = false; });
+
+function setMode(m) {
+  MODE = m;
+  if (document.body) document.body.dataset.mode = m;
+  $('worldMapImg').style.display = m === 'world' ? 'block' : 'none';
+  if ($('mapLabelsLayer')) $('mapLabelsLayer').style.display = m === 'world' ? 'block' : 'none';
+  $('worldMapUI').style.display = m === 'world' ? 'flex' : 'none';
+  $('dungeonUI').style.display = m === 'dungeon' ? 'block' : 'none';
+  $('battleUI').style.display = m === 'battle' ? 'flex' : 'none';
+  if (m === 'battle' && typeof closeMenu === 'function') closeMenu();
+  if (m === 'world') populateDungeonChips();
+  updateTopHud();
+}
+
+function updateTopHud() {
+  if (!G) return;
+  $('hudName').textContent = G.account.username;
+  $('hudClass').textContent = getClass().name;
+  $('hudLv').textContent = `Lv.${G.level}`;
+  const mhp = maxHpForLv(G.level), mmp = maxMpForLv(G.level);
+  $('hudHpFill').style.width = `${Math.max(0, Math.min(100, (G.hp / mhp) * 100))}%`;
+  $('hudMpFill').style.width = `${Math.max(0, Math.min(100, (G.mp / mmp) * 100))}%`;
+  $('hudHpTxt').textContent = `${G.hp}/${mhp}`;
+  $('hudMpTxt').textContent = `${G.mp}/${mmp}`;
+  $('hudStamina').textContent = `${G.stamina}/${G.maxStamina}`;
+  $('hudGold').textContent = G.gold;
+  const hasDaily = G.daily.lastClaimDate !== todayStr();
+  const menuLocked = (MODE === 'battle' || (typeof BATTLE_TRANSITION !== 'undefined' && BATTLE_TRANSITION.active));
+  $('btnDaily').classList.toggle('alert', hasDaily);
+  $('btnMainMenu').classList.toggle('alert', hasDaily && !menuLocked);
+  $('btnMainMenu').classList.toggle('battle-locked', menuLocked);
+  $('btnMainMenu').title = menuLocked ? '戰鬥中無法開啟主選單' : '開啟冒險者主選單';
+  updateFairyGuidance();
+  const shopOk = canUseShop();
+  $('btnShop').style.opacity = shopOk ? '1' : '0.45';
+  $('btnShop').title = shopOk ? '前往蜜莉亞的商店' : '商店僅限大地圖或地下城 1F 使用';
+
+  hudAvatarCtx.clearRect(0, 0, 32, 32);
+  drawHeroSprite(hudAvatarCtx, 0, 0, 1, G.gender, G.classId, 0, null, null, 'down', true);
+}
+
+/* ============================================================
+   14. MAIN LOOP & INITIALIZATION
+   ============================================================ */
+function loop() {
+  animTick++;
+  drawGuideFairy(animTick);
+  if (MODE === 'world') renderWorldMap();
+  else if (MODE === 'dungeon') { updateDungeon(); renderDungeon(); }
+  else if (MODE === 'battle') renderBattleScene();
+  if (BATTLE_TRANSITION.active) renderBattleTransition();
+  requestAnimationFrame(loop);
+}
+
+window.onload = () => {
+  initJoystick();
+  const activeUser = safeGetLS(ACTIVE_KEY);
+  const all = loadAllLocalAccounts();
+  if (activeUser && all[activeUser]) {
+    G = migrateSave(all[activeUser]);
+    setMode('world');
+    if (G.daily.lastClaimDate !== todayStr()) openDailyModal();
+  } else {
+    G = createDefaultSave();
+    setMode('world');
+    openAccountModal(true);
+  }
+  requestAnimationFrame(loop);
+};

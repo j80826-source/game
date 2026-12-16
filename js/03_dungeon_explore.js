@@ -1,0 +1,1304 @@
+// === [模組 3] 地城探索與奔跑 (Dungeon Exploration, Stealth & Run) — 原 script L5964-L7267 ===
+/* ============================================================
+   9. RPG MAKER-STYLE LARGE MULTI-SCREEN DUNGEON & EXPLORATION
+   ============================================================ */
+const TILE = 32;
+let MW = 45, MH = 33; // 1440 x 1056 px per floor (> 2.25x width, > 2.9x height of 640x360)
+
+function saveDungeonProgress(skipPersist = false) {
+  if (!G || !DG || !DG.dungeon) return;
+  G.savedDungeonRun = {
+    dungeonId: DG.dungeon.id,
+    floor: DG.floor,
+    bossChestOpened: !!DG.bossChestOpened,
+    bossDefeated: !!DG.bossDefeated,
+    midBossDefeated: !!DG.midBossDefeated,
+    usedQuestions: Array.from(DG.usedQuestions || []),
+    savedAt: Date.now()
+  };
+  if (!skipPersist) persist();
+}
+
+function clearSavedDungeonRun(skipPersist = false) {
+  if (!G) return;
+  G.savedDungeonRun = null;
+  if (!skipPersist) persist();
+}
+
+function resumeDungeonRun(d, saved) {
+  DG = {
+    dungeon: d,
+    floor: Math.max(1, Math.min(d.floors, saved.floor || 1)),
+    bossChestOpened: !!saved.bossChestOpened,
+    bossDefeated: !!saved.bossDefeated,
+    usedQuestions: new Set(saved.usedQuestions || []),
+    grid: [],
+    explored: [],
+    props: [],
+    spawn: { x: 4 * TILE, y: 4 * TILE },
+    player: { x: 4 * TILE, y: 4 * TILE },
+    followerPos: [{ x: 3.2 * TILE, y: 4 * TILE }, { x: 2.5 * TILE, y: 4 * TILE }],
+    path: [],
+    targetMarker: null,
+    camX: 0, camY: 0,
+    stairs: { x: -1, y: -1 },
+    chests: [],
+    gates: [],
+    keys: [],
+    enemies: [],
+    midBossDefeated: !!saved.midBossDefeated,
+    isRunning: false
+  };
+  generateFloor(DG.floor);
+  setMode('dungeon');
+  showToast(`▶️ 已從存檔接續 ${d.name} 第 ${DG.floor} 層！`);
+}
+
+function enterDungeon(dungeon) {
+  DG = {
+    dungeon,
+    floor: 1,
+    bossChestOpened: false, // Only resets when re-entering entire dungeon!
+    bossDefeated: false,
+    usedQuestions: new Set(), // Prevents repeat quiz questions within the same dungeon!
+    grid: [],
+    explored: [],
+    props: [], // Torches, pillars, carpets, floor cracks
+    spawn: { x: 4 * TILE, y: 4 * TILE },
+    player: { x: 4 * TILE, y: 4 * TILE },
+    followerPos: [{ x: 3.2 * TILE, y: 4 * TILE }, { x: 2.5 * TILE, y: 4 * TILE }],
+    path: [],
+    targetMarker: null,
+    camX: 0, camY: 0,
+    stairs: { x: -1, y: -1 },
+    chests: [],
+    gates: [],
+    keys: [],
+    enemies: [],
+    midBossDefeated: false,
+    isRunning: false
+  };
+  generateFloor(1);
+  setMode('dungeon');
+  showToast(`進入 ${dungeon.name} 第 1 層！探索各房間尋找寶箱與樓梯`);
+}
+
+function generateFloor(floorNum) {
+  DG.floor = floorNum;
+  DG.midBossDefeated = false;
+  const isFinal = (floorNum === DG.dungeon.floors);
+  const isMidBossFloor = (!isFinal && floorNum === 4);
+  DG.props = [];
+
+  if (isFinal) {
+    // RPG Maker Grand Boss Sanctuary (25x19 tiles = 800x608 px, larger than viewport!)
+    MW = 25; MH = 19;
+    const grid = Array.from({ length: MH }, () => Array(MW).fill(1));
+    const explored = Array.from({ length: MH }, () => Array(MW).fill(false));
+    for (let y = 3; y < MH - 2; y++) {
+      for (let x = 3; x < MW - 3; x++) {
+        grid[y][x] = 0;
+      }
+    }
+    // Ceremonial carpet aisle & twin torch pillars leading to Boss Altar
+    for (let y = 4; y < MH - 3; y++) {
+      DG.props.push({ type: 'carpet', x: 11, y }, { type: 'carpet', x: 12, y }, { type: 'carpet', x: 13, y });
+    }
+    for (let y = 5; y <= 13; y += 3) {
+      DG.props.push({ type: 'pillar', x: 8, y }, { type: 'pillar', x: 16, y });
+      DG.props.push({ type: 'torch', x: 9, y: 2 }, { type: 'torch', x: 15, y: 2 });
+    }
+    DG.grid = grid;
+    DG.explored = explored;
+    DG.spawn = { x: 12.5 * TILE, y: (MH - 4) * TILE };
+    DG.player = { ...DG.spawn };
+    DG.shopNpc = null;
+    DG.stairs = { x: -1, y: -1 };
+    const bbId = DG.dungeon.bigBossId || 'boss_01_glacial_dragon_hd';
+    const bbCfg = DP_BOSS_ALL_ROSTER[bbId];
+    DG.enemies = [{
+      id: 'big_boss',
+      kind: 'boss',
+      dpId: bbId,
+      name: bbCfg ? bbCfg.name : (DG.dungeon.bigBoss || '地下城守護神'),
+      isLeader: false,
+      isMidBoss: false,
+      isBigBoss: true,
+      x: 12.5 * TILE,
+      y: 7.4 * TILE,
+      vx: 0,
+      vy: 0,
+      tint: '#ff6e3b',
+      pal: null,
+      dgId: DG.dungeon.id
+    }];
+    DG.bossDefeated = false;
+    DG.chests = [{
+      id: 'boss_chest', x: 12.5 * TILE, y: 4.2 * TILE,
+      opened: DG.bossChestOpened, rare: true
+    }];
+    DG.pots = [
+      { id: 'bpot_0', x: (MW / 2 - 4) * TILE, y: 12 * TILE, broken: false },
+      { id: 'bpot_1', x: (MW / 2 + 4) * TILE, y: 12 * TILE, broken: false },
+      { id: 'bpot_2', x: (MW / 2 - 4) * TILE, y: 8 * TILE, broken: false },
+      { id: 'bpot_3', x: (MW / 2 + 4) * TILE, y: 8 * TILE, broken: false }
+    ];
+    DG.potParticles = [];
+    DG.gates = [];
+    DG.keys = [];
+  } else {
+    // Progressive Depth Complexity: deeper floors are larger, have more rooms, winding branches & detour alcoves!
+    const depth = floorNum - 1; // 0 on 1F, 1 on 2F, 2 on 3F...
+    MW = Math.min(58, 38 + depth * 4);
+    MH = Math.min(44, 28 + depth * 3);
+    const targetRooms = Math.min(18, 9 + depth * 2);
+    const grid = Array.from({ length: MH }, () => Array(MW).fill(1));
+    const explored = Array.from({ length: MH }, () => Array(MW).fill(false));
+
+    // Carve non-overlapping chambers
+    const rooms = [];
+    for (let attempt = 0; attempt < 150 && rooms.length < targetRooms; attempt++) {
+      const rw = 5 + Math.floor(Math.random() * 5);
+      const rh = 4 + Math.floor(Math.random() * 4);
+      const rx = 2 + Math.floor(Math.random() * (MW - rw - 4));
+      const ry = 3 + Math.floor(Math.random() * (MH - rh - 5));
+      const overlap = rooms.some(r =>
+        rx < r.x + r.w + 2 && rx + rw + 2 > r.x && ry < r.y + r.h + 2 && ry + rh + 2 > r.y
+      );
+      if (!overlap) {
+        const room = { x: rx, y: ry, w: rw, h: rh, cx: Math.floor(rx + rw / 2), cy: Math.floor(ry + rh / 2), deg: 0 };
+        rooms.push(room);
+        for (let y = ry; y < ry + rh; y++) {
+          for (let x = rx; x < rx + rw; x++) grid[y][x] = 0;
+        }
+        DG.props.push({ type: 'torch', x: rx + 1, y: ry - 1 });
+        if (rw >= 7) DG.props.push({ type: 'torch', x: rx + rw - 2, y: ry - 1 });
+        if (rw >= 7 && rh >= 6) {
+          DG.props.push({ type: 'pillar', x: rx + 1, y: ry + 1 }, { type: 'pillar', x: rx + rw - 2, y: ry + rh - 2 });
+        }
+      }
+    }
+    rooms.sort((a, b) => (a.cx + a.cy) - (b.cx + b.cy));
+
+    // Carve main spine + intentional branching dead-end detour wings (so chests require real exploration!)
+    const carveCorridor = (r1, r2) => {
+      r1.deg++; r2.deg++;
+      let cx = r1.cx, cy = r1.cy;
+      const horizFirst = Math.random() < 0.5;
+      if (horizFirst) {
+        while (cx !== r2.cx) {
+          grid[cy][cx] = 0; if (cy + 1 < MH - 2) grid[cy + 1][cx] = 0;
+          cx += cx < r2.cx ? 1 : -1;
+        }
+        while (cy !== r2.cy) {
+          grid[cy][cx] = 0; if (cx + 1 < MW - 2) grid[cy][cx + 1] = 0;
+          cy += cy < r2.cy ? 1 : -1;
+        }
+      } else {
+        while (cy !== r2.cy) {
+          grid[cy][cx] = 0; if (cx + 1 < MW - 2) grid[cy][cx + 1] = 0;
+          cy += cy < r2.cy ? 1 : -1;
+        }
+        while (cx !== r2.cx) {
+          grid[cy][cx] = 0; if (cy + 1 < MH - 2) grid[cy + 1][cx] = 0;
+          cx += cx < r2.cx ? 1 : -1;
+        }
+      }
+    };
+
+    // Main path uses ~60% of rooms; remaining ~40% become dedicated side-branch detour dead-ends!
+    const mainCount = Math.max(4, Math.ceil(rooms.length * 0.6));
+    const mainRooms = rooms.slice(0, mainCount);
+    const detourRooms = rooms.slice(mainCount);
+    for (let i = 1; i < mainRooms.length; i++) carveCorridor(mainRooms[i - 1], mainRooms[i]);
+    // Connect each detour room as a side-branch off an interior main room (creating true dead-end treasure wings!)
+    detourRooms.forEach((dr, idx) => {
+      const anchor = mainRooms[1 + (idx % Math.max(1, mainRooms.length - 2))];
+      carveCorridor(anchor, dr);
+    });
+    // On deeper floors (3F+), add 1-2 extra cross-loops to increase maze complexity
+    if (depth >= 2 && mainRooms.length > 4) {
+      carveCorridor(mainRooms[1], mainRooms[mainRooms.length - 2]);
+    }
+
+    for (let y = 2; y < MH - 2; y++) {
+      for (let x = 2; x < MW - 2; x++) {
+        if (grid[y][x] === 0 && Math.random() < 0.05) DG.props.push({ type: 'decal', x, y });
+      }
+    }
+
+    DG.grid = grid;
+    DG.explored = explored;
+    const startRoom = mainRooms[0];
+    const endRoom = mainRooms[mainRooms.length - 1];
+    DG.spawn = { x: (startRoom.cx + 0.5) * TILE, y: (startRoom.cy + 0.5) * TILE };
+    DG.player = { ...DG.spawn };
+    DG.followerPos = [{ x: DG.spawn.x - 24, y: DG.spawn.y + 4 }, { x: DG.spawn.x - 44, y: DG.spawn.y + 8 }];
+    // Add Moonlighter wooden crates & mossy grass tufts tucked into room corners for rich visual density!
+    rooms.forEach(r => {
+      if (r !== startRoom && r !== endRoom && Math.random() < 0.75) {
+        DG.props.push({ type: 'crate', x: r.x, y: r.y });
+      }
+      if (Math.random() < 0.8) {
+        DG.props.push({ type: 'tuft', x: r.x + r.w - 1, y: r.y + r.h - 1 });
+      }
+    });
+    DG.stairs = { x: endRoom.cx, y: endRoom.cy };
+
+    rooms.forEach((r, ri) => {
+      if (r !== startRoom && r !== endRoom) DG.props.push({ type: 'medallion', x: r.cx, y: r.cy });
+    });
+
+    // Place adorable Shopkeeper NPC (蜜莉亞) right inside Dungeon 1F entrance room!
+    DG.shopNpc = null;
+    if (floorNum === 1) {
+      const npcX = Math.min(startRoom.x + startRoom.w - 2, startRoom.cx + 2);
+      const npcY = Math.max(startRoom.y + 1, startRoom.cy - 1);
+      DG.shopNpc = { x: (npcX + 0.5) * TILE, y: (npcY + 0.5) * TILE, cooldown: 0 };
+      DG.props.push({ type: 'shopRug', x: npcX, y: npcY });
+    }
+
+    // Hide Treasure Chests strictly in DETOUR DEAD-END rooms (or farthest off-route corners)!
+    // Includes 1~2 Advanced Locked Chests (高級寶箱: must solve a HARD question, guaranteed weapon shards!)
+    DG.chests = [];
+    const chestRooms = [...detourRooms, ...mainRooms.slice(1, -1)].sort((a, b) => a.deg - b.deg);
+    const normalChestCount = 3 + Math.min(2, Math.floor(depth / 2));
+    const advChestCount = Math.min(chestRooms.length, 2);
+    const totalChests = Math.min(chestRooms.length, normalChestCount + advChestCount);
+    const chestRoomMap = new Map();
+    for (let i = 0; i < totalChests; i++) {
+      const r = chestRooms[i];
+      // Place tucked into far corner of the detour room
+      const tx = (i % 2 === 0) ? (r.x + r.w - 2) : (r.x + 1);
+      const ty = (i % 2 === 0) ? (r.y + 1) : (r.y + r.h - 2);
+      const isAdv = i < advChestCount;
+      const chObj = {
+        id: 'c_' + i, x: (tx + 0.5) * TILE, y: (ty + 0.5) * TILE,
+        opened: false, rare: false, advanced: isAdv
+      };
+      DG.chests.push(chObj);
+      chestRoomMap.set(r, chObj);
+    }
+
+    // Place ~3 Locked Iron Gate mechanisms (鎖上的鐵欄杆) + Guaranteed-Reachable Small Keys (小鑰匙)!
+    // Behind gates: either Advanced Chests (高級寶箱) or Stairs to next floor (通往下一層樓梯).
+    DG.gates = [];
+    DG.keys = [];
+    const spawnTx = Math.floor(DG.spawn.x / TILE), spawnTy = Math.floor(DG.spawn.y / TILE);
+    const bfsReachable = (sx, sy) => {
+      const vis = new Set();
+      const q = [[sx, sy]];
+      vis.add(sx + ',' + sy);
+      const dirs = [[1,0],[-1,0],[0,1],[0,-1]];
+      while (q.length) {
+        const [cx, cy] = q.shift();
+        for (const [dx, dy] of dirs) {
+          const nx = cx + dx, ny = cy + dy;
+          const k = nx + ',' + ny;
+          if (nx >= 0 && nx < MW && ny >= 0 && ny < MH && DG.grid[ny][nx] === 0 && !vis.has(k)) {
+            vis.add(k);
+            q.push([nx, ny]);
+          }
+        }
+      }
+      return vis;
+    };
+    const findDoorwayForRoom = (r) => {
+      const segments = [];
+      [ { y: r.y - 1, orient: 'h' }, { y: r.y + r.h, orient: 'h' } ].forEach(({ y, orient }) => {
+        if (y < 1 || y >= MH - 1) return;
+        let seg = [];
+        for (let x = r.x; x < r.x + r.w; x++) {
+          if (DG.grid[y][x] === 0) seg.push([x, y]);
+          else if (seg.length) { segments.push({ tiles: seg, orient }); seg = []; }
+        }
+        if (seg.length) segments.push({ tiles: seg, orient });
+      });
+      [ { x: r.x - 1, orient: 'v' }, { x: r.x + r.w, orient: 'v' } ].forEach(({ x, orient }) => {
+        if (x < 1 || x >= MW - 1) return;
+        let seg = [];
+        for (let y = r.y; y < r.y + r.h; y++) {
+          if (DG.grid[y][x] === 0) seg.push([x, y]);
+          else if (seg.length) { segments.push({ tiles: seg, orient }); seg = []; }
+        }
+        if (seg.length) segments.push({ tiles: seg, orient });
+      });
+      if (!segments.length) return null;
+      const allTiles = [];
+      const seen = new Set();
+      for (const s of segments) {
+        for (const t of s.tiles) {
+          const k = t[0] + ',' + t[1];
+          if (!seen.has(k)) { seen.add(k); allTiles.push(t); }
+        }
+      }
+      if (allTiles.length < 1 || allTiles.length > 6) return null;
+      return { tiles: allTiles, orient: segments[0].orient };
+    };
+
+    const gateCandidates = [];
+    for (let i = 0; i < advChestCount && i < chestRooms.length; i++) {
+      if (chestRooms[i] !== startRoom && chestRooms[i] !== endRoom) {
+        gateCandidates.push({ room: chestRooms[i], rewardType: 'chest' });
+      }
+    }
+    if (endRoom && endRoom !== startRoom) {
+      gateCandidates.push({ room: endRoom, rewardType: 'stairs' });
+    }
+    for (const r of chestRooms) {
+      if (gateCandidates.length >= 3) break;
+      if (r !== startRoom && r !== endRoom && !gateCandidates.some(g => g.room === r)) {
+        gateCandidates.push({ room: r, rewardType: 'chest' });
+      }
+    }
+
+    const lockedTargets = [];
+    for (let gi = 0; gi < gateCandidates.length && DG.gates.length < 3; gi++) {
+      const cand = gateCandidates[gi];
+      const door = findDoorwayForRoom(cand.room);
+      if (!door) continue;
+      door.tiles.forEach(([gx, gy]) => { DG.grid[gy][gx] = 2; });
+      const reach = bfsReachable(spawnTx, spawnTy);
+      const roomSealed = !reach.has(cand.room.cx + ',' + cand.room.cy);
+      const prevKeysOk = DG.keys.every(ky => reach.has(Math.floor(ky.x / TILE) + ',' + Math.floor(ky.y / TILE)));
+      if (!roomSealed || !prevKeysOk) {
+        door.tiles.forEach(([gx, gy]) => { DG.grid[gy][gx] = 0; });
+        continue;
+      }
+      const keyCandidates = [];
+      for (const r of rooms) {
+        if (r === cand.room || lockedTargets.includes(r)) continue;
+        if (!reach.has(r.cx + ',' + r.cy)) continue;
+        for (let py = r.y + 1; py < r.y + r.h - 1; py++) {
+          for (let px = r.x + 1; px < r.x + r.w - 1; px++) {
+            if (!reach.has(px + ',' + py)) continue;
+            if (px === spawnTx && py === spawnTy) continue;
+            if (px === DG.stairs.x && py === DG.stairs.y) continue;
+            const wx = (px + 0.5) * TILE, wy = (py + 0.5) * TILE;
+            if (DG.chests.some(ch => Math.hypot(ch.x - wx, ch.y - wy) < 28)) continue;
+            if (DG.shopNpc && Math.hypot(DG.shopNpc.x - wx, DG.shopNpc.y - wy) < 36) continue;
+            if (DG.keys.some(ky => Math.hypot(ky.x - wx, ky.y - wy) < 32)) continue;
+            keyCandidates.push({ px, py, prefer: r !== startRoom ? 1 : 0 });
+          }
+        }
+      }
+      if (!keyCandidates.length) {
+        door.tiles.forEach(([gx, gy]) => { DG.grid[gy][gx] = 0; });
+        continue;
+      }
+      const nonStart = keyCandidates.filter(c => c.prefer === 1);
+      const pool = nonStart.length ? nonStart : keyCandidates;
+      const pick = pool[Math.floor(Math.random() * pool.length)];
+      if (cand.rewardType === 'chest' && chestRoomMap.has(cand.room)) {
+        chestRoomMap.get(cand.room).advanced = true;
+      }
+      const avgX = door.tiles.reduce((s, t) => s + (t[0] + 0.5) * TILE, 0) / door.tiles.length;
+      const avgY = door.tiles.reduce((s, t) => s + (t[1] + 0.5) * TILE, 0) / door.tiles.length;
+      DG.gates.push({
+        id: 'gate_' + DG.gates.length,
+        tiles: door.tiles,
+        orientation: door.orient,
+        opened: false,
+        rewardType: cand.rewardType,
+        x: avgX,
+        y: avgY
+      });
+      DG.keys.push({
+        id: 'key_' + DG.keys.length,
+        x: (pick.px + 0.5) * TILE,
+        y: (pick.py + 0.5) * TILE,
+        collected: false
+      });
+      lockedTargets.push(cand.room);
+    }
+
+    // Spawn Breakable Clay Pots (小陶罐: 6~10 per floor, smash via Interact Button for shards or instant HP heal!)
+    DG.pots = [];
+    DG.potParticles = [];
+    let potIdx = 0;
+    rooms.forEach((r, ri) => {
+      if (potIdx >= 10) return;
+      const tries = (r === startRoom) ? 1 : 2;
+      for (let t = 0; t < tries && potIdx < 10; t++) {
+        const pxT = (t % 2 === 0) ? (r.x + 1) : (r.x + r.w - 2);
+        const pyT = (ri % 2 === 0) ? (r.y + r.h - 2) : (r.y + 1);
+        if (pxT === DG.stairs.x && pyT === DG.stairs.y) continue;
+        const wx = (pxT + 0.5) * TILE, wy = (pyT + 0.5) * TILE;
+        const clashChest = DG.chests.some(ch => Math.hypot(ch.x - wx, ch.y - wy) < 28);
+        const clashNpc = DG.shopNpc && Math.hypot(DG.shopNpc.x - wx, DG.shopNpc.y - wy) < 36;
+        if (!clashChest && !clashNpc) {
+          DG.pots.push({ id: 'pot_' + (potIdx++), x: wx, y: wy, broken: false });
+        }
+      }
+    });
+
+    // Roaming Theme-Matched Moonlighter Monsters per Dungeon (20 Distinct Rosters!)
+        DG.enemies = [];
+const DUNGEON_MOB_ROSTERS = {
+      1: [
+        { kind:'slime', dpId:'slime_grass_hd', name:'花芽史萊姆', p1:'#3CA35B', p2:'#A3D95B', p3:'#122A1E', acc:'#F472B6', status:null },
+        { kind:'slime', dpId:'slime_water_hd', name:'水冠史萊姆', p1:'#2D7DD2', p2:'#5CE1E6', p3:'#102542', acc:'#D9FAFF', status:null },
+        { kind:'slime', dpId:'slime_light_hd', name:'聖光史萊姆王', p1:'#F2C94C', p2:'#FFF2B2', p3:'#4A3516', acc:'#7DD3FC', status:null, isLeader:true },
+        { kind:'robot', dpId:'robot_grass_hd', name:'森靈機兵', p1:'#3CA35B', p2:'#A3D95B', p3:'#12231F', acc:'#D4AF37', status:null },
+        { kind:'lizard', dpId:'lizardman_grass_hd', name:'叢林蜥蜴人', p1:'#3CA35B', p2:'#A3D95B', p3:'#12231F', acc:'#FFF07C', status:'poison' }
+      ],
+      2: [
+        { kind:'slime', dpId:'slime_grass_hd', name:'花芽史萊姆', p1:'#3CA35B', p2:'#A3D95B', p3:'#122A1E', acc:'#F472B6', status:null },
+        { kind:'slime', dpId:'slime_dark_hd',  name:'暗影史萊姆', p1:'#5B3491', p2:'#B5548A', p3:'#1A102E', acc:'#FF5E7E', status:null },
+        { kind:'slime', dpId:'slime_grass_hd', name:'巨型花芽史萊姆', p1:'#3CA35B', p2:'#A3D95B', p3:'#122A1E', acc:'#F472B6', status:null, isLeader:true },
+        { kind:'robot', dpId:'robot_grass_hd', name:'森靈機兵', p1:'#3CA35B', p2:'#A3D95B', p3:'#12231F', acc:'#D4AF37', status:null },
+        { kind:'lizard', dpId:'lizardman_grass_hd', name:'叢林蜥蜴人', p1:'#3CA35B', p2:'#A3D95B', p3:'#12231F', acc:'#FFF07C', status:'poison' }
+      ],
+      3: [
+        { kind:'slime', dpId:'slime_water_hd', name:'水冠史萊姆', p1:'#2D7DD2', p2:'#5CE1E6', p3:'#102542', acc:'#D9FAFF', status:null },
+        { kind:'slime', dpId:'slime_electric_hd', name:'雷電史萊姆', p1:'#FACC15', p2:'#FEF08A', p3:'#3B2608', acc:'#38BDF8', status:null },
+        { kind:'slime', dpId:'slime_water_hd', name:'深海結晶史萊姆', p1:'#2D7DD2', p2:'#5CE1E6', p3:'#102542', acc:'#D9FAFF', status:null, isLeader:true },
+        { kind:'robot', dpId:'robot_water_hd', name:'深潛機兵', p1:'#2D7DD2', p2:'#5CE1E6', p3:'#0F1C3C', acc:'#FFE66D', status:null },
+        { kind:'lizard', dpId:'lizardman_water_hd', name:'深海蜥蜴人', p1:'#2D7DD2', p2:'#5CE1E6', p3:'#0F1C3C', acc:'#FFE66D', status:'paralyze' }
+      ],
+      4: [
+        { kind:'slime', dpId:'slime_light_hd', name:'聖光史萊姆', p1:'#F2C94C', p2:'#FFF2B2', p3:'#4A3516', acc:'#7DD3FC', status:null },
+        { kind:'slime', dpId:'slime_fire_hd',  name:'熾焰史萊姆', p1:'#C93B2B', p2:'#F28C28', p3:'#2E0D14', acc:'#FFE07D', status:null },
+        { kind:'slime', dpId:'slime_light_hd', name:'烈陽聖光史萊姆', p1:'#F2C94C', p2:'#FFF2B2', p3:'#4A3516', acc:'#7DD3FC', status:null, isLeader:true },
+        { kind:'robot', dpId:'robot_fire_hd', name:'熔爐機兵', p1:'#C93B2B', p2:'#F28C28', p3:'#1E293B', acc:'#FFE07D', status:null },
+        { kind:'lizard', dpId:'lizardman_fire_hd', name:'熔岩蜥蜴人', p1:'#D9462F', p2:'#F4A236', p3:'#2A1014', acc:'#FFF08A', status:'poison' }
+      ],
+      5: [
+        { kind:'slime', dpId:'slime_electric_hd', name:'雷電史萊姆', p1:'#FACC15', p2:'#FEF08A', p3:'#3B2608', acc:'#38BDF8', status:null },
+        { kind:'slime', dpId:'slime_fire_hd',     name:'熾焰史萊姆', p1:'#C93B2B', p2:'#F28C28', p3:'#2E0D14', acc:'#FFE07D', status:null },
+        { kind:'slime', dpId:'slime_electric_hd', name:'超載雷電史萊姆', p1:'#FACC15', p2:'#FEF08A', p3:'#3B2608', acc:'#38BDF8', status:null, isLeader:true },
+        { kind:'robot', dpId:'robot_electric_hd', name:'雷核機兵', p1:'#EAB308', p2:'#38BDF8', p3:'#1E293B', acc:'#FEF08A', status:null },
+        { kind:'lizard', dpId:'lizardman_electric_hd', name:'雷霆蜥蜴人', p1:'#EAB308', p2:'#38BDF8', p3:'#34260B', acc:'#FEF08A', status:'paralyze' }
+      ],
+      6: [
+        { kind:'slime', dpId:'slime_water_hd', name:'水冠史萊姆', p1:'#2D7DD2', p2:'#5CE1E6', p3:'#102542', acc:'#D9FAFF', status:null },
+        { kind:'slime', dpId:'slime_light_hd', name:'聖光史萊姆', p1:'#F2C94C', p2:'#FFF2B2', p3:'#4A3516', acc:'#7DD3FC', status:null },
+        { kind:'slime', dpId:'slime_water_hd', name:'極寒水冠史萊姆', p1:'#2D7DD2', p2:'#5CE1E6', p3:'#102542', acc:'#D9FAFF', status:null, isLeader:true },
+        { kind:'robot', dpId:'robot_water_hd', name:'深潛機兵', p1:'#2D7DD2', p2:'#5CE1E6', p3:'#0F1C3C', acc:'#FFE66D', status:null },
+        { kind:'lizard', dpId:'lizardman_water_hd', name:'深海蜥蜴人', p1:'#2D7DD2', p2:'#5CE1E6', p3:'#0F1C3C', acc:'#FFE66D', status:'paralyze' }
+      ],
+      7: [
+        { kind:'slime', dpId:'slime_fire_hd',     name:'熾焰史萊姆', p1:'#C93B2B', p2:'#F28C28', p3:'#2E0D14', acc:'#FFE07D', status:null },
+        { kind:'slime', dpId:'slime_electric_hd', name:'雷電史萊姆', p1:'#FACC15', p2:'#FEF08A', p3:'#3B2608', acc:'#38BDF8', status:null },
+        { kind:'slime', dpId:'slime_fire_hd',     name:'熔核熾焰史萊姆', p1:'#C93B2B', p2:'#F28C28', p3:'#2E0D14', acc:'#FFE07D', status:null, isLeader:true },
+        { kind:'robot', dpId:'robot_fire_hd', name:'熔爐機兵', p1:'#C93B2B', p2:'#F28C28', p3:'#1E293B', acc:'#FFE07D', status:null },
+        { kind:'lizard', dpId:'lizardman_fire_hd', name:'熔岩蜥蜴人', p1:'#D9462F', p2:'#F4A236', p3:'#2A1014', acc:'#FFF08A', status:'poison' }
+      ],
+      8: [
+        { kind:'slime', dpId:'slime_dark_hd',  name:'暗影史萊姆', p1:'#5B3491', p2:'#B5548A', p3:'#1A102E', acc:'#FF5E7E', status:null },
+        { kind:'slime', dpId:'slime_light_hd', name:'聖光史萊姆', p1:'#F2C94C', p2:'#FFF2B2', p3:'#4A3516', acc:'#7DD3FC', status:null },
+        { kind:'slime', dpId:'slime_dark_hd',  name:'混沌暗影史萊姆', p1:'#5B3491', p2:'#B5548A', p3:'#1A102E', acc:'#FF5E7E', status:null, isLeader:true },
+        { kind:'robot', dpId:'robot_dark_hd', name:'虛空機兵', p1:'#4C3575', p2:'#B5548A', p3:'#150F26', acc:'#FF5E7E', status:null },
+        { kind:'lizard', dpId:'lizardman_dark_hd', name:'暗影蜥蜴人', p1:'#4C3575', p2:'#B5548A', p3:'#150F26', acc:'#FF5E7E', status:'confuse' }
+      ]
+    };
+    DG.enemies = [];
+    const roster = DUNGEON_MOB_ROSTERS[DG.dungeon.id] || DUNGEON_MOB_ROSTERS[1];
+    let eIdx = 0;
+    const maxMobs = Math.min(20, 10 + depth * 2);
+    rooms.forEach((r, ri) => {
+      if (r === startRoom) return;
+      const countInRoom = 1 + ((ri + depth) % 2);
+      for (let k = 0; k < countInRoom && DG.enemies.length < maxMobs; k++) {
+        const tx = r.x + 1 + Math.floor(Math.random() * Math.max(1, r.w - 2));
+        const ty = r.y + 1 + Math.floor(Math.random() * Math.max(1, r.h - 2));
+        if (tx === DG.stairs.x && ty === DG.stairs.y) continue;
+        const pick = roster[eIdx % roster.length];
+        DG.enemies.push({
+          id: 'e_' + (eIdx++),
+          kind: pick.kind,
+          dpId: pick.dpId || null,
+          name: pick.name,
+          lizardStatus: pick.status || null,
+          isLeader: !!pick.isLeader,
+          isMidBoss: false,
+          isBigBoss: false,
+          x: (tx + 0.5) * TILE,
+          y: (ty + 0.5) * TILE,
+          homeX: (tx + 0.5) * TILE,
+          homeY: (ty + 0.5) * TILE,
+          patrolR: TILE * 2.4,
+          vx: (Math.random() < 0.5 ? 1 : -1) * (pick.kind === 'lizard' ? 0.85 : 0.55),
+          vy: 0,
+          tint: pick.p1,
+          pal: { p1: pick.p1, p2: pick.p2, p3: pick.p3, acc: pick.acc },
+          dgId: DG.dungeon.id
+        });
+      }
+    });
+    if (isMidBossFloor && DG.dungeon.midBossId) {
+      const mbId = DG.dungeon.midBossId;
+      const mbCfg = DP_BOSS_ALL_ROSTER[mbId];
+      DG.enemies.push({
+        id: 'mid_boss',
+        kind: 'boss',
+        dpId: mbId,
+        name: mbCfg ? mbCfg.name : (DG.dungeon.midBoss || '中層守護者'),
+        isLeader: false,
+        isMidBoss: true,
+        isBigBoss: false,
+        x: (DG.stairs.x + 0.5) * TILE,
+        y: (DG.stairs.y + 0.5) * TILE,
+        vx: 0,
+        vy: 0,
+        tint: '#f2b749',
+        pal: null,
+        dgId: DG.dungeon.id
+      });
+      DG.midBossDefeated = false;
+    } else {
+      DG.midBossDefeated = true;
+    }
+  }
+  DG.path = [];
+  DG.targetMarker = null;
+  const initZ = getDungeonZoom();
+  const initVW = 960 / initZ, initVH = 540 / initZ;
+  DG.camX = Math.max(0, Math.min(MW * TILE - initVW, DG.player.x - initVW / 2));
+  DG.camY = Math.max(0, Math.min(MH * TILE - initVH, DG.player.y - initVH / 2));
+  updateDungeonHeader();
+  revealAroundPlayer();
+  saveDungeonProgress();
+}
+
+function updateDungeonHeader() {
+  if (!DG) return;
+  $('dgName').textContent = `#${DG.dungeon.id} ${DG.dungeon.name}`;
+  $('dgFloorBadge').textContent = `${DG.floor}F / ${DG.dungeon.floors}F${DG.floor === DG.dungeon.floors ? ' (大Boss房)' : (DG.floor === 4 ? ' (中Boss)' : '')}`;
+  $('dgThemeBadge').textContent = DG.dungeon.theme;
+  $('btnPrevFloor').style.display = DG.floor > 1 ? 'inline-block' : 'none';
+  if ($('dgKeyBadge')) $('dgKeyBadge').textContent = `🔑 小鑰匙 ×${(G && G.items && G.items.smallKey) || 0}`;
+  updateRunBtnUI();
+}
+
+function updateRunBtnUI() {
+  const btn = $('btnDgRun');
+  if (!btn) return;
+  const running = !!(DG && DG.isRunning);
+  btn.classList.toggle('running', running);
+  btn.textContent = running ? '🏃 奔跑中' : '🚶 走路';
+  btn.title = running ? '點擊或按空白鍵切換為走路（降低被怪物察覺機率）' : '點擊或按空白鍵開始奔跑';
+}
+
+function toggleDungeonRun(force) {
+  if (!DG) return;
+  DG.isRunning = (typeof force === 'boolean') ? force : !DG.isRunning;
+  updateRunBtnUI();
+  AudioSys.sfxClick();
+  showToast(DG.isRunning ? '🏃 開始奔跑！（移動加速，但較容易驚動怪物）' : '🚶 恢復走路！（腳步聲減輕，較不容易被怪物察覺）');
+}
+
+function revealAroundPlayer() {
+  const pxTile = Math.floor(DG.player.x / TILE);
+  const pyTile = Math.floor(DG.player.y / TILE);
+  for (let dy = -4; dy <= 4; dy++) {
+    for (let dx = -4; dx <= 4; dx++) {
+      const nx = pxTile + dx, ny = pyTile + dy;
+      if (nx >= 0 && nx < MW && ny >= 0 && ny < MH) DG.explored[ny][nx] = true;
+    }
+  }
+}
+
+function canWalk(nx, ny) {
+  const r = 8;
+  const pts = [[nx-r, ny-r], [nx+r, ny-r], [nx-r, ny+r], [nx+r, ny+r]];
+  for (const [pxx, pyy] of pts) {
+    const tx = Math.floor(pxx / TILE), ty = Math.floor(pyy / TILE);
+    if (tx < 0 || tx >= MW || ty < 0 || ty >= MH || DG.grid[ty][tx] !== 0) return false;
+  }
+  return true;
+}
+
+function updateDungeon() {
+  if (!DG || BATTLE_TRANSITION.active || $('modalBackdrop').classList.contains('open')) return;
+  let dx = INPUT.dx, dy = INPUT.dy;
+  if (INPUT.keys['ArrowLeft'] || INPUT.keys['KeyA']) dx = -1;
+  if (INPUT.keys['ArrowRight'] || INPUT.keys['KeyD']) dx = 1;
+  if (INPUT.keys['ArrowUp'] || INPUT.keys['KeyW']) dy = -1;
+  if (INPUT.keys['ArrowDown'] || INPUT.keys['KeyS']) dy = 1;
+  const len = Math.hypot(dx, dy);
+  let mvx = 0, mvy = 0;
+  if (len > 0.18) {
+    // Manual joystick / keyboard cancels tap-to-move
+    DG.path = [];
+    DG.targetMarker = null;
+    const spd = DG.isRunning ? 2.85 : 1.85;
+    mvx = (dx / Math.max(1, len)) * spd;
+    mvy = (dy / Math.max(1, len)) * spd;
+    if (canWalk(DG.player.x + mvx, DG.player.y)) DG.player.x += mvx;
+    if (canWalk(DG.player.x, DG.player.y + mvy)) DG.player.y += mvy;
+    revealAroundPlayer();
+  } else if (DG.path && DG.path.length > 0) {
+    const wp = DG.path[0];
+    const pdx = wp.x - DG.player.x, pdy = wp.y - DG.player.y;
+    const dist = Math.hypot(pdx, pdy);
+    const spd = DG.isRunning ? 2.95 : 1.95;
+    if (dist <= spd + 1) {
+      mvx = pdx; mvy = pdy;
+      DG.player.x = wp.x; DG.player.y = wp.y;
+      DG.path.shift();
+      if (DG.path.length === 0) DG.targetMarker = null;
+    } else {
+      mvx = (pdx / dist) * spd; mvy = (pdy / dist) * spd;
+      if (canWalk(DG.player.x + mvx, DG.player.y)) DG.player.x += mvx;
+      if (canWalk(DG.player.x, DG.player.y + mvy)) DG.player.y += mvy;
+    }
+    revealAroundPlayer();
+  }
+
+  // Undertale-style crisp 4-directional facing & 4-frame walk cycle (snaps cleanly to idle when stopped!)
+  if (Math.hypot(mvx, mvy) > 0.15) {
+    if (Math.abs(mvx) > Math.abs(mvy)) DG.player.dir = mvx < 0 ? 'left' : 'right';
+    else DG.player.dir = mvy < 0 ? 'up' : 'down';
+    DG.player.walkTimer = (DG.player.walkTimer || 0) + 1;
+    DG.player.walkFrame = Math.floor(DG.player.walkTimer / (DG.isRunning ? 6 : 9)) % 4;
+  } else {
+    DG.player.walkTimer = 0;
+    DG.player.walkFrame = 0;
+  }
+
+  // Smooth Moonlighter 960x540 HD camera follow (with 1.65x local zoom on mobile!)
+  const camZ = getDungeonZoom();
+  const viewW = 960 / camZ, viewH = 540 / camZ;
+  const targetX = Math.max(0, Math.min(MW * TILE - viewW, DG.player.x - viewW / 2));
+  const targetY = Math.max(0, Math.min(MH * TILE - viewH, DG.player.y - viewH / 2));
+  DG.camX += (targetX - DG.camX) * 0.16;
+  DG.camY += (targetY - DG.camY) * 0.16;
+
+  if (DG.followerPos) {
+    let leadX = DG.player.x, leadY = DG.player.y;
+    for (let i = 0; i < 2; i++) {
+      const fp = DG.followerPos[i];
+      const dx = leadX - fp.x, dy = leadY - fp.y;
+      const d = Math.hypot(dx, dy);
+      if (d > 28) {
+        const vx = (dx / d) * (d - 28) * 0.10;
+        const vy = (dy / d) * (d - 28) * 0.10;
+        fp.x += vx;
+        fp.y += vy;
+        if (Math.abs(vx) > 0.12 || Math.abs(vy) > 0.12) {
+          fp.dir = Math.abs(vx) >= Math.abs(vy) ? (vx < 0 ? 'left' : 'right') : (vy < 0 ? 'up' : 'down');
+        }
+      } else {
+        fp.dir = DG.player.dir || 'down';
+      }
+      leadX = fp.x; leadY = fp.y;
+    }
+  }
+
+  // Roaming visible enemies: Lizardmen roam/chase freely; other monsters stay within a fixed patrol range
+  for (let i = 0; i < DG.enemies.length; i++) {
+    const e = DG.enemies[i];
+    const distP = Math.hypot(DG.player.x - e.x, DG.player.y - e.y);
+    if (!e.isMidBoss && !e.isBigBoss) {
+      if (e.homeX == null) e.homeX = e.x;
+      if (e.homeY == null) e.homeY = e.y;
+      if (!e.patrolR) e.patrolR = TILE * 2.4;
+
+      const isLiz = (e.kind === 'lizard');
+      const stealthMult = DG.isRunning ? 1.0 : 0.52;
+      const dropMult = DG.isRunning ? 1.0 : 0.65;
+      const aggroR = Math.round((isLiz ? 215 : 118) * stealthMult);
+      const dropR = Math.round((isLiz ? 265 : 158) * dropMult);
+      const distHome = Math.hypot(e.x - e.homeX, e.y - e.homeY);
+      const playerDistHome = Math.hypot(DG.player.x - e.homeX, DG.player.y - e.homeY);
+
+      if (isLiz) {
+        if (distP < aggroR) e.chasing = true;
+        else if (distP > dropR) e.chasing = false;
+      } else {
+        if (distP < aggroR && playerDistHome <= e.patrolR + 24) e.chasing = true;
+        else if (distP > dropR || playerDistHome > e.patrolR + 36) e.chasing = false;
+      }
+
+      if (e.chasing && distP > 1) {
+        const chaseSpd = isLiz ? 1.45 : 1.05;
+        const cvx = ((DG.player.x - e.x) / distP) * chaseSpd;
+        const cvy = ((DG.player.y - e.y) / distP) * chaseSpd;
+        if (isLiz) {
+          if (canWalk(e.x + cvx, e.y)) e.x += cvx;
+          if (canWalk(e.x, e.y + cvy)) e.y += cvy;
+        } else {
+          if (canWalk(e.x + cvx, e.y) && Math.hypot((e.x + cvx) - e.homeX, e.y - e.homeY) <= e.patrolR) e.x += cvx;
+          if (canWalk(e.x, e.y + cvy) && Math.hypot(e.x - e.homeX, (e.y + cvy) - e.homeY) <= e.patrolR) e.y += cvy;
+        }
+      } else {
+        if (!isLiz && distHome > e.patrolR * 0.92) {
+          // Return back inside fixed movement range
+          const hDist = Math.max(1, distHome);
+          const rvx = ((e.homeX - e.x) / hDist) * 0.50;
+          const rvy = ((e.homeY - e.y) / hDist) * 0.50;
+          if (canWalk(e.x + rvx, e.y)) e.x += rvx;
+          if (canWalk(e.x, e.y + rvy)) e.y += rvy;
+          e.vx = rvx; e.vy = rvy;
+        } else {
+          if (Math.random() < 0.025) {
+            const dirs = [[0.42,0],[-0.42,0],[0,0.42],[0,-0.42],[0,0]];
+            const pick = dirs[Math.floor(Math.random()*dirs.length)];
+            e.vx = pick[0]; e.vy = pick[1];
+          }
+          const nx = e.x + e.vx, ny = e.y + e.vy;
+          const inRange = isLiz || Math.hypot(nx - e.homeX, ny - e.homeY) <= e.patrolR;
+          if (inRange && canWalk(nx, ny)) {
+            e.x = nx; e.y = ny;
+          } else {
+            e.vx = -e.vx; e.vy = -e.vy;
+          }
+        }
+      }
+    }
+    if (distP < 20) {
+      e.chasing = false;
+      beginBattleTransition(e);
+      return;
+    }
+  }
+
+  if (DG.keys && DG.keys.length) {
+    for (const ky of DG.keys) {
+      if (!ky.collected && Math.hypot(DG.player.x - ky.x, DG.player.y - ky.y) < 22) {
+        ky.collected = true;
+        G.items.smallKey = (G.items.smallKey || 0) + 1;
+        AudioSys.sfxChest();
+        persist();
+        updateDungeonHeader();
+        showToast('🔑 拾取了「小鑰匙」×1！可用於開啟迷宮中鎖上的鐵欄杆。');
+      }
+    }
+  }
+
+  // Proximity-based Interactable Detection (Shop / Chests / Stairs — triggers ONLY when Interact button or E is pressed!)
+  $('btnNextFloor').style.display = 'none';
+  let best = null;
+  let bestDist = Infinity;
+
+  if (DG.shopNpc) {
+    const dShop = Math.hypot(DG.player.x - DG.shopNpc.x, DG.player.y - DG.shopNpc.y);
+    if (dShop < 48 && dShop < bestDist) {
+      bestDist = dShop;
+      best = { type: 'shop', x: DG.shopNpc.x, y: DG.shopNpc.y - 56, label: '🏪 進入蜜莉亞商店', locked: false };
+    }
+  }
+
+  for (const ch of DG.chests) {
+    if (ch.opened) continue;
+    const dCh = Math.hypot(DG.player.x - ch.x, DG.player.y - ch.y);
+    if (dCh < 46 && dCh < bestDist) {
+      bestDist = dCh;
+      const locked = !!(ch.rare && !DG.bossDefeated);
+      const label = locked ? '🔒 稀有寶箱 (先擊敗大Boss)' : (ch.rare ? '🌟 開啟稀有寶箱' : (ch.advanced ? '💎 開啟進階寶箱' : '🧰 開啟寶箱'));
+      best = { type: 'chest', target: ch, x: ch.x, y: ch.y - 18, label, locked };
+    }
+  }
+
+  if (DG.keys) {
+    for (const ky of DG.keys) {
+      if (ky.collected) continue;
+      const dKey = Math.hypot(DG.player.x - ky.x, DG.player.y - ky.y);
+      if (dKey < 42 && dKey < bestDist) {
+        bestDist = dKey;
+        best = { type: 'key', target: ky, x: ky.x, y: ky.y - 16, label: '🔑 拾取小鑰匙', locked: false };
+      }
+    }
+  }
+
+  if (DG.gates) {
+    for (const gt of DG.gates) {
+      if (gt.opened) continue;
+      let minD = 9999;
+      for (const [gx, gy] of gt.tiles) {
+        const dTile = Math.hypot(DG.player.x - (gx + 0.5) * TILE, DG.player.y - (gy + 0.5) * TILE);
+        if (dTile < minD) minD = dTile;
+      }
+      if (minD < 46 && minD < bestDist) {
+        bestDist = minD;
+        const hasKey = ((G.items && G.items.smallKey) || 0) > 0;
+        best = {
+          type: 'gate',
+          target: gt,
+          x: gt.x,
+          y: gt.y - 18,
+          label: hasKey ? '🔑 開啟鐵欄杆' : '🔒 鎖上的鐵欄杆 (需小鑰匙)',
+          locked: !hasKey
+        };
+      }
+    }
+  }
+
+  if (DG.pots) {
+    for (const pot of DG.pots) {
+      if (pot.broken) continue;
+      const dPot = Math.hypot(DG.player.x - pot.x, DG.player.y - pot.y);
+      if (dPot < 44 && dPot < bestDist) {
+        bestDist = dPot;
+        best = { type: 'pot', target: pot, x: pot.x, y: pot.y - 16, label: '🏺 打破小陶罐', locked: false };
+      }
+    }
+  }
+
+  if (DG.stairs.x >= 0 && DG.floor < DG.dungeon.floors) {
+    const sx = (DG.stairs.x + 0.5) * TILE, sy = (DG.stairs.y + 0.5) * TILE;
+    const dSt = Math.hypot(DG.player.x - sx, DG.player.y - sy);
+    if (dSt < 52 && dSt < bestDist) {
+      bestDist = dSt;
+      const midBossAlive = DG.enemies.some(e => e.isMidBoss);
+      best = { type: 'stairs', x: sx, y: sy - 22, label: midBossAlive ? '🔒 樓梯 (先擊敗中Boss)' : '🪜 前往下一層', locked: midBossAlive };
+    }
+  }
+
+  DG.nearbyInteract = best;
+  const btnInt = $('btnDgInteract');
+  if (btnInt) {
+    if (best) {
+      btnInt.style.display = 'inline-flex';
+      btnInt.textContent = `${best.label}${best.locked ? '' : ' (E)'}`;
+      btnInt.classList.toggle('locked', !!best.locked);
+    } else {
+      btnInt.style.display = 'none';
+    }
+  }
+}
+
+function getDungeonZoom() {
+  const isMobile = window.innerWidth <= 720 || (window.innerHeight > window.innerWidth && window.innerWidth <= 900);
+  return isMobile ? 1.8 : 1.0;
+}
+
+function renderDungeon() {
+  if (!DG) return;
+  const zoom = getDungeonZoom();
+  const viewW = 960 / zoom, viewH = 540 / zoom;
+  const ox = -Math.round(DG.camX * zoom) / zoom;
+  const oy = -Math.round(DG.camY * zoom) / zoom;
+  const d = DG.dungeon;
+  px(ctx, 0, 0, 960, 540, '#120e1c');
+
+  ctx.save();
+  if (zoom !== 1.0) {
+    ctx.scale(zoom, zoom);
+    ctx.imageSmoothingEnabled = false;
+  }
+
+  // Compute visible tile bounds for crisp HD Moonlighter rendering
+  const x0 = Math.max(0, Math.floor(DG.camX / TILE) - 1);
+  const y0 = Math.max(0, Math.floor(DG.camY / TILE) - 1);
+  const x1 = Math.min(MW - 1, Math.ceil((DG.camX + viewW) / TILE) + 1);
+  const y1 = Math.min(MH - 1, Math.ceil((DG.camY + viewH) / TILE) + 1);
+
+  // Zelda: The Minish Cap-Inspired Lush 2D Beveled Dungeon Tiles & Sculpted Walls
+  for (let y = y0; y <= y1; y++) {
+    for (let x = x0; x <= x1; x++) {
+      const sx = ox + x * TILE, sy = oy + y * TILE;
+      if (DG.grid[y][x] === 1) {
+        const floorBelow = (y + 1 < MH && DG.grid[y + 1][x] === 0);
+        const floorAbove = (y > 0 && DG.grid[y - 1][x] === 0);
+        const floorLeft  = (x > 0 && DG.grid[y][x - 1] === 0);
+        const floorRight = (x + 1 < MW && DG.grid[y][x + 1] === 0);
+        if (floorBelow) {
+          // Sculpted Minish Cap 3D-perspective stone masonry front wall
+          px(ctx, sx, sy, TILE, 9, d.wallCol);
+          px(ctx, sx, sy + 7, TILE, 2, 'rgba(255,255,255,0.22)'); // bright sunlit stone bevel
+          px(ctx, sx, sy + 9, TILE, TILE - 9, d.wallFace || d.wallCol);
+          // Alternating carved stone blocks with highlights & mortar grooves
+          px(ctx, sx + 1, sy + 10, 14, 9, 'rgba(255,255,255,0.06)');
+          px(ctx, sx + 17, sy + 10, 14, 9, 'rgba(0,0,0,0.07)');
+          px(ctx, sx, sy + 20, TILE, 1.5, 'rgba(0,0,0,0.32)');
+          px(ctx, sx + 16, sy + 9, 1.5, 11, 'rgba(0,0,0,0.28)');
+          px(ctx, sx + 8, sy + 21, 1.5, 11, 'rgba(0,0,0,0.28)');
+          px(ctx, sx + 24, sy + 21, 1.5, 11, 'rgba(0,0,0,0.28)');
+          px(ctx, sx, sy + TILE - 3, TILE, 3, 'rgba(0,0,0,0.26)'); // wall base plinth
+          // Subtle theme accent vine / rune trim on every 4th wall
+          if ((x * 7 + y * 3) % 5 === 0) {
+            px(ctx, sx + 11, sy + 12, 10, 3, d.accentCol || '#7ef2c8');
+          }
+        } else {
+          // Deep shaded dungeon wall roof with crisp beveled stone rims bordering walkable rooms
+          px(ctx, sx, sy, TILE, TILE, '#0d0a17');
+          if (floorAbove || floorLeft || floorRight) {
+            px(ctx, sx + 1, sy + 1, TILE - 2, TILE - 2, d.wallCol);
+            if (floorAbove) px(ctx, sx, sy + 1, TILE, 3, 'rgba(255,255,255,0.16)');
+            if (floorLeft)  px(ctx, sx + 1, sy, 3, TILE, 'rgba(255,255,255,0.14)');
+            if (floorRight) px(ctx, sx + TILE - 4, sy, 3, TILE, 'rgba(0,0,0,0.32)');
+          }
+        }
+      } else {
+        // Lush Minish Cap Beveled Flagstone Floor
+        px(ctx, sx, sy, TILE, TILE, d.floorCol);
+        // Sunlit top-left bevel & shaded bottom-right stone groove
+        px(ctx, sx + 1, sy + 1, TILE - 2, 1.5, 'rgba(255,255,255,0.11)');
+        px(ctx, sx + 1, sy + 1, 1.5, TILE - 2, 'rgba(255,255,255,0.08)');
+        px(ctx, sx, sy + TILE - 1.5, TILE, 1.5, 'rgba(0,0,0,0.18)');
+        px(ctx, sx + TILE - 1.5, sy, 1.5, TILE, 'rgba(0,0,0,0.15)');
+        // Theme-Differentiated Moonlighter Floor Architecture (Circuits / Planks / Ice / Lava / Caustics / Runes!)
+        const th = d.theme || '';
+        if (th.includes('沙漠') || th.includes('礦坑')) {
+          // Moonlighter Desert Dungeon sandstone copper geometric circuit lines (附圖3!)
+          if ((x + y) % 2 === 0) px(ctx, sx + 2, sy + 2, TILE - 4, TILE - 4, 'rgba(255,230,170,0.07)');
+          if (x % 3 === 0) px(ctx, sx + 15, sy, 2, TILE, 'rgba(240,145,65,0.34)');
+          if (y % 4 === 0) px(ctx, sx, sy + 15, TILE, 2, 'rgba(240,145,65,0.34)');
+        } else if (th.includes('蒸氣') || th.includes('鐘樓')) {
+          // Moonlighter Dark-Wood Plank & Riveted Brass Floor (附圖2!)
+          px(ctx, sx, sy + 10, TILE, 1, 'rgba(0,0,0,0.28)');
+          px(ctx, sx, sy + 21, TILE, 1, 'rgba(0,0,0,0.28)');
+          if ((x * 3 + y) % 5 === 0) px(ctx, sx + 12, sy + 12, 8, 8, 'rgba(240,178,72,0.18)');
+        } else if (th.includes('科技') || th.includes('賽博') || th.includes('雷電')) {
+          // Neon Circuit Grid Floor
+          if (x % 2 === 0) px(ctx, sx + 15, sy, 1.5, TILE, 'rgba(78,242,242,0.16)');
+          if (y % 3 === 0) px(ctx, sx, sy + 15, TILE, 1.5, d.accentCol ? d.accentCol + '33' : 'rgba(255,79,216,0.18)');
+        } else if (th.includes('海洋') || th.includes('深海')) {
+          // Animated Shimmering Water Caustics
+          const wWave = Math.round(Math.sin(animTick * 0.06 + x + y) * 3);
+          if ((x + y) % 2 === 0) px(ctx, sx + 6 + wWave, sy + 10, 14, 2, 'rgba(130,235,255,0.18)');
+        } else if (th.includes('火山')) {
+          // Glowing Molten Basalt Fissures
+          if ((x * 5 + y * 7) % 6 === 0) px(ctx, sx + 4, sy + 14, 24, 2, 'rgba(255,110,45,0.45)');
+        } else if (th.includes('冰原')) {
+          // Frosted Crystalline Ice Sheen
+          if ((x + y) % 2 === 0) px(ctx, sx + 4, sy + 4, 10, 2, 'rgba(235,252,255,0.25)');
+          if ((x * 3 + y) % 5 === 0) px(ctx, sx + 14, sy + 18, 8, 2, 'rgba(180,240,255,0.28)');
+        } else if (th.includes('草原') || th.includes('叢林') || th.includes('竹林')) {
+          if ((x + y) % 2 === 0) px(ctx, sx + 2, sy + 2, TILE - 4, TILE - 4, 'rgba(160,245,150,0.05)');
+          if ((x * 7 + y * 5) % 9 === 0) px(ctx, sx + 5, sy + 5, 8, 5, 'rgba(110,210,120,0.25)');
+        } else {
+          // Moonlighter Golem/Ruin/Void Glowing Runic Stone Tiles (附圖1!)
+          if ((x + y) % 2 === 0) px(ctx, sx + 2, sy + 2, TILE - 4, TILE - 4, 'rgba(255,255,255,0.04)');
+          if ((x * 5 + y * 3) % 7 === 0) px(ctx, sx + 10, sy + 10, 6, 6, (d.accentCol || '#52f2c8') + '38');
+        }
+        // Soft directional cast drop shadows from top AND left walls (iconic Minish Cap depth!)
+        if (y > 0 && DG.grid[y - 1][x] === 1) {
+          px(ctx, sx, sy, TILE, 7, 'rgba(0,0,0,0.28)');
+          px(ctx, sx, sy + 7, TILE, 3, 'rgba(0,0,0,0.12)');
+        }
+        if (x > 0 && DG.grid[y][x - 1] === 1) {
+          px(ctx, sx, sy, 5, TILE, 'rgba(0,0,0,0.18)');
+        }
+      }
+    }
+  }
+
+  // Minish Cap Props (Mosaic Medallions, Shop Rug, Carved Pillars, Flickering Braziers/Torches)
+  const flicker = 0.86 + Math.sin(animTick * 0.24) * 0.14;
+  for (const p of DG.props) {
+    if (p.x < x0 - 1 || p.x > x1 + 1 || p.y < y0 - 1 || p.y > y1 + 1) continue;
+    const sx = ox + p.x * TILE, sy = oy + p.y * TILE;
+    if (p.type === 'carpet') {
+      px(ctx, sx + 2, sy, TILE - 4, TILE, '#852236');
+      px(ctx, sx + 4, sy, 2, TILE, '#f2c94c');
+      px(ctx, sx + TILE - 6, sy, 2, TILE, '#f2c94c');
+    } else if (p.type === 'medallion') {
+      // Ornate Minish Cap carved floor medallion
+      px(ctx, sx + 2, sy + 2, TILE - 4, TILE - 4, 'rgba(0,0,0,0.22)');
+      px(ctx, sx + 5, sy + 5, TILE - 10, TILE - 10, d.accentCol || '#7ef2c8');
+      px(ctx, sx + 8, sy + 8, TILE - 16, TILE - 16, d.floorCol);
+      px(ctx, sx + 13, sy + 13, 6, 6, '#ffe066');
+    } else if (p.type === 'shopRug') {
+      // Cozy emerald-and-gold shop carpet + mini wooden potion display table!
+      px(ctx, sx - 10, sy - 6, TILE + 20, TILE + 14, '#1f5436');
+      px(ctx, sx - 8, sy - 4, TILE + 16, TILE + 10, '#f2c94c');
+      px(ctx, sx - 6, sy - 2, TILE + 12, TILE + 6, '#2f7a4f');
+      // Mini wooden counter with red & blue potions to her right
+      px(ctx, sx + TILE - 2, sy + 8, 14, 14, '#5e381d');
+      px(ctx, sx + TILE - 1, sy + 9, 12, 5, '#8c5830');
+      px(ctx, sx + TILE + 1, sy + 5, 4, 5, '#ff5964'); // red HP potion
+      px(ctx, sx + TILE + 7, sy + 5, 4, 5, '#4cd6ff'); // blue MP potion
+    } else if (p.type === 'crate') {
+      // Moonlighter-style sculpted wooden dungeon crate with diagonal plank & cast shadow!
+      px(ctx, sx + 5, sy + 24, 24, 6, 'rgba(20,14,30,0.38)');
+      px(ctx, sx + 4, sy + 5, 24, 22, '#5e381d');
+      px(ctx, sx + 6, sy + 7, 20, 18, '#8f5932');
+      px(ctx, sx + 6, sy + 7, 20, 4, '#b87a48'); // warm sunlit top plank
+      px(ctx, sx + 8, sy + 11, 16, 2, '#5e381d');
+      px(ctx, sx + 8, sy + 18, 16, 2, '#5e381d');
+      px(ctx, sx + 14, sy + 9, 4, 14, '#784826');
+    } else if (p.type === 'tuft') {
+      px(ctx, sx + 6, sy + 18, 10, 6, 'rgba(30,22,42,0.22)');
+      px(ctx, sx + 7, sy + 14, 3, 7, d.accentCol || '#6fd47c');
+      px(ctx, sx + 11, sy + 12, 3, 9, '#8ee88a');
+      px(ctx, sx + 15, sy + 15, 3, 6, d.accentCol || '#6fd47c');
+    } else if (p.type === 'decal') {
+      px(ctx, sx + 7, sy + 11, 9, 2, 'rgba(0,0,0,0.24)');
+      px(ctx, sx + 13, sy + 13, 6, 2, d.accentCol || 'rgba(110,180,110,0.4)');
+    } else if (p.type === 'pillar') {
+      px(ctx, sx + 5, sy + 26, 24, 6, 'rgba(0,0,0,0.38)');
+      px(ctx, sx + 6, sy + 3, 20, 25, d.wallFace || d.wallCol);
+      px(ctx, sx + 8, sy + 5, 5, 22, 'rgba(255,255,255,0.14)'); // sunlit pillar flute
+      px(ctx, sx + 4, sy, 24, 6, d.accentCol || '#c9c2de');
+      px(ctx, sx + 5, sy + 1, 22, 2, 'rgba(255,255,255,0.32)');
+    } else if (p.type === 'torch') {
+      px(ctx, sx + 13, sy + 14, 6, 11, '#523925');
+      px(ctx, sx + 11, sy + 13, 10, 3, '#c48f3d'); // brass brazier bowl
+      px(ctx, sx + 12, sy + 8, 8, 6, '#ff8c2b');
+      px(ctx, sx + 14, sy + 5, 4, 5, '#fff5a8');
+      ctx.fillStyle = `rgba(255, 198, 92, ${0.18 * flicker})`;
+      ctx.beginPath();
+      ctx.arc(sx + 16, sy + 12, 34 * flicker, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // Grayscale Carved Rock/Stone Stairs (灰階岩石材質樓梯)
+  if (DG.stairs.x >= 0) {
+    const sx = ox + DG.stairs.x * TILE, sy = oy + DG.stairs.y * TILE;
+    // Outer stone curb & dark stairwell recess
+    px(ctx, sx, sy, TILE, TILE, '#3d414a');
+    px(ctx, sx + 2, sy + 2, TILE - 4, TILE - 4, '#1c1e24');
+    // Left & right carved granite side walls
+    px(ctx, sx + 1, sy + 1, 3, TILE - 2, '#7d838f');
+    px(ctx, sx + TILE - 4, sy + 1, 3, TILE - 2, '#555a66');
+    // 5 stepped grayscale granite treads with sunlit bevels & mortar shading
+    const shades = ['#a6acb8', '#9096a3', '#7a808c', '#636873', '#4c5059'];
+    for (let i = 0; i < 5; i++) {
+      const syStep = sy + 3 + i * 5;
+      px(ctx, sx + 4, syStep, TILE - 8, 4, shades[i]);
+      px(ctx, sx + 4, syStep, TILE - 8, 1, '#cfd4de'); // crisp rock top bevel
+      px(ctx, sx + 4, syStep + 4, TILE - 8, 1, '#262930'); // step drop shadow
+      if (i % 2 === 0) px(ctx, sx + 12 + i, syStep + 2, 3, 1, '#484c54'); // rock grain
+    }
+    // Show Bouncing Stairs Guide Arrow & Clickable Prompt ONLY when player approaches near the stairs!
+    const stDist = Math.hypot(DG.player.x - (DG.stairs.x + 0.5) * TILE, DG.player.y - (DG.stairs.y + 0.5) * TILE);
+    if (stDist < 96) {
+      const midBossAlive = DG.enemies.some(e => e.isMidBoss);
+      const bounce = Math.round(Math.sin(animTick * 0.14) * 3);
+      const gx = sx + 16, gy = sy - 10 + bounce;
+      ctx.fillStyle = midBossAlive ? '#ff6b78' : '#ffe066';
+      ctx.beginPath();
+      ctx.moveTo(gx, sy - 2 + bounce);
+      ctx.lineTo(gx - 6, sy - 9 + bounce);
+      ctx.lineTo(gx + 6, sy - 9 + bounce);
+      ctx.closePath();
+      ctx.fill();
+      const labelTxt = midBossAlive ? '🔒 先擊敗中Boss' : '🪨 樓梯・靠近按互動鈕';
+      ctx.font = 'bold 11px sans-serif';
+      const tw = ctx.measureText(labelTxt).width + 12;
+      const bx = Math.round(gx - tw / 2), by = Math.round(gy - 18);
+      ctx.fillStyle = 'rgba(18, 15, 32, 0.92)';
+      ctx.fillRect(bx, by, tw, 17);
+      ctx.strokeStyle = midBossAlive ? '#ff6b78' : '#ffe066';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(bx + 0.5, by + 0.5, tw - 1, 16);
+      ctx.fillStyle = midBossAlive ? '#ffc2c8' : '#fff4b8';
+      ctx.fillText(labelTxt, bx + 6, by + 12);
+    }
+  }
+
+  // Shopkeeper NPC (蜜莉亞) on Dungeon 1F (exact 1:1 crisp 36x36 blit — zero flicker!)
+  if (DG.shopNpc) {
+    const nx = Math.round(ox + DG.shopNpc.x - 16);
+    const ny = Math.round(oy + DG.shopNpc.y - 28);
+    drawShopkeeperSprite(ctx, nx, ny, 1, animTick);
+    ctx.font = 'bold 10px sans-serif';
+    ctx.fillStyle = '#000';
+    ctx.fillText('🔔 商店 蜜莉亞', nx - 12, ny - 3);
+    ctx.fillStyle = '#ffe680';
+    ctx.fillText('🔔 商店 蜜莉亞', nx - 13, ny - 4);
+  }
+
+  // Chests (Normal / Advanced Hard-Quiz Chest / Rare Boss Chest)
+  for (const ch of DG.chests) {
+    drawChestSprite(ctx, ox + ch.x - 10, oy + ch.y - 10, 1.35, ch.opened, ch.rare, !!ch.advanced);
+  }
+
+  // Locked Iron Gates (鎖上的鐵欄杆)
+  if (DG.gates) {
+    for (const gt of DG.gates) {
+      if (gt.opened) continue;
+      for (const [gx, gy] of gt.tiles) {
+        const sx = ox + gx * TILE, sy = oy + gy * TILE;
+        px(ctx, sx + 1, sy + 1, TILE - 2, TILE - 2, 'rgba(18, 16, 22, 0.45)');
+        if (gt.orientation === 'h') {
+          px(ctx, sx, sy + 4, TILE, 4, '#4b5260');
+          px(ctx, sx, sy + 22, TILE, 4, '#363b47');
+          for (let bx = 3; bx <= 27; bx += 6) {
+            px(ctx, sx + bx, sy + 1, 3, TILE - 2, '#7d8799');
+            px(ctx, sx + bx, sy + 1, 1, TILE - 2, '#b0bac9');
+          }
+          px(ctx, sx + 2, sy + 5, 2, 2, '#e5b24c');
+          px(ctx, sx + TILE - 4, sy + 5, 2, 2, '#e5b24c');
+        } else {
+          px(ctx, sx + 4, sy, 4, TILE, '#4b5260');
+          px(ctx, sx + 22, sy, 4, TILE, '#363b47');
+          for (let by = 3; by <= 27; by += 6) {
+            px(ctx, sx + 1, sy + by, TILE - 2, 3, '#7d8799');
+            px(ctx, sx + 1, sy + by, TILE - 2, 1, '#b0bac9');
+          }
+          px(ctx, sx + 5, sy + 2, 2, 2, '#e5b24c');
+          px(ctx, sx + 5, sy + TILE - 4, 2, 2, '#e5b24c');
+        }
+      }
+      const lx = Math.round(ox + gt.x), ly = Math.round(oy + gt.y);
+      px(ctx, lx - 5, ly - 9, 10, 5, '#d4af37');
+      px(ctx, lx - 3, ly - 7, 6, 3, '#1e1926');
+      px(ctx, lx - 6, ly - 4, 12, 10, '#c8922d');
+      px(ctx, lx - 5, ly - 3, 10, 8, '#f0c456');
+      px(ctx, lx - 1, ly - 1, 2, 4, '#24160e');
+    }
+  }
+
+  // Collectible Small Keys (小鑰匙)
+  if (DG.keys) {
+    const bob = Math.round(Math.sin(animTick * 0.1) * 2);
+    for (const ky of DG.keys) {
+      if (ky.collected) continue;
+      const kx = Math.round(ox + ky.x), kyy = Math.round(oy + ky.y) + bob;
+      ctx.fillStyle = 'rgba(255, 224, 102, 0.22)';
+      ctx.beginPath();
+      ctx.arc(kx, Math.round(oy + ky.y), 11, 0, Math.PI * 2);
+      ctx.fill();
+      px(ctx, kx - 5, kyy - 6, 7, 7, '#2a1b0e');
+      px(ctx, kx - 4, kyy - 5, 5, 5, '#ffd859');
+      px(ctx, kx - 2, kyy - 3, 2, 2, '#2a1b0e');
+      px(ctx, kx + 1, kyy - 2, 7, 3, '#2a1b0e');
+      px(ctx, kx + 1, kyy - 1, 6, 2, '#f2b824');
+      px(ctx, kx + 4, kyy + 1, 2, 3, '#ffd859');
+      px(ctx, kx + 7, kyy + 1, 1, 2, '#ffd859');
+    }
+  }
+
+  // Breakable Clay Pots (小陶罐) & Shatter Particles
+  if (DG.pots) {
+    for (const pot of DG.pots) {
+      drawPotSprite(ctx, ox + pot.x, oy + pot.y, pot.broken);
+    }
+  }
+  if (DG.potParticles && DG.potParticles.length) {
+    DG.potParticles = DG.potParticles.filter(pt => pt.life > 0);
+    for (const pt of DG.potParticles) {
+      pt.x += pt.vx; pt.y += pt.vy; pt.vy += 0.16; pt.life--;
+      px(ctx, ox + pt.x, oy + pt.y, pt.sz, pt.sz, pt.col);
+    }
+  }
+
+  // Enemies & Custom 64x64 Boss Models (integer-snapped to prevent flicker!)
+  for (const e of DG.enemies) {
+    const ex = Math.round(ox + e.x - 13);
+    const ey = Math.round(oy + e.y - 14);
+    if (e.isBigBoss || e.isMidBoss) {
+      const bScale = e.isBigBoss ? 0.92 : 0.78;
+      const bw = Math.round(64 * bScale);
+      drawBossSprite(ctx, Math.round(ox + e.x - bw / 2), Math.round(oy + e.y - bw * 0.72), bScale, e.name, e.isBigBoss, animTick, d.accentCol || '#ffe066');
+      ctx.font = 'bold 10px sans-serif';
+      const tag = (e.isBigBoss ? '👑 ' : '⚔️ ') + e.name;
+      const tw = ctx.measureText(tag).width;
+      ctx.fillStyle = '#000';
+      ctx.fillText(tag, Math.round(ox + e.x - tw / 2) + 1, Math.round(oy + e.y - bw * 0.74) - 2);
+      ctx.fillStyle = e.isBigBoss ? '#ffe066' : '#e0b8ff';
+      ctx.fillText(tag, Math.round(ox + e.x - tw / 2), Math.round(oy + e.y - bw * 0.74) - 3);
+    } else {
+      drawEnemySprite(ctx, ex - 2, ey - 2, 1.40, e.kind, e.tint, e.chasing, e.pal, e.dgId, e.dpId);
+    }
+    if (e.chasing) {
+      px(ctx, ex + 11, ey - 10, 4, 7, '#ff3347');
+      px(ctx, ex + 11, ey - 2, 4, 2, '#ff3347');
+      px(ctx, ex + 12, ey - 9, 2, 5, '#ffe066');
+    }
+  }
+
+  // Tap-to-Move destination ripple marker
+  if (DG.targetMarker) {
+    const mx = Math.round(ox + DG.targetMarker.x);
+    const my = Math.round(oy + DG.targetMarker.y);
+    const rad = 5 + Math.sin(animTick * 0.2) * 3;
+    ctx.strokeStyle = '#ffe066';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(mx, my, rad, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  // Active Companions physically following behind Hero inside the Dungeon (Moonlighter Familiars!)
+  if (DG.followerPos && G.activeCompanions && G.activeCompanions.length) {
+    G.activeCompanions.forEach((cid, idx) => {
+      const fp = DG.followerPos[idx];
+      if (!fp) return;
+      drawCompanionSprite(ctx, Math.round(ox + fp.x - 14), Math.round(oy + fp.y - 16), 0.95, cid, animTick + idx * 14, fp.dir || DG.player.dir || 'down');
+    });
+  }
+
+  // Player (Pokémon Gen-3 GBA Overworld 32x36 sprite with crisp 4-dir walk cycle!)
+  const pxScreen = Math.round(ox + DG.player.x - 16);
+  const pyScreen = Math.round(oy + DG.player.y - 26);
+  drawHeroSprite(ctx, pxScreen, pyScreen, 1, G.gender, G.classId, DG.player.walkFrame || 0, null, null, DG.player.dir || 'down');
+
+  ctx.restore();
+
+  // Theme-Matched Moonlighter Atmospheric Particles (Snow / Embers / Bubbles / Sand / Fireflies / Neon Sparks!)
+  const pTh = d.theme || '';
+  const pCol = pTh.includes('冰原') ? 'rgba(235,252,255,0.62)'
+    : pTh.includes('火山') ? 'rgba(255,145,60,0.68)'
+    : (pTh.includes('海洋') || pTh.includes('深海')) ? 'rgba(145,235,255,0.45)'
+    : (pTh.includes('科技') || pTh.includes('賽博') || pTh.includes('雷電')) ? (d.accentCol || '#4ef2f2')
+    : (pTh.includes('草原') || pTh.includes('叢林') || pTh.includes('竹林')) ? 'rgba(195,255,145,0.52)'
+    : 'rgba(255,240,190,0.34)';
+  const pVy = pTh.includes('冰原') ? 0.55 : (pTh.includes('火山') || pTh.includes('海洋') || pTh.includes('深海')) ? -0.55 : 0.15;
+  for (let m = 0; m < 18; m++) {
+    const mx = (m * 79 + animTick * 0.35 + Math.sin(animTick * 0.02 + m) * 18 + 960) % 960;
+    const my = (m * 53 + animTick * pVy + Math.cos(animTick * 0.018 + m) * 14 + 5400) % 540;
+    ctx.fillStyle = pCol;
+    const sz = (pTh.includes('冰原') || pTh.includes('海洋')) ? 3 : 2;
+    ctx.fillRect(Math.round(mx), Math.round(my), sz, sz);
+  }
+  const vig = ctx.createRadialGradient(480, 270, 260, 480, 270, 560);
+  vig.addColorStop(0, 'rgba(0,0,0,0)');
+  vig.addColorStop(1, 'rgba(12, 8, 24, 0.42)');
+  ctx.fillStyle = vig;
+  ctx.fillRect(0, 0, 960, 540);
+
+  // Render Unchanged Bottom-Right Minimap
+  renderMinimap();
+}
+
+function renderMinimap() {
+  const cw = miniCanvas.width, ch = miniCanvas.height;
+  miniCtx.fillStyle = '#09080f';
+  miniCtx.fillRect(0, 0, cw, ch);
+  const tw = cw / MW, th = ch / MH;
+  for (let y = 0; y < MH; y++) {
+    for (let x = 0; x < MW; x++) {
+      if (!DG.explored[y][x]) continue;
+      miniCtx.fillStyle = DG.grid[y][x] === 1 ? '#3c3357' : '#7b6da8';
+      miniCtx.fillRect(x * tw, y * th, Math.ceil(tw), Math.ceil(th));
+    }
+  }
+  if (DG.stairs.x >= 0 && DG.explored[DG.stairs.y] && DG.explored[DG.stairs.y][DG.stairs.x]) {
+    miniCtx.fillStyle = '#e2e6ef';
+    miniCtx.fillRect(DG.stairs.x * tw, DG.stairs.y * th, Math.max(2, tw + 1), Math.max(2, th + 1));
+  }
+  if (DG.gates) {
+    for (const gt of DG.gates) {
+      if (gt.opened) continue;
+      miniCtx.fillStyle = '#ff7b3b';
+      for (const [gx, gy] of gt.tiles) {
+        if (DG.explored[gy] && DG.explored[gy][gx]) {
+          miniCtx.fillRect(gx * tw, gy * th, Math.max(2, tw), Math.max(2, th));
+        }
+      }
+    }
+  }
+  if (DG.keys) {
+    for (const ky of DG.keys) {
+      if (ky.collected) continue;
+      const kx = Math.floor(ky.x / TILE), kyT = Math.floor(ky.y / TILE);
+      if (DG.explored[kyT] && DG.explored[kyT][kx]) {
+        miniCtx.fillStyle = '#ffe066';
+        miniCtx.fillRect(kx * tw, kyT * th, Math.max(2, tw), Math.max(2, th));
+      }
+    }
+  }
+  for (const c of DG.chests) {
+    if (c.opened) continue;
+    const cx = Math.floor(c.x / TILE), cy = Math.floor(c.y / TILE);
+    if (DG.explored[cy] && DG.explored[cy][cx]) {
+      miniCtx.fillStyle = c.advanced ? '#5dade2' : '#ffd43b';
+      miniCtx.fillRect(cx * tw, cy * th, Math.max(2, tw), Math.max(2, th));
+    }
+  }
+  for (const e of DG.enemies) {
+    const ex = Math.floor(e.x / TILE), ey = Math.floor(e.y / TILE);
+    if (DG.explored[ey] && DG.explored[ey][ex]) {
+      miniCtx.fillStyle = (e.isMidBoss || e.isBigBoss) ? '#d66bff' : '#ff4f5e';
+      miniCtx.fillRect(ex * tw, ey * th, Math.max(2, tw), Math.max(2, th));
+    }
+  }
+  miniCtx.fillStyle = '#4ce0f5';
+  miniCtx.fillRect((DG.player.x / TILE) * tw - 1.5, (DG.player.y / TILE) * th - 1.5, 3.5, 3.5);
+}

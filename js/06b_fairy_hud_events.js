@@ -1,0 +1,250 @@
+// === [模組 6B] 導覽妖精露娜與頂部 HUD / 選單按鈕事件 — 原 script L11919-L12136 ===
+/* ============================================================
+   GUIDE FAIRY (露娜) — Animated Pixel Sprite, Dynamic Guidance & Help Desk
+   ============================================================ */
+const fairyCanvas = $('fairyCanvas');
+const fairyCtx = fairyCanvas ? fairyCanvas.getContext('2d') : null;
+
+function drawGuideFairy(tick) {
+  if (!fairyCtx) return;
+  const fc = fairyCtx;
+  fc.clearRect(0, 0, 64, 64);
+  const cx = 32;
+  const cy = 36 + Math.sin(tick * 0.08) * 2.5;
+  const flap = Math.sin(tick * 0.18) * 0.16;
+
+  // Helper to draw a pair of symmetric veined fairy wings (matching 附圖 Navi-style!)
+  const drawWing = (side, isUpper) => {
+    fc.save();
+    fc.translate(cx, cy + (isUpper ? -2 : 4));
+    fc.scale(side, 1);
+    fc.rotate(isUpper ? -flap : flap * 0.8);
+    fc.fillStyle = 'rgba(232, 248, 255, 0.88)';
+    fc.strokeStyle = 'rgba(140, 175, 195, 0.92)';
+    fc.lineWidth = 1.25;
+    fc.beginPath();
+    if (isUpper) {
+      fc.moveTo(4, -2);
+      fc.quadraticCurveTo(16, -18, 28, -24);
+      fc.quadraticCurveTo(26, -4, 6, 3);
+    } else {
+      fc.moveTo(4, 2);
+      fc.quadraticCurveTo(16, 4, 18, 12);
+      fc.quadraticCurveTo(11, 18, 4, 6);
+    }
+    fc.closePath();
+    fc.fill();
+    fc.stroke();
+
+    // Delicate wing veins
+    fc.strokeStyle = 'rgba(155, 190, 210, 0.72)';
+    fc.lineWidth = 0.9;
+    fc.beginPath();
+    if (isUpper) {
+      fc.moveTo(6, -1); fc.lineTo(23, -18);
+      fc.moveTo(13, -8); fc.lineTo(14, -14);
+      fc.moveTo(17, -12); fc.lineTo(19, -18);
+      fc.moveTo(15, -7); fc.lineTo(22, -7);
+    } else {
+      fc.moveTo(5, 4); fc.lineTo(15, 10);
+      fc.moveTo(10, 7); fc.lineTo(11, 13);
+    }
+    fc.stroke();
+    fc.restore();
+  };
+
+  // 4 Translucent Veined Wings (2 upper large, 2 lower small)
+  drawWing(-1, true);  drawWing(1, true);
+  drawWing(-1, false); drawWing(1, false);
+
+  // Luminous Sky-Blue Glowing Orb Core (radial gradient matching 附圖!)
+  const rad = 11.5;
+  const grad = fc.createRadialGradient(cx - 1.5, cy - 1.5, 1.5, cx, cy, rad);
+  grad.addColorStop(0, '#e8fbff');
+  grad.addColorStop(0.45, '#6cd4fa');
+  grad.addColorStop(0.85, '#25a8e6');
+  grad.addColorStop(1, '#1484bf');
+  fc.fillStyle = grad;
+  fc.strokeStyle = '#0d689c';
+  fc.lineWidth = 1.4;
+  fc.beginPath();
+  fc.arc(cx, cy, rad, 0, Math.PI * 2);
+  fc.fill();
+  fc.stroke();
+}
+
+function updateFairyGuidance() {
+  const w = $('fairyWidget');
+  const tip = $('fairyTip');
+  if (!w || !tip || !G) return;
+  if (MODE === 'battle') { w.style.display = 'none'; return; }
+  w.style.display = 'flex';
+  if (MODE === 'world') {
+    if (G.level >= 30 && !G.hasJobChanged) tip.textContent = '🎉 達 30 等了！打開右上選單→角色轉職！';
+    else if (G.stamina <= 0) tip.textContent = '⚡ 體力歸零囉！點「答題補體力」繼續冒險！';
+    else if (G.savedDungeonRun) { const sd = DUNGEONS.find(x => x.id === G.savedDungeonRun.dungeonId); tip.textContent = sd ? `💾 探索存檔：#${sd.id} ${sd.name} 第 ${G.savedDungeonRun.floor} 層可接續！` : '✨ 點擊紅點開始冒險！'; }
+    else if (G.clearedDungeons.length === 0) tip.textContent = '✨ 點擊紅點「#1 翠綠試煉洞窟」開始冒險！';
+    else tip.textContent = `🗺️ 已通關 ${G.clearedDungeons.length}/8 關！有問題隨時點我解惑♪`;
+  } else if (MODE === 'dungeon' && DG) {
+    if (DG.floor === DG.dungeon.floors) tip.textContent = '👑 大 Boss 就在前方！擊敗後開啟稀有武器箱！';
+    else if (DG.floor === 4) tip.textContent = '⚔️ 本層有中 Boss 守著岩石樓梯，準備好再前進！';
+    else if (DG.floor === 1) tip.textContent = '🔔 1F 入口旁有蜜莉亞商店，支線藏著寶箱喔！';
+    else tip.textContent = `🪨 探索 ${DG.floor}F 支線拿寶箱，尋找岩石樓梯往下！`;
+  }
+}
+
+function openFairyHelpModal(topic = 'explore') {
+  const topics = [
+    { id:'explore', label:'🗺️ 探索與寶箱', body:'・使用「左側虛擬搖桿」、「方向鍵/WASD」或「直接點擊地板」移動（點擊新位置可立刻轉向）。<br>・每層支線死胡同藏有寶箱：一般寶箱直接拿僅得少量金幣，<strong>答題升級才能獲得結晶碎片與飾品</strong>；藍寶石「高級封印寶箱」需答對難題開啟，<strong>必定獲得武器碎片</strong>！<br>・找到灰階「岩石樓梯」即可前往下一層（愈深層迷宮愈大愈複雜）。' },
+    { id:'battle',  label:'⚔️ 戰鬥與自動', body:'・戰鬥採用「普通攻擊／技能／道具／逃跑」四大指令，點開「技能」可一次查看全部招式。<br>・可開啟右上角「🤖 自動戰鬥」，開啟後主角每回合會自動施展普通攻擊。<br>・武器屬性（水火草光暗）決定魔法遠程屬性，命中弱點 ×1.2、抗性 ×0.8；科技遠程則無視敵人防禦與弱點！' },
+    { id:'job',     label:'🌟 職業與轉職', body:'・初始選擇性別與職業後即固定，不可隨時更換。<br>・角色練至 <strong>Lv.30</strong> 時會獲得<strong>唯一一次轉職機會</strong>，可轉職為高爆擊近戰「盜賊」、高防回復「牧師」或無視防禦「砲師」，請謹慎決定！' },
+    { id:'equip',   label:'💍 裝備與商店', body:'・商店僅限在<strong>大地圖</strong>或<strong>地下城 1F</strong>（蜜莉亞攤位）使用，可花金幣或對應稀有度結晶碎片兌換裝備。<br>・Lv.30 後商店會解鎖高級紅藍藥水（回復 80%）與攻防強化藥劑（+30% 三回合，不可疊加）。<br>・裝飾品僅由地下城寶箱隨機掉落，在背包「先點飾品、再點飾品格」即可穿戴。' },
+    { id:'stamina', label:'⚡ 體力與復活', body:'・每日預設 2 次地下城挑戰體力（凌晨 00:00 自動重置）；體力用完可點大地圖「答題補體力」，5 題答對 4 題以上即 +1 體力。<br>・戰鬥力竭倒下時可選擇答對 1 題自然科題目，立即恢復 60% HP/MP 原地復活繼續戰鬥！' }
+  ];
+  const cur = topics.find(t => t.id === topic) || topics[0];
+  const rate = G.stats.quizTotal ? Math.round((G.stats.quizCorrect / G.stats.quizTotal) * 100) : 0;
+  openModal(`
+    <div class="modal-header">
+      <h2>🧚‍♀️ 導覽小妖精・露娜的冒險解惑屋</h2>
+      <button class="close-btn" id="mClose">✕</button>
+    </div>
+    <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:10px;">
+      ${topics.map(t => `<button class="skill-tab ${t.id===cur.id?'active':''} fairy-q-btn" data-id="${t.id}">${t.label}</button>`).join('')}
+    </div>
+    <div class="card-item selected" style="font-size:13px;line-height:1.6;margin-bottom:12px;">
+      ${cur.body}
+    </div>
+    <div class="card-item" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+      <div style="font-size:12px;"><strong>📚 預設自然科題庫</strong>（已答對 ${G.stats.quizCorrect}/${G.stats.quizTotal} 題｜${rate}%）</div>
+      <select id="fairySemSel" style="width:auto;padding:4px 8px;font-size:13px;">${semesterOptionsHtml(G.quizSem)}</select>
+    </div>
+  `);
+  $('mClose').onclick = closeModal;
+  document.querySelectorAll('.fairy-q-btn').forEach(b => b.onclick = () => { AudioSys.sfxClick(); openFairyHelpModal(b.dataset.id); });
+  $('fairySemSel').onchange = () => {
+    G.quizSem = $('fairySemSel').value;
+    persist();
+    showToast(`📚 已切換預設題庫為：${QUESTION_BANK[G.quizSem].label}`);
+  };
+}
+
+$('fairyWidget').onclick = () => { AudioSys.sfxClick(); openFairyHelpModal('explore'); };
+
+// Top-Right 3x2 Collapsible Main Menu Dropdown Logic
+const closeMenu = () => {
+  $('mainMenuDropdown').classList.remove('open');
+  if ($('menuBackdrop')) $('menuBackdrop').classList.remove('open');
+};
+$('btnMainMenu').onclick = (e) => {
+  e.stopPropagation();
+  if (MODE === 'battle' || BATTLE_TRANSITION.active) {
+    closeMenu();
+    AudioSys.sfxClick();
+    showToast('⚔️ 戰鬥中無法開啟主選單！');
+    return;
+  }
+  AudioSys.sfxClick();
+  const isOpen = $('mainMenuDropdown').classList.toggle('open');
+  if ($('menuBackdrop')) $('menuBackdrop').classList.toggle('open', isOpen);
+};
+if ($('menuBackdrop')) $('menuBackdrop').onclick = closeMenu;
+$('btnCloseMenu').onclick = (e) => {
+  e.stopPropagation();
+  AudioSys.sfxClick();
+  closeMenu();
+};
+document.addEventListener('click', (e) => {
+  if (!$('menuWrap').contains(e.target)) closeMenu();
+});
+
+// Button bindings
+$('btnDaily').onclick = () => { closeMenu(); AudioSys.sfxClick(); openDailyModal(); };
+$('btnBag').onclick = () => { closeMenu(); AudioSys.sfxClick(); openBagModal('items'); };
+$('btnDgBag').onclick = () => { AudioSys.sfxClick(); openBagModal('items'); };
+$('btnShop').onclick = () => { closeMenu(); AudioSys.sfxClick(); openShopModal('hub'); };
+$('btnChar').onclick = () => { closeMenu(); AudioSys.sfxClick(); openCharModal(); };
+$('btnComp').onclick = () => { closeMenu(); AudioSys.sfxClick(); openCompModal(); };
+$('btnHealSkill').onclick = () => { closeMenu(); AudioSys.sfxClick(); openHealSkillModal(); };
+$('btnAccount').onclick = () => { closeMenu(); AudioSys.sfxClick(); openAccountModal(false); };
+function logoutAccount() {
+  if (typeof DG !== 'undefined' && DG && DG.dungeon && typeof saveDungeonProgress === 'function') {
+    try { saveDungeonProgress(); } catch {}
+  }
+  if (typeof G !== 'undefined' && G && G.account && G.account.username) {
+    try { persist(true); } catch {}
+  }
+  safeRemoveLS(ACTIVE_KEY);
+  DG = null;
+  BT = null;
+  BATTLE_TRANSITION.active = false;
+  G = createDefaultSave();
+  setMode('world');
+  if (typeof populateDungeonChips === 'function') populateDungeonChips();
+  if ($('btnAccount') && $('btnAccount').querySelector('span')) {
+    $('btnAccount').querySelector('span').textContent = '帳號存檔';
+  }
+  showToast('👋 已登出帳號，請重新登入或建立新帳號！');
+  openAccountModal(true);
+}
+$('btnLogout').onclick = () => { closeMenu(); AudioSys.sfxClick(); logoutAccount(); };
+$('btnStaminaQuiz').onclick = () => { AudioSys.sfxClick(); openStaminaQuizModal(); };
+$('btnSound').onclick = () => {
+  AudioSys.muted = !AudioSys.muted;
+  $('btnSound').textContent = AudioSys.muted ? '🔇' : '🔊';
+};
+$('btnExitDungeon').onclick = () => {
+  AudioSys.sfxClick();
+  if (DG && DG.dungeon) {
+    const dName = DG.dungeon.name, fl = DG.floor;
+    saveDungeonProgress();
+    DG = null; setMode('world');
+    showToast(`💾 已暫存進度（${dName} 第 ${fl} 層），下次可從同層接續！`);
+  } else {
+    DG = null; setMode('world');
+    showToast('已返回大地圖！');
+  }
+};
+$('btnPrevFloor').onclick = () => {
+  if (!DG || DG.floor <= 1) return;
+  AudioSys.sfxClick();
+  generateFloor(DG.floor - 1);
+  showToast(`⬇️ 返回第 ${DG.floor} 層（寶箱位置與內容已刷新！）`);
+};
+$('btnNextFloor').onclick = () => {
+  if (!DG || DG.floor >= DG.dungeon.floors) return;
+  AudioSys.sfxChest();
+  generateFloor(DG.floor + 1);
+  showToast(`⬆️ 進入第 ${DG.floor} 層！`);
+};
+
+/* ============================================================
+   14. MAIN LOOP & INITIALIZATION
+   ============================================================ */
+function loop() {
+  animTick++;
+  drawGuideFairy(animTick);
+  if (MODE === 'world') renderWorldMap();
+  else if (MODE === 'dungeon') { updateDungeon(); renderDungeon(); }
+  else if (MODE === 'battle') renderBattleScene();
+  if (BATTLE_TRANSITION.active) renderBattleTransition();
+  requestAnimationFrame(loop);
+}
+
+window.onload = async () => {
+  if (typeof loadExternalQuestionBanks === 'function') {
+    await loadExternalQuestionBanks();
+  }
+  initJoystick();
+  const activeUser = safeGetLS(ACTIVE_KEY);
+  const all = loadAllLocalAccounts();
+  if (activeUser && all[activeUser]) {
+    G = migrateSave(all[activeUser]);
+    setMode('world');
+    if (G.daily.lastClaimDate !== todayStr()) openDailyModal();
+  } else {
+    G = createDefaultSave();
+    setMode('world');
+    openAccountModal(true);
+  }
+  requestAnimationFrame(loop);
+};
