@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <meta name="rpg-style-config" content="./hud_menu_modal_style_config.json">
-<title>異世界自然科冒險 RPG — 國中學習遊戲 v1.0（原版執行期自動整合 V3）</title>
+<title>異世界自然科冒險 RPG — 國中學習遊戲 v1.0</title>
 <style id="base-shell-style">
   :root {
     --bg: #140d09;
@@ -60,23 +60,99 @@
     position: absolute; inset: 0; pointer-events: none; z-index: 10;
   }
   .interactive { pointer-events: auto; }
+  .item-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+  .card-box {
+    background: #2b1b12; border: 1.5px solid #8f6227; border-radius: 8px;
+    padding: 9px 10px; display: flex; flex-direction: column; gap: 5px; font-size: 12px;
+  }
+  .card-box strong { color: #ffe680; font-size: 13px; }
+  .row-between { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
 </style>
 <style id="hud-menu-modal-config-style"></style>
 </head>
 <body>
 <div id="app">
+  <!-- Top HUD -->
+  <header id="topHud">
+    <div class="hud-left">
+      <canvas id="hudAvatarCanvas" class="hud-avatar" width="32" height="32"></canvas>
+      <div class="hud-stats">
+        <div class="hud-name-row">
+          <span id="hudPlayerName">冒險者</span>
+          <span id="hudClassBadge" class="badge">探險家</span>
+          <span id="hudLvBadge" class="badge">Lv.1</span>
+        </div>
+        <div class="hud-bars">
+          <div class="mini-bar-wrap">
+            <span style="color:#ff8a93;font-weight:700">HP</span>
+            <div class="mini-bar"><div id="hudHpFill" class="mini-bar-fill" style="background:var(--hp);width:100%"></div></div>
+            <span id="hudHpTxt">20/20</span>
+          </div>
+          <div class="mini-bar-wrap">
+            <span style="color:#7cc0ff;font-weight:700">MP</span>
+            <div class="mini-bar"><div id="hudMpFill" class="mini-bar-fill" style="background:var(--mp);width:100%"></div></div>
+            <span id="hudMpTxt">20/20</span>
+          </div>
+          <div class="mini-bar-wrap">
+            <span style="color:#ffe680;font-weight:700">EXP</span>
+            <div class="mini-bar"><div id="hudExpFill" class="mini-bar-fill" style="background:var(--exp);width:0%"></div></div>
+            <span id="hudExpTxt">0/20</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="hud-right">
+      <div class="hud-pill" title="探索體力">⚡ <span id="hudStamina">3/3</span></div>
+      <div class="hud-pill" style="color:#ffe680" title="冒險金幣">🪙 <span id="hudGold">150</span></div>
+      <button id="btnQuickQuiz" class="hud-btn accent" type="button">📚 答題補體力</button>
+      <div id="menuWrap">
+        <button id="btnMainMenu" type="button">☰ 主選單</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Stage -->
   <div id="stageWrap">
     <div id="stage">
       <div id="stageScreen">
         <canvas id="gameCanvas" width="960" height="540"></canvas>
       </div>
       <div id="uiOverlay"></div>
+
+      <!-- Generic Modal inside Stage -->
+      <div id="gameModalBackdrop" class="modal-backdrop interactive">
+        <div class="modal-card">
+          <div class="modal-header">
+            <h2 id="gameModalTitle">視窗標題</h2>
+            <button id="btnCloseModal" class="close-btn" type="button">✕ 關閉</button>
+          </div>
+          <div id="gameModalBody"></div>
+        </div>
+      </div>
     </div>
   </div>
 </div>
 
-<script id="hud-menu-modal-style-config-data" type="application/json">
-{
+<!-- Main Menu Dropdown -->
+<div id="menuBackdrop"></div>
+<div id="mainMenuDropdown">
+  <div class="menu-panel-head">
+    <span>✨ 冒險者主選單</span>
+    <button id="btnCloseMainMenu" class="close-btn" type="button">✕</button>
+  </div>
+  <div class="menu-grid-3x2">
+    <button class="menu-grid-btn" data-menu="bag" type="button">🎒 冒險背包</button>
+    <button class="menu-grid-btn" data-menu="shop" type="button">🛒 裝備商店</button>
+    <button class="menu-grid-btn" data-menu="class" type="button">⚔️ 角色職業</button>
+    <button class="menu-grid-btn" data-menu="companion" type="button">🐾 隨從夥伴</button>
+    <button class="menu-grid-btn" data-menu="quizbank" type="button">📚 自然題庫</button>
+    <button class="menu-grid-btn" data-menu="save" type="button">💾 進度存檔</button>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script id="hud-menu-modal-style-config-data" type="application/json">{
   "gameTitle": "異世界自然科冒險 RPG — 國中學習遊戲 v1.0",
   "themeTokens": {
     "--bg": "#140d09",
@@ -202,27 +278,16 @@
       "border": "1.5px solid #b88435",
       "border-radius": "8px",
       "padding": "5px 8px",
-      "fontSize": "12px",
-      "font-weight": 700,
+      "font-size": "12px",
+      "font-weight": "700",
       "cursor": "pointer",
-      "fontFamily": "var(--font)",
+      "font-family": "var(--font)",
       "white-space": "nowrap"
     },
     ".hud-btn.accent": {
       "background": "#734b18",
       "border-color": "var(--brass-light)",
       "color": "#fff1c9"
-    },
-    ".hud-btn.alert::after": {
-      "content": "\"\"",
-      "position": "absolute",
-      "top": "-3px",
-      "right": "-3px",
-      "width": "8px",
-      "height": "8px",
-      "border-radius": "50%",
-      "background": "#ff4f5e",
-      "border": "1px solid #fff"
     }
   },
   "mainMenuStyles": {
@@ -230,15 +295,15 @@
       "position": "relative"
     },
     "#btnMainMenu": {
-      "min-height": "44px",
-      "padding": "9px 18px",
-      "font-size": "16px",
+      "min-height": "40px",
+      "padding": "7px 14px",
+      "font-size": "14px",
       "font-weight": "800",
-      "border-radius": "11px",
+      "border-radius": "10px",
       "border": "2px solid #ffd885",
       "background": "linear-gradient(180deg, #8a621c 0%, #5c3e10 100%)",
       "color": "#fff6d6",
-      "box-shadow": "0 4px 12px rgba(0,0,0,0.45)",
+      "cursor": "pointer",
       "display": "inline-flex",
       "align-items": "center",
       "gap": "6px"
@@ -246,8 +311,7 @@
     "#btnMainMenu.battle-locked": {
       "opacity": "0.45",
       "cursor": "not-allowed",
-      "filter": "grayscale(0.45)",
-      "box-shadow": "none"
+      "filter": "grayscale(0.45)"
     },
     "#menuBackdrop": {
       "position": "fixed",
@@ -265,7 +329,7 @@
       "top": "50%",
       "left": "50%",
       "transform": "translate(-50%, -50%)",
-      "width": "min(320px, calc(100vw - 28px))",
+      "width": "min(340px, calc(100vw - 28px))",
       "max-height": "calc(100dvh - 36px)",
       "background": "linear-gradient(180deg, #3b2618 0%, #20140d 100%)",
       "border": "2px solid #e5b24c",
@@ -287,7 +351,7 @@
       "border-bottom": "1px solid #8c5f26",
       "padding-bottom": "7px",
       "font-size": "14px",
-      "font-weight": 800,
+      "font-weight": "800",
       "color": "#ffe680"
     },
     ".menu-grid-3x2": {
@@ -300,16 +364,16 @@
       "color": "var(--text)",
       "border": "1.5px solid #b88435",
       "border-radius": "10px",
-      "padding": "12px 8px",
-      "min-height": "54px",
-      "font-size": "14px",
-      "font-weight": 800,
+      "padding": "11px 8px",
+      "min-height": "48px",
+      "font-size": "13px",
+      "font-weight": "800",
       "cursor": "pointer",
       "font-family": "var(--font)",
       "display": "flex",
       "align-items": "center",
       "justify-content": "center",
-      "gap": "7px"
+      "gap": "6px"
     }
   },
   "modalAndBannerStyles": {
@@ -348,7 +412,7 @@
     },
     ".modal-header h2": {
       "margin": "0",
-      "fontSize": "16px",
+      "font-size": "16px",
       "color": "var(--accent)"
     },
     ".close-btn": {
@@ -357,35 +421,13 @@
       "border": "1.5px solid #b88435",
       "border-radius": "6px",
       "padding": "3px 9px",
-      "fontSize": "13px",
+      "font-size": "13px",
       "cursor": "pointer",
-      "fontFamily": "var(--font)"
-    },
-    "#lootBanner": {
-      "position": "fixed",
-      "bottom": "16px",
-      "left": "50%",
-      "transform": "translateX(-50%) scale(0.92)",
-      "background": "linear-gradient(180deg, rgba(36, 28, 58, 0.96) 0%, rgba(20, 16, 34, 0.96) 100%)",
-      "border": "2px solid var(--accent)",
-      "border-radius": "12px",
-      "padding": "8px 14px",
-      "z-index": "35",
-      "opacity": "0",
-      "pointer-events": "none",
-      "display": "flex",
-      "flex-direction": "column",
-      "align-items": "center",
-      "gap": "5px",
-      "max-width": "88%"
-    },
-    "#lootBanner.show": {
-      "opacity": "1",
-      "transform": "translateX(-50%) scale(1)"
+      "font-family": "var(--font)"
     },
     "#toast": {
       "position": "fixed",
-      "bottom": "16px",
+      "bottom": "18px",
       "left": "50%",
       "transform": "translateX(-50%)",
       "background": "rgba(34, 22, 14, 0.96)",
@@ -393,46 +435,25 @@
       "border": "1px solid var(--accent)",
       "border-radius": "999px",
       "padding": "7px 16px",
-      "fontSize": "13px",
-      "fontWeight": 700,
-      "zIndex": "99",
+      "font-size": "13px",
+      "font-weight": "700",
+      "z-index": "99",
       "opacity": "0",
+      "transition": "opacity 0.2s",
       "pointer-events": "none"
     },
     "#toast.show": {
       "opacity": "1"
-    },
-    "#fairyWidget": {
-      "position": "absolute",
-      "right": "10px",
-      "top": "10px",
-      "z-index": "25",
-      "display": "flex",
-      "align-items": "center",
-      "gap": "6px",
-      "pointer-events": "auto",
-      "cursor": "pointer"
-    },
-    "#fairyTip": {
-      "background": "rgba(22, 18, 38, 0.9)",
-      "border": "1px solid #7cc0ff",
-      "border-radius": "10px",
-      "padding": "4px 8px",
-      "fontSize": "11px",
-      "color": "#e8f5ff",
-      "max-width": "195px",
-      "line-height": "1.35"
     }
   }
-}
-</script>
+}</script>
 
 <script>
 (function () {
+  // 1. 樣式設定載入與套用
   function camelToKebab(prop) {
     return prop.replace(/[A-Z]/g, (m) => "-" + m.toLowerCase());
   }
-
   function rulesMapToCss(mapObj) {
     if (!mapObj || typeof mapObj !== "object") return "";
     return Object.entries(mapObj)
@@ -446,13 +467,10 @@
       .filter(Boolean)
       .join("\n");
   }
-
   function applyStyleConfig(config) {
     if (!config || typeof config !== "object") return;
-    if (config.gameTitle) {
-      document.title = `${config.gameTitle}（原版執行期自動整合 V3）`;
-    }
-    if (config.themeTokens && typeof config.themeTokens === "object") {
+    if (config.gameTitle) document.title = config.gameTitle;
+    if (config.themeTokens) {
       Object.entries(config.themeTokens).forEach(([token, val]) => {
         document.documentElement.style.setProperty(token, val);
       });
@@ -462,82 +480,333 @@
       rulesMapToCss(config.mainMenuStyles),
       rulesMapToCss(config.modalAndBannerStyles)
     ].filter(Boolean);
-
     const targetStyle = document.getElementById("hud-menu-modal-config-style");
-    if (targetStyle) {
-      targetStyle.textContent = cssParts.join("\n");
-    }
+    if (targetStyle) targetStyle.textContent = cssParts.join("\n");
   }
-
   function readEmbeddedStyleConfig() {
-    const dataNode = document.getElementById("hud-menu-modal-style-config-data");
-    if (!dataNode) return null;
-    try {
-      return JSON.parse(dataNode.textContent);
-    } catch (_) {
-      return null;
-    }
+    const node = document.getElementById("hud-menu-modal-style-config-data");
+    if (!node) return null;
+    try { return JSON.parse(node.textContent); } catch (_) { return null; }
   }
-
-  function resolveConfigUrl() {
-    if (typeof window.RPGStyleConfigUrl === "string" && window.RPGStyleConfigUrl.trim()) {
-      return window.RPGStyleConfigUrl.trim();
-    }
-    const metaNode = document.querySelector('meta[name="rpg-style-config"]');
-    if (metaNode && metaNode.content && metaNode.content.trim()) {
-      return metaNode.content.trim();
-    }
-    return "./hud_menu_modal_style_config.json";
-  }
-
   async function loadStyleConfigWithFallback() {
     const fallbackCfg = readEmbeddedStyleConfig();
-    if (fallbackCfg) {
-      runtimeBus.styleConfig = fallbackCfg;
-      applyStyleConfig(fallbackCfg);
-    }
-
-    const url = resolveConfigUrl();
+    if (fallbackCfg) applyStyleConfig(fallbackCfg);
+    const metaNode = document.querySelector('meta[name="rpg-style-config"]');
+    const url = (window.RPGStyleConfigUrl || (metaNode && metaNode.content) || "./hud_menu_modal_style_config.json").trim();
     try {
       const resp = await fetch(url, { cache: "no-cache" });
-      if (!resp.ok) {
-        throw new Error(`HTTP ${resp.status}`);
-      }
+      if (!resp.ok) throw new Error("HTTP " + resp.status);
       const text = await resp.text();
-      const jsonMatch = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
-      const rawJson = jsonMatch ? jsonMatch[1].trim() : text.trim();
-      const parsed = JSON.parse(rawJson);
+      const parsed = JSON.parse(text.trim());
       if (parsed && typeof parsed === "object") {
-        runtimeBus.styleConfig = parsed;
-        runtimeBus.styleSource = url;
         applyStyleConfig(parsed);
         return parsed;
       }
-    } catch (_) {
-      runtimeBus.styleSource = "embedded-fallback";
-    }
+    } catch (_) {}
     return fallbackCfg;
   }
 
+  // 2. 全域遊戲狀態機 (RPGGame)
+  const SAVE_KEY = "isekai_sci_rpg_modular_v1";
+  const CLASSES = {
+    explorer: { id: "explorer", name: "探險家", atkBonus: 2, defBonus: 1, crit: 0.08, desc: "均衡型自然學者，精通基礎物化生與地科。" },
+    mage:     { id: "mage",     name: "元素法師", atkBonus: 4, defBonus: 0, crit: 0.10, desc: "高爆發能量導師，元素與光熱技能傷害提升。" },
+    warrior:  { id: "warrior",  name: "重裝戰士", atkBonus: 2, defBonus: 3, crit: 0.06, desc: "高防禦前鋒，受擊減傷並穩定推進地下城。" }
+  };
+
+  const defaultState = () => ({
+    name: "冒險者",
+    classId: "explorer",
+    lv: 1,
+    exp: 0,
+    nextExp: 20,
+    hp: 25,
+    maxHp: 25,
+    mp: 20,
+    maxMp: 20,
+    stamina: 3,
+    maxStamina: 3,
+    gold: 150,
+    weapon: { id: "wp_wood", name: "木製觀測杖", atk: 4, elem: "草" },
+    armor: { id: "ar_cloth", name: "見習實驗袍", def: 1, hpBonus: 0 },
+    bag: { it_hp: 2, it_mp: 1 },
+    ownedEquip: ["wp_wood", "ar_cloth"],
+    companions: [],
+    activeCompanion: null,
+    clearedDungeons: [],
+    quizCorrect: 0,
+    quizTotal: 0,
+    scene: "world" // "world" | "dungeon" | "battle"
+  });
+
+  let state = defaultState();
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        state = Object.assign(defaultState(), parsed);
+      }
+    } catch (_) {}
+  }
+  function saveState() {
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (_) {}
+  }
+
+  let toastTimer = null;
+  function showToast(msg) {
+    const el = document.getElementById("toast");
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove("show"), 2200);
+  }
+
+  function getPlayerAtk() {
+    const cls = CLASSES[state.classId] || CLASSES.explorer;
+    const compAtk = state.activeCompanion ? (state.activeCompanion.atk || 0) : 0;
+    return 3 + state.lv * 2 + (state.weapon ? state.weapon.atk : 0) + cls.atkBonus + compAtk;
+  }
+  function getPlayerDef() {
+    const cls = CLASSES[state.classId] || CLASSES.explorer;
+    return Math.floor(state.lv * 0.8) + (state.armor ? state.armor.def : 0) + cls.defBonus;
+  }
+  function recalcMaxStats() {
+    const hpBonus = state.armor ? (state.armor.hpBonus || 0) : 0;
+    state.maxHp = Math.round(25 + (state.lv - 1) * 6 + hpBonus);
+    state.maxMp = Math.round(20 + (state.lv - 1) * 4);
+    state.hp = Math.min(state.hp, state.maxHp);
+    state.mp = Math.min(state.mp, state.maxMp);
+  }
+  function gainExpAndGold(expAmt, goldAmt) {
+    state.exp += expAmt;
+    state.gold += goldAmt;
+    let leveled = false;
+    while (state.exp >= state.nextExp && state.lv < 100) {
+      state.exp -= state.nextExp;
+      state.lv += 1;
+      state.nextExp = Math.round(20 + state.lv * 8);
+      recalcMaxStats();
+      state.hp = state.maxHp;
+      state.mp = state.maxMp;
+      leveled = true;
+    }
+    updateHud();
+    saveState();
+    if (leveled) showToast(`🎉 升級了！目前 Lv.${state.lv}，HP/MP 全滿！`);
+  }
+
+  // 繪製 HUD 小頭像
+  function drawAvatar() {
+    const c = document.getElementById("hudAvatarCanvas");
+    if (!c) return;
+    const ctx = c.getContext("2d");
+    ctx.clearRect(0, 0, 32, 32);
+    ctx.fillStyle = "#2b1b12";
+    ctx.fillRect(0, 0, 32, 32);
+    // 頭髮
+    ctx.fillStyle = state.classId === "mage" ? "#5c8df6" : (state.classId === "warrior" ? "#d9534f" : "#c68642");
+    ctx.fillRect(8, 4, 16, 8);
+    ctx.fillRect(6, 8, 20, 6);
+    // 臉部
+    ctx.fillStyle = "#ffdbac";
+    ctx.fillRect(9, 11, 14, 11);
+    // 眼睛
+    ctx.fillStyle = "#1e140c";
+    ctx.fillRect(11, 14, 2, 3);
+    ctx.fillRect(19, 14, 2, 3);
+    // 衣服
+    ctx.fillStyle = state.classId === "mage" ? "#3b5998" : (state.classId === "warrior" ? "#8b2635" : "#2e6f40");
+    ctx.fillRect(7, 22, 18, 10);
+    ctx.fillStyle = "#e5b24c";
+    ctx.fillRect(14, 22, 4, 10);
+  }
+
+  function updateHud() {
+    recalcMaxStats();
+    const cls = CLASSES[state.classId] || CLASSES.explorer;
+    document.getElementById("hudPlayerName").textContent = state.name;
+    document.getElementById("hudClassBadge").textContent = cls.name;
+    document.getElementById("hudLvBadge").textContent = `Lv.${state.lv}`;
+    document.getElementById("hudHpTxt").textContent = `${state.hp}/${state.maxHp}`;
+    document.getElementById("hudMpTxt").textContent = `${state.mp}/${state.maxMp}`;
+    document.getElementById("hudExpTxt").textContent = `${state.exp}/${state.nextExp}`;
+    document.getElementById("hudHpFill").style.width = `${Math.max(0, Math.min(100, (state.hp / state.maxHp) * 100))}%`;
+    document.getElementById("hudMpFill").style.width = `${Math.max(0, Math.min(100, (state.mp / state.maxMp) * 100))}%`;
+    document.getElementById("hudExpFill").style.width = `${Math.max(0, Math.min(100, (state.exp / state.nextExp) * 100))}%`;
+    document.getElementById("hudStamina").textContent = `${state.stamina}/${state.maxStamina}`;
+    document.getElementById("hudGold").textContent = state.gold;
+    const menuBtn = document.getElementById("btnMainMenu");
+    if (menuBtn) {
+      if (state.scene === "battle") menuBtn.classList.add("battle-locked");
+      else menuBtn.classList.remove("battle-locked");
+    }
+    drawAvatar();
+  }
+
+  // Modal 與主選單控制
+  function openModal(title, htmlContent) {
+    document.getElementById("gameModalTitle").textContent = title;
+    document.getElementById("gameModalBody").innerHTML = htmlContent;
+    document.getElementById("gameModalBackdrop").classList.add("open");
+  }
+  function closeModal() {
+    document.getElementById("gameModalBackdrop").classList.remove("open");
+  }
+  function toggleMainMenu(forceOpen) {
+    if (state.scene === "battle") {
+      showToast("⚔️ 戰鬥中無法開啟主選單！");
+      return;
+    }
+    const bd = document.getElementById("menuBackdrop");
+    const dd = document.getElementById("mainMenuDropdown");
+    const willOpen = typeof forceOpen === "boolean" ? forceOpen : !dd.classList.contains("open");
+    bd.classList.toggle("open", willOpen);
+    dd.classList.toggle("open", willOpen);
+  }
+
+  function openBagModal() {
+    const hpCnt = state.bag.it_hp || 0;
+    const mpCnt = state.bag.it_mp || 0;
+    const html = `
+      <div class="card-box" style="margin-bottom:10px">
+        <div class="row-between"><strong>⚔️ 當前武器：${state.weapon.name}</strong><span>ATK +${state.weapon.atk} (${state.weapon.elem})</span></div>
+        <div class="row-between"><strong>🛡️ 當前防具：${state.armor.name}</strong><span>DEF +${state.armor.def} / HP +${state.armor.hpBonus || 0}</span></div>
+        <div class="row-between"><strong>📊 總合戰力：</strong><span>攻擊 ${getPlayerAtk()} ｜ 防禦 ${getPlayerDef()}</span></div>
+      </div>
+      <div class="item-grid">
+        <div class="card-box">
+          <div class="row-between"><strong>🧪 生命回復藥水</strong><span>持有：${hpCnt}</span></div>
+          <div>立即回復 35 點 HP。</div>
+          <button class="hud-btn accent" id="useHpBagBtn" ${hpCnt <= 0 ? "disabled" : ""}>使用藥水</button>
+        </div>
+        <div class="card-box">
+          <div class="row-between"><strong>💧 魔力凝鍊藥水</strong><span>持有：${mpCnt}</span></div>
+          <div>立即回復 25 點 MP。</div>
+          <button class="hud-btn accent" id="useMpBagBtn" ${mpCnt <= 0 ? "disabled" : ""}>使用藥水</button>
+        </div>
+      </div>
+    `;
+    openModal("🎒 冒險者背包與裝備", html);
+    const btnHp = document.getElementById("useHpBagBtn");
+    if (btnHp) btnHp.onclick = () => {
+      if ((state.bag.it_hp || 0) <= 0) return;
+      state.bag.it_hp--;
+      state.hp = Math.min(state.maxHp, state.hp + 35);
+      updateHud(); saveState(); showToast("🧪 回復了 35 點 HP！");
+      openBagModal();
+    };
+    const btnMp = document.getElementById("useMpBagBtn");
+    if (btnMp) btnMp.onclick = () => {
+      if ((state.bag.it_mp || 0) <= 0) return;
+      state.bag.it_mp--;
+      state.mp = Math.min(state.maxMp, state.mp + 25);
+      updateHud(); saveState(); showToast("💧 回復了 25 點 MP！");
+      openBagModal();
+    };
+  }
+
+  function openClassModal() {
+    const cards = Object.values(CLASSES).map(c => `
+      <div class="card-box" style="margin-bottom:8px;${state.classId === c.id ? "border-color:#ffe066;" : ""}">
+        <div class="row-between">
+          <strong>${c.name} ${state.classId === c.id ? "(目前職業)" : ""}</strong>
+          <span>ATK+${c.atkBonus} / DEF+${c.defBonus}</span>
+        </div>
+        <div>${c.desc}</div>
+        <button class="hud-btn ${state.classId === c.id ? "" : "accent"}" data-pick-cls="${c.id}">
+          ${state.classId === c.id ? "使用中" : "切換此職業"}
+        </button>
+      </div>
+    `).join("");
+    openModal("⚔️ 職業切換", cards);
+    document.querySelectorAll("[data-pick-cls]").forEach(btn => {
+      btn.onclick = () => {
+        state.classId = btn.getAttribute("data-pick-cls");
+        updateHud(); saveState(); showToast(`✨ 已切換職業為「${CLASSES[state.classId].name}」`);
+        openClassModal();
+      };
+    });
+  }
+
+  function openCompanionModal() {
+    if (!state.companions || state.companions.length === 0) {
+      openModal("🐾 隨從夥伴", `<div class="card-box">目前尚未招募任何異界隨從！前往「🛒 裝備商店 → 隨從夥伴」即可召喚自然科精靈並肩作戰。</div>`);
+      return;
+    }
+    const listHtml = state.companions.map(cp => {
+      const active = state.activeCompanion && state.activeCompanion.id === cp.id;
+      return `
+        <div class="card-box" style="margin-bottom:8px;${active ? "border-color:#56c2a5;" : ""}">
+          <div class="row-between"><strong>🐾 ${cp.name}</strong><span>輔助攻擊 +${cp.atk}</span></div>
+          <div>${cp.desc}</div>
+          <button class="hud-btn ${active ? "" : "accent"}" data-eq-cp="${cp.id}">${active ? "出戰中" : "設為出戰夥伴"}</button>
+        </div>
+      `;
+    }).join("");
+    openModal("🐾 隨從夥伴名冊", listHtml);
+    document.querySelectorAll("[data-eq-cp]").forEach(btn => {
+      btn.onclick = () => {
+        const id = btn.getAttribute("data-eq-cp");
+        const found = state.companions.find(x => x.id === id);
+        if (found) {
+          state.activeCompanion = found;
+          updateHud(); saveState(); showToast(`🐾 ${found.name} 已設為出戰夥伴！`);
+          openCompanionModal();
+        }
+      };
+    });
+  }
+
+  function openSaveModal() {
+    const rate = state.quizTotal > 0 ? Math.round((state.quizCorrect / state.quizTotal) * 100) : 0;
+    openModal("💾 冒險進度與學習統計", `
+      <div class="card-box" style="margin-bottom:10px">
+        <div><strong>冒險者等級：</strong>Lv.${state.lv}（${CLASSES[state.classId].name}）</div>
+        <div><strong>通關地下城：</strong>${state.clearedDungeons.length} 座</div>
+        <div><strong>自然科答題：</strong>答對 ${state.quizCorrect} / 總作答 ${state.quizTotal} 題（正確率 ${rate}%）</div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button id="btnManualSave" class="hud-btn accent" type="button">💾 立即儲存進度</button>
+        <button id="btnResetSave" class="hud-btn" style="border-color:#e85d68;color:#ff9aa2" type="button">🗑️ 重置存檔</button>
+      </div>
+    `);
+    document.getElementById("btnManualSave").onclick = () => {
+      saveState(); showToast("✅ 遊戲進度已儲存至瀏覽器！");
+    };
+    document.getElementById("btnResetSave").onclick = () => {
+      localStorage.removeItem(SAVE_KEY);
+      state = defaultState();
+      updateHud();
+      if (registry.map && registry.map.enterWorldMap) registry.map.enterWorldMap();
+      closeModal();
+      showToast("🔄 已重置為全新冒險進度！");
+    };
+  }
+
+  // 3. 執行期模組註冊與自動整合匯流排
   window.RPGOriginalModules = window.RPGOriginalModules || {};
   const registry = window.RPGOriginalModules;
 
   const runtimeBus = {
-    styleConfig: null,
-    styleSource: "embedded-fallback",
-    applyStyleConfig,
-    loadStyleConfigWithFallback,
+    get state() { return state; },
+    get modules() { return registry; },
+    updateHud,
+    saveState,
+    showToast,
+    openModal,
+    closeModal,
+    getPlayerAtk,
+    getPlayerDef,
+    gainExpAndGold,
     register(name, mod) {
       registry[name] = mod;
-      if (typeof mod.init === "function") {
-        mod.init(runtimeBus);
-      }
-      if (typeof mod.integrate === "function") {
-        mod.integrate(registry, runtimeBus);
-      }
+      if (typeof mod.init === "function") mod.init(runtimeBus);
+      if (typeof mod.integrate === "function") mod.integrate(registry, runtimeBus);
     },
     autoIntegrate() {
-      const order = ["map", "shop", "battle", "quiz"];
+      const order = ["quiz", "shop", "battle", "map"];
       order.forEach((key) => {
         const mod = registry[key];
         if (mod && typeof mod.integrate === "function") {
@@ -547,17 +816,52 @@
     }
   };
 
+  window.RPGRuntimeBus = runtimeBus;
+  window.RPGGame = runtimeBus;
+
   window.addEventListener("DOMContentLoaded", async () => {
-    await runtimeBus.loadStyleConfigWithFallback();
+    loadState();
+    await loadStyleConfigWithFallback();
+    updateHud();
+
+    document.getElementById("btnMainMenu").onclick = () => toggleMainMenu();
+    document.getElementById("btnCloseMainMenu").onclick = () => toggleMainMenu(false);
+    document.getElementById("menuBackdrop").onclick = () => toggleMainMenu(false);
+    document.getElementById("btnCloseModal").onclick = () => closeModal();
+
+    document.getElementById("btnQuickQuiz").onclick = () => {
+      if (registry.quiz && registry.quiz.openStandaloneQuiz) {
+        registry.quiz.openStandaloneQuiz("ALL", (correct) => {
+          if (correct) {
+            state.stamina = Math.min(state.maxStamina, state.stamina + 1);
+            state.mp = Math.min(state.maxMp, state.mp + 8);
+            updateHud(); saveState();
+            showToast("⚡ 答對自然科題目！體力 +1、MP +8！");
+          }
+        });
+      }
+    };
+
+    document.querySelectorAll("[data-menu]").forEach(btn => {
+      btn.onclick = () => {
+        const action = btn.getAttribute("data-menu");
+        toggleMainMenu(false);
+        if (action === "bag") openBagModal();
+        else if (action === "shop" && registry.shop) registry.shop.openShopModal();
+        else if (action === "class") openClassModal();
+        else if (action === "companion") openCompanionModal();
+        else if (action === "quizbank" && registry.quiz) registry.quiz.openStandaloneQuiz("ALL");
+        else if (action === "save") openSaveModal();
+      };
+    });
+
     runtimeBus.autoIntegrate();
   });
-
-  window.RPGRuntimeBus = runtimeBus;
 })();
 </script>
-<script src="./module-map.js"></script>
+<script src="./module-quiz.js"></script>
 <script src="./module-shop.js"></script>
 <script src="./module-battle.js"></script>
-<script src="./module-quiz.js"></script>
+<script src="./module-map.js"></script>
 </body>
 </html>
