@@ -1,0 +1,44 @@
+{
+  "units": [
+    {
+      "code": "7-1",
+      "label": "國一上（生物）",
+      "file": "./data/questions/7-1.json"
+    },
+    {
+      "code": "7-2",
+      "label": "國一下（生物）",
+      "file": "./data/questions/7-2.json"
+    },
+    {
+      "code": "8-1",
+      "label": "國二上（理化）",
+      "file": "./data/questions/8-1.json"
+    },
+    {
+      "code": "8-2",
+      "label": "國二下（理化）",
+      "file": "./data/questions/8-2.json"
+    },
+    {
+      "code": "9-1",
+      "label": "國三上（理化・地科）",
+      "file": "./data/questions/9-1.json"
+    },
+    {
+      "code": "9-2",
+      "label": "國三下（理化・地科）",
+      "file": "./data/questions/9-2.json"
+    },
+    {
+      "code": "e5-math",
+      "label": "小五數學（整數四則與分配律）",
+      "file": "./data/questions/e5-math.json"
+    },
+    {
+      "code": "h-chi",
+      "label": "高中國文（古文十五篇）",
+      "file": "./data/questions/h-chi.json"
+    }
+  ]
+}
