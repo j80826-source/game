@@ -2,7 +2,7 @@
 // 所有圖片已解碼為獨立 PNG/JPG 檔存放於 ./assets/。
 // 若需替換美術圖，直接覆蓋對應路徑圖檔即可，無需修改程式碼。
 
-const SHOPKEEPER_IMG = "./assets/ui/shopkeeper.jpg";
+const SHOPKEEPER_IMG = "./assets/ui/shopkeeper.jpeg";
 const FRLG_OW_BASE_URI = "./assets/hero/ow_base.png";
 const FRLG_BACK_MALE_URI = "./assets/hero/back_male.png";
 const FRLG_BACK_FEMALE_URI = "./assets/hero/back_female.png";
