@@ -187,21 +187,42 @@
     background: #09080f; border-radius: 4px;
   }
 
-  /* Left-Side Virtual Joystick */
+  /* Left-Side Virtual D-Pad (十字鍵) */
   #joystickZone {
     position: absolute; left: 16px; bottom: 18px;
-    width: 110px; height: 110px; border-radius: 50%;
-    background: radial-gradient(circle, rgba(90,77,122,0.32) 0%, rgba(24,20,40,0.72) 100%);
-    border: 2px solid rgba(242, 183, 73, 0.62);
+    width: 118px; height: 118px;
     display: flex; align-items: center; justify-content: center;
-    touch-action: none; cursor: grab;
+    touch-action: none;
   }
-  #joystickZone:active { cursor: grabbing; border-color: var(--accent); }
-  #joystickKnob {
-    width: 42px; height: 42px; border-radius: 50%;
-    background: radial-gradient(circle at 35% 35%, #ffd980, #d48c24);
-    border: 2px solid #fff3cf; box-shadow: 0 3px 10px rgba(0,0,0,0.45);
-    transform: translate(0px, 0px); pointer-events: none;
+  .dpad-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: repeat(3, 1fr);
+    width: 100%; height: 100%;
+    gap: 3px;
+  }
+  .dpad-btn {
+    background: linear-gradient(180deg, #4f3524 0%, #2e1d13 100%);
+    border: 1.5px solid rgba(242, 183, 73, 0.72);
+    border-radius: 8px;
+    color: #ffe8a3;
+    font-size: 16px; font-weight: 800;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; user-select: none; touch-action: none;
+    box-shadow: 0 3px 8px rgba(0,0,0,0.48), inset 0 1px 0 rgba(255,235,180,0.22);
+    transition: transform 0.06s, background 0.08s;
+  }
+  .dpad-btn.active, .dpad-btn:active {
+    background: linear-gradient(180deg, #c98628 0%, #8a5314 100%);
+    border-color: #fff2b2;
+    color: #fff;
+    transform: scale(0.94);
+  }
+  .dpad-center {
+    background: rgba(34, 22, 15, 0.85);
+    border: 1px solid rgba(184, 132, 53, 0.45);
+    border-radius: 6px;
+    pointer-events: none;
   }
   .joy-hint {
     position: absolute; top: -16px; right: 0; left: 0; text-align: center;
@@ -1147,11 +1168,20 @@
           <!-- Proximity Interaction Button (Shop / Chest / Stairs) -->
           <button id="btnDgInteract" class="interactive" type="button">✨ 互動 (E)</button>
 
-          <!-- Left-Side Virtual Joystick -->
-          <div id="joystickZone" class="interactive" aria-label="虛擬搖桿">
+          <!-- Left-Side Virtual D-Pad (十字鍵) -->
+          <div id="joystickZone" class="interactive" aria-label="虛擬十字鍵">
             <button id="btnDgRun" class="interactive" type="button" title="點擊或按空白鍵切換奔跑／走路">🚶 走路</button>
-            <div class="joy-hint">移動搖桿</div>
-            <div id="joystickKnob"></div>
+            <div class="dpad-grid">
+              <div></div>
+              <button type="button" class="dpad-btn" data-dir="up" aria-label="上">▲</button>
+              <div></div>
+              <button type="button" class="dpad-btn" data-dir="left" aria-label="左">◀</button>
+              <div class="dpad-center"></div>
+              <button type="button" class="dpad-btn" data-dir="right" aria-label="右">▶</button>
+              <div></div>
+              <button type="button" class="dpad-btn" data-dir="down" aria-label="下">▼</button>
+              <div></div>
+            </div>
           </div>
 
           <!-- Bottom-Right Minimap -->

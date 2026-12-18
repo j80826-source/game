@@ -2004,41 +2004,53 @@ function openAccountModal(isFirstRun = false) {
    ============================================================ */
 function initJoystick() {
   const zone = $('joystickZone');
-  const knob = $('joystickKnob');
-  let active = false, startX = 0, startY = 0;
-  const maxR = 34;
+  if (!zone) return;
+  const btns = Array.from(zone.querySelectorAll('.dpad-btn'));
+  if (!btns.length) return;
 
-  const setKnob = (clientX, clientY) => {
-    const rect = zone.getBoundingClientRect();
-    const cx = rect.left + rect.width / 2;
-    const cy = rect.top + rect.height / 2;
-    let dx = clientX - cx, dy = clientY - cy;
-    const dist = Math.hypot(dx, dy);
-    if (dist > maxR) { dx = (dx / dist) * maxR; dy = (dy / dist) * maxR; }
-    knob.style.transform = `translate(${dx}px, ${dy}px)`;
-    const ratio = Math.min(1, dist / maxR);
-    const deadzone = 0.22;
-    if (ratio <= deadzone) {
-      INPUT.dx = 0; INPUT.dy = 0;
+  const dirVec = {
+    up:    { dx: 0,  dy: -1 },
+    down:  { dx: 0,  dy: 1  },
+    left:  { dx: -1, dy: 0  },
+    right: { dx: 1,  dy: 0  }
+  };
+  let activeDir = null;
+
+  const applyDir = (dir) => {
+    activeDir = dir;
+    btns.forEach(b => b.classList.toggle('active', b.dataset.dir === dir));
+    if (dir && dirVec[dir]) {
+      INPUT.dx = dirVec[dir].dx;
+      INPUT.dy = dirVec[dir].dy;
     } else {
-      const scaled = Math.pow((ratio - deadzone) / (1 - deadzone), 1.35) * 0.85;
-      INPUT.dx = (dx / Math.max(1e-6, dist)) * scaled;
-      INPUT.dy = (dy / Math.max(1e-6, dist)) * scaled;
+      INPUT.dx = 0;
+      INPUT.dy = 0;
     }
   };
-  const reset = () => {
-    active = false;
-    knob.style.transform = 'translate(0px, 0px)';
-    INPUT.dx = 0; INPUT.dy = 0;
-  };
 
-  zone.addEventListener('pointerdown', e => {
-    active = true; zone.setPointerCapture(e.pointerId);
-    setKnob(e.clientX, e.clientY);
+  const reset = () => applyDir(null);
+
+  btns.forEach(btn => {
+    btn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      try { btn.setPointerCapture(e.pointerId); } catch {}
+      applyDir(btn.dataset.dir);
+    });
+    btn.addEventListener('pointermove', (e) => {
+      if (!activeDir) return;
+      const el = document.elementFromPoint(e.clientX, e.clientY);
+      const hit = el && el.closest ? el.closest('.dpad-btn') : null;
+      if (hit && hit.dataset.dir !== activeDir) {
+        applyDir(hit.dataset.dir);
+      }
+    });
+    btn.addEventListener('pointerup', reset);
+    btn.addEventListener('pointercancel', reset);
+    btn.addEventListener('lostpointercapture', reset);
   });
-  zone.addEventListener('pointermove', e => { if (active) setKnob(e.clientX, e.clientY); });
-  zone.addEventListener('pointerup', reset);
-  zone.addEventListener('pointercancel', reset);
+
+  window.addEventListener('blur', reset);
 }
 
 function triggerDungeonInteract() {
