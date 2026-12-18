@@ -2369,6 +2369,17 @@ function drawCompanionSprite(c, x, y, scale, compOrId, tick = 0, dir = 'down') {
   const cycle = [1, 0, 1, 2];
   const owFrame = cycle[Math.floor(tick / 12) % 4];
   const d = (dir === 'up' || dir === 'left' || dir === 'right') ? dir : 'down';
+
+  c.fillStyle = 'rgba(20, 14, 34, 0.34)';
+  c.beginPath();
+  c.ellipse(Math.round(x + drawW * 0.5), Math.round(y + drawH * 0.90), Math.round(drawW * 0.32), Math.max(2, Math.round(drawH * 0.08)), 0, 0, Math.PI * 2);
+  c.fill();
+
+  // 優先直接繪製 FRLG PNG（繞過 _compOw16Cache 舊圖鎖死）
+  if (window.FRLGCompSprites && typeof window.FRLGCompSprites.drawOverworld === 'function') {
+    if (window.FRLGCompSprites.drawOverworld(c, x, y, scale, comp, d, owFrame)) return;
+  }
+
   const key = `${comp.id}_${d}_${owFrame}`;
   if (!_compOw16Cache.has(key)) {
     const off = document.createElement('canvas');
@@ -2378,14 +2389,38 @@ function drawCompanionSprite(c, x, y, scale, compOrId, tick = 0, dir = 'down') {
   }
   const cvs = _compOw16Cache.get(key);
 
-  c.fillStyle = 'rgba(20, 14, 34, 0.34)';
-  c.beginPath();
-  c.ellipse(Math.round(x + drawW * 0.5), Math.round(y + drawH * 0.90), Math.round(drawW * 0.32), Math.max(2, Math.round(drawH * 0.08)), 0, 0, Math.PI * 2);
-  c.fill();
-
   const prevSmooth = c.imageSmoothingEnabled;
   c.imageSmoothingEnabled = false;
   c.drawImage(cvs, 0, 0, 16, 16, x, y, drawW, drawH);
+  c.imageSmoothingEnabled = prevSmooth;
+}
+
+function drawCompanionBattleBackSprite(c, x, y, scale, compOrId, tick = 0) {
+  const comp = getCompObj(compOrId);
+  if (!comp) return;
+  x = Math.round(x); y = Math.round(y);
+  const drawW = Math.round(64 * scale);
+  const drawH = Math.round(64 * scale);
+
+  // 優先直接繪製 FRLG PNG（繞過 createBattleCanvas 與 _compBt64Cache）
+  if (window.FRLGCompSprites && typeof window.FRLGCompSprites.drawBattleBack === 'function') {
+    if (window.FRLGCompSprites.drawBattleBack(c, x, y, scale, comp, tick)) return;
+  }
+
+  const phase = Math.floor(tick / 12) % 6;
+  const key = `${comp.id}_back45_${phase}`;
+  if (!_compBt64Cache.has(key)) {
+    const off = window.NDSCompanionEngine.createBattleCanvas(
+      { species: comp.species, element: comp.element, rarity: comp.rarityKey },
+      { pose: 'back_45', frameTick: phase * 12 }
+    );
+    _compBt64Cache.set(key, off);
+  }
+  const cvs = _compBt64Cache.get(key);
+
+  const prevSmooth = c.imageSmoothingEnabled;
+  c.imageSmoothingEnabled = false;
+  c.drawImage(cvs, 0, 0, 64, 64, x, y, drawW, drawH);
   c.imageSmoothingEnabled = prevSmooth;
 }
 

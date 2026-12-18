@@ -1,0 +1,820 @@
+{
+  "metadata": {
+    "title": "高中國文：國學常識與字音字形題庫",
+    "version": "1.0.0",
+    "language": "zh-TW",
+    "total_questions": 50,
+    "categories": [
+      "國學常識",
+      "字音",
+      "字形"
+    ],
+    "difficulty_scale": {
+      "1": "基礎",
+      "2": "進階",
+      "3": "挑戰"
+    }
+  },
+  "questions": [
+    {
+      "id": "Q001",
+      "category": "國學常識",
+      "sub_category": "史書體例",
+      "difficulty": 1,
+      "question": "中國第一部「紀傳體」通史，由西漢司馬遷所著的作品為何？",
+      "options": [
+        "《資治通鑑》",
+        "《漢書》",
+        "《左傳》",
+        "《史記》"
+      ],
+      "answer_index": 3,
+      "answer_text": "《史記》",
+      "explanation": "司馬遷《史記》開創紀傳體先河，記載自黃帝至漢武帝太初年間的歷史，為中國第一部紀傳體通史。"
+    },
+    {
+      "id": "Q002",
+      "category": "國學常識",
+      "sub_category": "史書體例",
+      "difficulty": 1,
+      "question": "東漢班固所撰寫的《漢書》，在史書體例上屬於下列何者？",
+      "options": [
+        "國別史",
+        "紀事本末體",
+        "編年體通史",
+        "紀傳體斷代史"
+      ],
+      "answer_index": 3,
+      "answer_text": "紀傳體斷代史",
+      "explanation": "《漢書》專記西漢一朝歷史，是中國第一部紀傳體斷代史。"
+    },
+    {
+      "id": "Q003",
+      "category": "國學常識",
+      "sub_category": "史書體例",
+      "difficulty": 1,
+      "question": "北宋司馬光主編的《資治通鑑》，屬於下列哪一種史書體例？",
+      "options": [
+        "編年體通史",
+        "政書體",
+        "編年體斷代史",
+        "紀傳體通史"
+      ],
+      "answer_index": 0,
+      "answer_text": "編年體通史",
+      "explanation": "《資治通鑑》以時間為經、史事為緯，記載戰國至五代共一千三百六十二年的歷史，為中國第一部編年體通史。"
+    },
+    {
+      "id": "Q004",
+      "category": "國學常識",
+      "sub_category": "經部典籍",
+      "difficulty": 1,
+      "question": "南宋朱熹將四部儒家經典合輯為《四書章句集注》，下列何者「不」屬於「四書」？",
+      "options": [
+        "《中庸》",
+        "《孟子》",
+        "《大學》",
+        "《孝經》"
+      ],
+      "answer_index": 3,
+      "answer_text": "《孝經》",
+      "explanation": "「四書」指《大學》、《中庸》、《論語》、《孟子》；《孝經》屬於十三經，但不屬於四書。"
+    },
+    {
+      "id": "Q005",
+      "category": "國學常識",
+      "sub_category": "四庫分類",
+      "difficulty": 2,
+      "question": "依照清代《四庫全書》「經、史、子、集」的分類法，南朝劉義慶《世說新語》應歸入哪一部？",
+      "options": [
+        "史部",
+        "子部",
+        "集部",
+        "經部"
+      ],
+      "answer_index": 1,
+      "answer_text": "子部",
+      "explanation": "《世說新語》為志人筆記小說，在四庫分類中，小說家歸入「子部」。"
+    },
+    {
+      "id": "Q006",
+      "category": "國學常識",
+      "sub_category": "四庫分類",
+      "difficulty": 2,
+      "question": "下列典籍與其在《四庫全書》中的部類配對，何者「錯誤」？",
+      "options": [
+        "《戰國策》—史部",
+        "《昭明文選》—子部",
+        "《莊子》—子部",
+        "《論語》—經部"
+      ],
+      "answer_index": 1,
+      "answer_text": "《昭明文選》—子部",
+      "explanation": "《昭明文選》為中國現存最早的詩文總集，應歸入「集部」總集類，而非子部。"
+    },
+    {
+      "id": "Q007",
+      "category": "國學常識",
+      "sub_category": "先秦諸子",
+      "difficulty": 1,
+      "question": "先秦諸子中，主張「兼愛」、「非攻」、「節葬」、「尚賢」的學派為何？",
+      "options": [
+        "墨家",
+        "道家",
+        "儒家",
+        "法家"
+      ],
+      "answer_index": 0,
+      "answer_text": "墨家",
+      "explanation": "墨家以墨子為代表，核心思想包含兼愛、非攻、節用、節葬、非樂、尚賢、尚同等。"
+    },
+    {
+      "id": "Q008",
+      "category": "國學常識",
+      "sub_category": "先秦諸子",
+      "difficulty": 2,
+      "question": "集先秦法家思想之大成，將「法」、「術」、「勢」三者融為一體的思想家是誰？",
+      "options": [
+        "申不害",
+        "韓非",
+        "商鞅",
+        "慎到"
+      ],
+      "answer_index": 1,
+      "answer_text": "韓非",
+      "explanation": "商鞅重「法」、申不害重「術」、慎到重「勢」，戰國末期的韓非將三者融合，為法家集大成者。"
+    },
+    {
+      "id": "Q009",
+      "category": "國學常識",
+      "sub_category": "韻文流變",
+      "difficulty": 2,
+      "question": "《詩經》有所謂「六義」，其中屬於「作法（表現手法）」的是哪三項？",
+      "options": [
+        "風、雅、頌",
+        "風、賦、比",
+        "賦、比、興",
+        "雅、頌、興"
+      ],
+      "answer_index": 2,
+      "answer_text": "賦、比、興",
+      "explanation": "《詩經》六義中，「風、雅、頌」為體裁（音樂分類），「賦、比、興」為作法（鋪陳、比喻、起興）。"
+    },
+    {
+      "id": "Q010",
+      "category": "國學常識",
+      "sub_category": "韻文流變",
+      "difficulty": 1,
+      "question": "中國古代文學史上，與北方文學代表《詩經》並稱，展現南方浪漫色彩的韻文總集為何？",
+      "options": [
+        "《玉臺新詠》",
+        "《古詩十九首》",
+        "《楚辭》",
+        "《樂府詩集》"
+      ],
+      "answer_index": 2,
+      "answer_text": "《楚辭》",
+      "explanation": "《詩經》代表黃河流域寫實風格，《楚辭》代表長江流域浪漫風格，兩者並稱「風騷」。"
+    },
+    {
+      "id": "Q011",
+      "category": "國學常識",
+      "sub_category": "韻文流變",
+      "difficulty": 2,
+      "question": "關於漢代「樂府詩」與「古詩」的比較，下列敘述何者正確？",
+      "options": [
+        "樂府詩原可入樂且多敘事，古詩不入樂且多抒情",
+        "樂府詩多為五言且重抒情，古詩多長短句且重敘事",
+        "兩者皆須嚴格遵守平仄與對仗格律",
+        "古詩可入樂歌唱，樂府詩不可入樂"
+      ],
+      "answer_index": 0,
+      "answer_text": "樂府詩原可入樂且多敘事，古詩不入樂且多抒情",
+      "explanation": "樂府詩源自音樂機關採集，可入樂、句式自由、偏重敘事；古詩不入樂、多五言、偏重抒情。兩者皆不限對仗與嚴格平仄。"
+    },
+    {
+      "id": "Q012",
+      "category": "國學常識",
+      "sub_category": "近體詩格律",
+      "difficulty": 1,
+      "question": "唐代「律詩」共有八句四聯，依格律規定，哪兩聯「必須」講求對仗？",
+      "options": [
+        "首聯、尾聯",
+        "頸聯、尾聯",
+        "頷聯、頸聯",
+        "首聯、頷聯"
+      ],
+      "answer_index": 2,
+      "answer_text": "頷聯、頸聯",
+      "explanation": "律詩四聯依序為首聯（1-2句）、頷聯（3-4句）、頸聯（5-6句）、尾聯（7-8句），其中頷聯與頸聯必須對仗。"
+    },
+    {
+      "id": "Q013",
+      "category": "國學常識",
+      "sub_category": "唐詩流派",
+      "difficulty": 1,
+      "question": "盛唐詩壇中，以描寫邊塞風光與軍旅生活著稱，並稱「高岑」的邊塞詩人是誰？",
+      "options": [
+        "王維、孟浩然",
+        "高啟、岑參",
+        "高適、岑參",
+        "高適、王昌齡"
+      ],
+      "answer_index": 2,
+      "answer_text": "高適、岑參",
+      "explanation": "高適與岑參皆為盛唐邊塞詩派代表，合稱「高岑」；王維、孟浩然則為山水田園詩派代表。"
+    },
+    {
+      "id": "Q014",
+      "category": "國學常識",
+      "sub_category": "古文運動",
+      "difficulty": 1,
+      "question": "中唐時期發起古文運動，主張「文以載道」、反對六朝以來浮華駢文的兩大領袖是誰？",
+      "options": [
+        "韓愈、柳宗元",
+        "歐陽脩、蘇軾",
+        "白居易、元稹",
+        "李白、杜甫"
+      ],
+      "answer_index": 0,
+      "answer_text": "韓愈、柳宗元",
+      "explanation": "韓愈與柳宗元為中唐古文運動核心人物，提倡恢復先秦兩漢質樸的散文傳統。"
+    },
+    {
+      "id": "Q015",
+      "category": "國學常識",
+      "sub_category": "古文運動",
+      "difficulty": 2,
+      "question": "下列哪一位北宋文人「不」在「唐宋古文八大家」之列？",
+      "options": [
+        "歐陽脩",
+        "曾鞏",
+        "范仲淹",
+        "王安石"
+      ],
+      "answer_index": 2,
+      "answer_text": "范仲淹",
+      "explanation": "唐宋古文八大家為唐代韓愈、柳宗元，以及宋代歐陽脩、蘇洵、蘇軾、蘇轍、曾鞏、王安石，不含范仲淹。"
+    },
+    {
+      "id": "Q016",
+      "category": "國學常識",
+      "sub_category": "宋詞流派",
+      "difficulty": 1,
+      "question": "宋詞大致分為婉約、豪放兩大流派，下列哪一組詞人並稱「蘇辛」，為豪放派代表？",
+      "options": [
+        "柳永、李清照",
+        "蘇軾、辛棄疾",
+        "蘇轍、辛棄疾",
+        "蘇洵、辛棄疾"
+      ],
+      "answer_index": 1,
+      "answer_text": "蘇軾、辛棄疾",
+      "explanation": "北宋蘇軾開豪放詞風，南宋辛棄疾將其發揚光大，兩人並稱「蘇辛」。"
+    },
+    {
+      "id": "Q017",
+      "category": "國學常識",
+      "sub_category": "元曲常識",
+      "difficulty": 2,
+      "question": "元雜劇名作《竇娥冤》的作者，同時也是「元曲四大家」之首的是誰？",
+      "options": [
+        "關漢卿",
+        "鄭光祖",
+        "白樸",
+        "馬致遠"
+      ],
+      "answer_index": 0,
+      "answer_text": "關漢卿",
+      "explanation": "關漢卿為元曲四大家之首，代表作有《竇娥冤》、《救風塵》等。"
+    },
+    {
+      "id": "Q018",
+      "category": "國學常識",
+      "sub_category": "古典小說",
+      "difficulty": 2,
+      "question": "清代蒲松齡所著《聊齋誌異》，在中國古典小說的發展分類中屬於下列何者？",
+      "options": [
+        "宋代話本",
+        "白話章回小說",
+        "唐代傳奇",
+        "文言短篇志怪小說"
+      ],
+      "answer_index": 3,
+      "answer_text": "文言短篇志怪小說",
+      "explanation": "《聊齋誌異》以文言寫作，借談狐說鬼針砭時弊，是中國文言短篇志怪小說的巔峰之作。"
+    },
+    {
+      "id": "Q019",
+      "category": "國學常識",
+      "sub_category": "古典小說",
+      "difficulty": 2,
+      "question": "明代文壇所稱的「四大奇書」，除了《三國演義》、《水滸傳》、《西遊記》之外，第四部為何？",
+      "options": [
+        "《老殘遊記》",
+        "《金瓶梅》",
+        "《儒林外史》",
+        "《紅樓夢》"
+      ],
+      "answer_index": 1,
+      "answer_text": "《金瓶梅》",
+      "explanation": "明代四大奇書為《三國演義》、《水滸傳》、《西遊記》、《金瓶梅》；《紅樓夢》、《儒林外史》、《老殘遊記》皆為清代作品。"
+    },
+    {
+      "id": "Q020",
+      "category": "國學常識",
+      "sub_category": "稱謂應用",
+      "difficulty": 1,
+      "question": "書信或日常交際中，對他人謙稱自己的父親，應使用下列哪一個稱謂？",
+      "options": [
+        "令尊",
+        "家父",
+        "先考",
+        "尊翁"
+      ],
+      "answer_index": 1,
+      "answer_text": "家父",
+      "explanation": "「家」用於對人謙稱比自己輩分高或年長的親屬，故稱己父為「家父」；「令尊」、「尊翁」為尊稱他人父親；「先考」指已過世的父親。"
+    },
+    {
+      "id": "Q021",
+      "category": "國學常識",
+      "sub_category": "年齡代稱",
+      "difficulty": 1,
+      "question": "古代常用特定詞彙代稱年齡，下列哪一項配對「錯誤」？",
+      "options": [
+        "而立之年—三十歲",
+        "知天命—五十歲",
+        "古稀之年—六十歲",
+        "不惑之年—四十歲"
+      ],
+      "answer_index": 2,
+      "answer_text": "古稀之年—六十歲",
+      "explanation": "「古稀」出自杜甫〈曲江〉「人生七十古來稀」，指七十歲；六十歲稱為「花甲」或「耳順」。"
+    },
+    {
+      "id": "Q022",
+      "category": "國學常識",
+      "sub_category": "傳統節慶",
+      "difficulty": 1,
+      "question": "王維詩句「遙知兄弟登高處，遍插茱萸少一人」，所描寫的是哪一個傳統節日？",
+      "options": [
+        "清明節",
+        "重陽節",
+        "中秋節",
+        "端午節"
+      ],
+      "answer_index": 1,
+      "answer_text": "重陽節",
+      "explanation": "登高、插茱萸、賞菊、飲菊花酒皆為農曆九月九日「重陽節」的傳統習俗。"
+    },
+    {
+      "id": "Q023",
+      "category": "國學常識",
+      "sub_category": "季節判別",
+      "difficulty": 2,
+      "question": "古典詩詞中常以風向暗喻季節，下列哪一種風在詩詞中通常代表「秋季」？",
+      "options": [
+        "薰風",
+        "朔風",
+        "西風",
+        "東風"
+      ],
+      "answer_index": 2,
+      "answer_text": "西風",
+      "explanation": "古典詩詞中，東風代表春、薰風（南風）代表夏、西風（金風）代表秋、朔風（北風）代表冬。"
+    },
+    {
+      "id": "Q024",
+      "category": "國學常識",
+      "sub_category": "應用文題辭",
+      "difficulty": 2,
+      "question": "朋友喜獲千金（生女兒），若要致贈賀卡，最適合使用下列哪一個題辭？",
+      "options": [
+        "宜室宜家",
+        "松柏長青",
+        "弄璋之喜",
+        "弄瓦之喜"
+      ],
+      "answer_index": 3,
+      "answer_text": "弄瓦之喜",
+      "explanation": "「弄瓦之喜」賀生女，「弄璋之喜」賀生男；「宜室宜家」賀新婚；「松柏長青」賀壽。"
+    },
+    {
+      "id": "Q025",
+      "category": "國學常識",
+      "sub_category": "臺灣古典文學",
+      "difficulty": 2,
+      "question": "撰寫《臺灣通史》並於序言中寫下「國可滅，而史不可滅」名句的臺灣史學家與文學家是誰？",
+      "options": [
+        "賴和",
+        "郁永河",
+        "連橫",
+        "鍾理和"
+      ],
+      "answer_index": 2,
+      "answer_text": "連橫",
+      "explanation": "連橫（字雅堂）耗時十年完成《臺灣通史》，為臺灣第一部通史著作。"
+    },
+    {
+      "id": "Q026",
+      "category": "字音",
+      "sub_category": "常見誤讀字",
+      "difficulty": 1,
+      "question": "成語「莘莘學子」中，「莘」字的正確讀音為何？",
+      "options": [
+        "ㄒㄧㄣ",
+        "ㄕㄥ",
+        "ㄕㄣ",
+        "ㄒㄧㄥ"
+      ],
+      "answer_index": 2,
+      "answer_text": "ㄕㄣ",
+      "explanation": "「莘莘」讀作「ㄕㄣ ㄕㄣ」，形容眾多的樣子，常被誤讀為「ㄒㄧㄣ」。"
+    },
+    {
+      "id": "Q027",
+      "category": "字音",
+      "sub_category": "常見誤讀字",
+      "difficulty": 2,
+      "question": "成語「舐犢情深」中，「舐」字的正確讀音為何？",
+      "options": [
+        "ㄓˇ",
+        "ㄕˋ",
+        "ㄊㄧㄢˇ",
+        "ㄉㄧˇ"
+      ],
+      "answer_index": 1,
+      "answer_text": "ㄕˋ",
+      "explanation": "「舐」讀作「ㄕˋ」，意為用舌頭舔。「舐犢情深」比喻父母對子女的慈愛。"
+    },
+    {
+      "id": "Q028",
+      "category": "字音",
+      "sub_category": "常見誤讀字",
+      "difficulty": 2,
+      "question": "成語「瞠目結舌」中，「瞠」字的正確讀音為何？",
+      "options": [
+        "ㄔㄣ",
+        "ㄓㄥ",
+        "ㄊㄤˊ",
+        "ㄔㄥ"
+      ],
+      "answer_index": 3,
+      "answer_text": "ㄔㄥ",
+      "explanation": "「瞠」讀作「ㄔㄥ」，意為瞪大眼睛直視。「瞠目結舌」形容驚訝或受窘說不出話。"
+    },
+    {
+      "id": "Q029",
+      "category": "字音",
+      "sub_category": "常見誤讀字",
+      "difficulty": 2,
+      "question": "成語「鍥而不捨」中，「鍥」字的正確讀音為何？",
+      "options": [
+        "ㄐㄧㄝˊ",
+        "ㄑㄧㄝˋ",
+        "ㄑㄧˋ",
+        "ㄒㄧㄝˋ"
+      ],
+      "answer_index": 1,
+      "answer_text": "ㄑㄧㄝˋ",
+      "explanation": "「鍥」讀作「ㄑㄧㄝˋ」，意為雕刻。出自《荀子‧勸學》，比喻堅持不懈。"
+    },
+    {
+      "id": "Q030",
+      "category": "字音",
+      "sub_category": "常見誤讀字",
+      "difficulty": 2,
+      "question": "成語「稗官野史」中，「稗」字的正確讀音為何？",
+      "options": [
+        "ㄆㄧˊ",
+        "ㄅㄧˋ",
+        "ㄅㄞˋ",
+        "ㄆㄞˊ"
+      ],
+      "answer_index": 2,
+      "answer_text": "ㄅㄞˋ",
+      "explanation": "「稗」讀作「ㄅㄞˋ」。「稗官」原為古代負責採集民間傳說的小官，後指記載軼聞瑣事的野史小說。"
+    },
+    {
+      "id": "Q031",
+      "category": "字音",
+      "sub_category": "常見誤讀字",
+      "difficulty": 3,
+      "question": "成語「戛然而止」中，「戛」字的正確讀音為何？",
+      "options": [
+        "ㄍㄜˊ",
+        "ㄍㄚˊ",
+        "ㄐㄧㄝˊ",
+        "ㄐㄧㄚˊ"
+      ],
+      "answer_index": 3,
+      "answer_text": "ㄐㄧㄚˊ",
+      "explanation": "「戛」讀作「ㄐㄧㄚˊ」。「戛然而止」形容聲音突然終止。"
+    },
+    {
+      "id": "Q032",
+      "category": "字音",
+      "sub_category": "常見誤讀字",
+      "difficulty": 2,
+      "question": "詞語「箴言」中，「箴」字的正確讀音為何？",
+      "options": [
+        "ㄐㄧㄢ",
+        "ㄘㄣ",
+        "ㄓㄣ",
+        "ㄒㄧㄢˊ"
+      ],
+      "answer_index": 2,
+      "answer_text": "ㄓㄣ",
+      "explanation": "「箴」讀作「ㄓㄣ」，意為規勸、勸戒。「箴言」指規勸世人的格言。"
+    },
+    {
+      "id": "Q033",
+      "category": "字音",
+      "sub_category": "常見誤讀字",
+      "difficulty": 3,
+      "question": "成語「捉襟見肘」的近義動作詞「掣肘」中，「掣」字的正確讀音為何？",
+      "options": [
+        "ㄓˋ",
+        "ㄔㄜˋ",
+        "ㄐㄧㄝˊ",
+        "ㄔˋ"
+      ],
+      "answer_index": 1,
+      "answer_text": "ㄔㄜˋ",
+      "explanation": "「掣」讀作「ㄔㄜˋ」，意為拉曳。「掣肘」原指拉住別人的手肘，比喻從旁阻撓牽制。"
+    },
+    {
+      "id": "Q034",
+      "category": "字音",
+      "sub_category": "常見誤讀字",
+      "difficulty": 1,
+      "question": "詞語「媲美」中，「媲」字的正確讀音為何？",
+      "options": [
+        "ㄆㄧˋ",
+        "ㄇㄧˋ",
+        "ㄅㄧˋ",
+        "ㄆㄧˊ"
+      ],
+      "answer_index": 0,
+      "answer_text": "ㄆㄧˋ",
+      "explanation": "「媲」讀作「ㄆㄧˋ」，意為比美、匹敵，常被誤讀為「ㄅㄧˋ」。"
+    },
+    {
+      "id": "Q035",
+      "category": "字音",
+      "sub_category": "常見誤讀字",
+      "difficulty": 1,
+      "question": "詞語「緋聞」中，「緋」字的正確讀音為何？",
+      "options": [
+        "ㄈㄟˇ",
+        "ㄈㄟˋ",
+        "ㄈㄟ",
+        "ㄆㄟˊ"
+      ],
+      "answer_index": 2,
+      "answer_text": "ㄈㄟ",
+      "explanation": "「緋」讀作陰平聲「ㄈㄟ」，意為紅色。「緋聞」指有關男女私情的花邊新聞，常被誤讀為上聲「ㄈㄟˇ」。"
+    },
+    {
+      "id": "Q036",
+      "category": "字音",
+      "sub_category": "一字多音",
+      "difficulty": 3,
+      "question": "形容文章意味深長的「雋永」，其中「雋」字的正確讀音為何？",
+      "options": [
+        "ㄐㄩㄢˋ",
+        "ㄐㄩㄢˇ",
+        "ㄗㄨㄣ",
+        "ㄐㄩㄣˋ"
+      ],
+      "answer_index": 0,
+      "answer_text": "ㄐㄩㄢˋ",
+      "explanation": "「雋」作「意味深長」解時讀「ㄐㄩㄢˋ」（如雋永）；作「才智出眾」解時讀「ㄐㄩㄣˋ」（如賢雋）。"
+    },
+    {
+      "id": "Q037",
+      "category": "字音",
+      "sub_category": "常見誤讀字",
+      "difficulty": 3,
+      "question": "形容意見不合、互相抵觸的「齟齬」，其正確讀音為何？",
+      "options": [
+        "ㄐㄩˇ ㄩˇ",
+        "ㄗㄨˇ ㄨˊ",
+        "ㄐㄩˇ ㄨˇ",
+        "ㄗㄨˇ ㄩˇ"
+      ],
+      "answer_index": 0,
+      "answer_text": "ㄐㄩˇ ㄩˇ",
+      "explanation": "「齟齬」讀作「ㄐㄩˇ ㄩˇ」，原指上下牙齒參差不齊，引申為意見不合、相牴牾。"
+    },
+    {
+      "id": "Q038",
+      "category": "字音",
+      "sub_category": "常見誤讀字",
+      "difficulty": 1,
+      "question": "詞語「熾熱」中，「熾」字的正確讀音為何？",
+      "options": [
+        "ㄓˋ",
+        "ㄓ",
+        "ㄔˋ",
+        "ㄔ"
+      ],
+      "answer_index": 2,
+      "answer_text": "ㄔˋ",
+      "explanation": "「熾」讀作「ㄔˋ」，意為火勢旺盛、極熱，常被誤讀為「ㄓˋ」。"
+    },
+    {
+      "id": "Q039",
+      "category": "字形",
+      "sub_category": "成語字形",
+      "difficulty": 1,
+      "question": "成語「按□就班」形容依照一定的條理步驟進行，□內應填入哪一個字？",
+      "options": [
+        "部",
+        "步",
+        "布",
+        "簿"
+      ],
+      "answer_index": 0,
+      "answer_text": "部",
+      "explanation": "「按部就班」的「部」指門類、次序，原指寫文章時安排結構與詞句，不可寫作「步」。"
+    },
+    {
+      "id": "Q040",
+      "category": "字形",
+      "sub_category": "成語字形",
+      "difficulty": 1,
+      "question": "成語「再接再□」比喻繼續努力、毫不懈怠，□內應填入哪一個字？",
+      "options": [
+        "力",
+        "厲",
+        "歷",
+        "勵"
+      ],
+      "answer_index": 1,
+      "answer_text": "厲",
+      "explanation": "「再接再厲」原指鬥雞相鬥時再次磨礪雞嘴，「厲」通「礪」（磨刀石），不可寫作「勵」。"
+    },
+    {
+      "id": "Q041",
+      "category": "字形",
+      "sub_category": "成語字形",
+      "difficulty": 1,
+      "question": "成語「破□沉舟」比喻下定決心、不留退路，□內應填入哪一個字？",
+      "options": [
+        "腑",
+        "釜",
+        "斧",
+        "輔"
+      ],
+      "answer_index": 1,
+      "answer_text": "釜",
+      "explanation": "「釜」是古代的鍋子。項羽渡河救趙時砸破煮飯的鍋子、鑿沉渡船，以示決心，不可寫作「斧」。"
+    },
+    {
+      "id": "Q042",
+      "category": "字形",
+      "sub_category": "成語字形",
+      "difficulty": 2,
+      "question": "成語「墨守□規」比喻固守舊法、不知變通，□內應填入哪一個字？",
+      "options": [
+        "城",
+        "成",
+        "陳",
+        "承"
+      ],
+      "answer_index": 1,
+      "answer_text": "成",
+      "explanation": "「墨守成規」的「成規」指既定的法規或慣例，應作「成」而非「陳」。"
+    },
+    {
+      "id": "Q043",
+      "category": "字形",
+      "sub_category": "形近字辨析",
+      "difficulty": 2,
+      "question": "成語「□而走險」比喻無路可走時採取冒險行動，□內應填入哪一個字？",
+      "options": [
+        "庭",
+        "鋌",
+        "艇",
+        "挺"
+      ],
+      "answer_index": 1,
+      "answer_text": "鋌",
+      "explanation": "「鋌」意為疾走貌。「鋌而走險」出自《左傳》，原指野鹿急奔逃向險地，不可寫作「挺」。"
+    },
+    {
+      "id": "Q044",
+      "category": "字形",
+      "sub_category": "形近字辨析",
+      "difficulty": 2,
+      "question": "成語「□竹難書」形容罪行極多、寫都寫不完，□內應填入哪一個字？",
+      "options": [
+        "磐",
+        "磬",
+        "馨",
+        "罄"
+      ],
+      "answer_index": 3,
+      "answer_text": "罄",
+      "explanation": "「罄」從「缶」，意為器中空、用盡；「磬」從「石」，為古代打擊樂器。故應用「罄」。"
+    },
+    {
+      "id": "Q045",
+      "category": "字形",
+      "sub_category": "成語字形",
+      "difficulty": 1,
+      "question": "下列成語中，何者用字「完全正確」？",
+      "options": [
+        "川流不息",
+        "迫不急待",
+        "穿流不息",
+        "一愁莫展"
+      ],
+      "answer_index": 0,
+      "answer_text": "川流不息",
+      "explanation": "「川流不息」形容人車像河水般連續不斷，用字正確。其餘應為：迫不「及」待、一「籌」莫展。"
+    },
+    {
+      "id": "Q046",
+      "category": "字形",
+      "sub_category": "形近字辨析",
+      "difficulty": 2,
+      "question": "成語「如火如□」形容氣勢盛大或氣氛熱烈，□內應填入哪一個字？",
+      "options": [
+        "途",
+        "茶",
+        "塗",
+        "荼"
+      ],
+      "answer_index": 3,
+      "answer_text": "荼",
+      "explanation": "「荼」指茅草的白花，讀作「ㄊㄨˊ」。原指軍容紅白相間、氣勢盛大，不可誤寫為「茶」。"
+    },
+    {
+      "id": "Q047",
+      "category": "字形",
+      "sub_category": "形近字辨析",
+      "difficulty": 2,
+      "question": "成語「草□人命」形容視人命如草芥、任意殘害，□內應填入哪一個字？",
+      "options": [
+        "官",
+        "菅",
+        "館",
+        "管"
+      ],
+      "answer_index": 1,
+      "answer_text": "菅",
+      "explanation": "「菅」讀作「ㄐㄧㄢ」，是一種野草。「草菅人命」比喻把人命當作野草般輕賤，不可寫作「管」。"
+    },
+    {
+      "id": "Q048",
+      "category": "字形",
+      "sub_category": "形近字辨析",
+      "difficulty": 2,
+      "question": "成語「膾□人口」比喻好的詩文或事物廣受眾人讚美傳誦，□內應填入哪一個字？",
+      "options": [
+        "炙",
+        "久",
+        "灸",
+        "九"
+      ],
+      "answer_index": 0,
+      "answer_text": "炙",
+      "explanation": "「炙」從「肉」從「火」，指烤肉；「灸」從「久」從「火」，指中醫針灸的灼燒療法。故應作「炙」。"
+    },
+    {
+      "id": "Q049",
+      "category": "字形",
+      "sub_category": "綜合錯別字",
+      "difficulty": 3,
+      "question": "下列四組詞語中，何者用字「完全正確」？",
+      "options": [
+        "重蹈覆澈",
+        "趨之若鶩",
+        "趨之若騖",
+        "名副其時"
+      ],
+      "answer_index": 1,
+      "answer_text": "趨之若鶩",
+      "explanation": "「鶩」為鴨子，「趨之若鶩」形容爭相前往，用字正確。「騖」指奔馳；其餘應為：名副其「實」、重蹈覆「轍」。"
+    },
+    {
+      "id": "Q050",
+      "category": "字形",
+      "sub_category": "綜合錯別字",
+      "difficulty": 3,
+      "question": "下列四組詞語中，何者用字「完全正確」？",
+      "options": [
+        "出奇致勝",
+        "怨天尤人",
+        "一枕黃樑",
+        "病入膏盲"
+      ],
+      "answer_index": 1,
+      "answer_text": "怨天尤人",
+      "explanation": "「怨天尤人」用字正確。其餘應為：病入膏「肓」（ㄏㄨㄤ）、出奇「制」勝、一枕黃「粱」。"
+    }
+  ]
+}

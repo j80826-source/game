@@ -39,6 +39,12 @@
       "code": "h-chi",
       "label": "高中國文（古文十五篇）",
       "file": "./data/questions/h-chi.json"
+    },
+  
+    {
+      "code": "9-3",
+      "label": "高中國文：國學常識與字音字形",
+      "file": "./data/questions/9-3.json"
     }
   ]
 }

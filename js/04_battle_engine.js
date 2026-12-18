@@ -144,7 +144,7 @@ function startBattle(enemyEntity) {
       lv: baseLv,
       hp: eMaxHp,
       maxHp: eMaxHp,
-      atk: Math.round((8 + baseLv * 2.35) * atkMult * atkFactor),
+      atk: Math.round((8 + baseLv * 2.35) * atkMult * atkFactor * 0.75),
       def: Math.round((3 + baseLv * 1.28) * (isBig ? 1.45 : isMid ? 1.2 : 1) * defFactor),
       resist, weak,
       defDebuff: 0

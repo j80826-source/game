@@ -1,0 +1,2094 @@
+{
+  "schemaVersion": "1.0",
+  "targetHeight": 64,
+  "format": "png",
+  "totalFiles": 84,
+  "opaqueWarnings": [],
+  "byKey": {
+    "slime:blue": {
+      "back": "01_slime_blue_frlg_back.png",
+      "move": "01_slime_blue_frlg_walk.png"
+    },
+    "slime:water": {
+      "back": "01_slime_blue_frlg_back.png",
+      "move": "01_slime_blue_frlg_walk.png"
+    },
+    "slime:green": {
+      "back": "01_slime_green_frlg_back.png",
+      "front": "01_slime_green_frlg_front.png"
+    },
+    "slime:grass": {
+      "back": "01_slime_green_frlg_back.png",
+      "front": "01_slime_green_frlg_front.png"
+    },
+    "slime:purple": {
+      "back": "01_slime_purple_frlg_back.png",
+      "front": "01_slime_purple_frlg_front.png"
+    },
+    "slime:dark": {
+      "back": "01_slime_purple_frlg_back.png",
+      "front": "01_slime_purple_frlg_front.png"
+    },
+    "slime:red": {
+      "back": "01_slime_red_frlg_back.png",
+      "front": "01_slime_red_frlg_front.png"
+    },
+    "slime:fire": {
+      "back": "01_slime_red_frlg_back.png",
+      "front": "01_slime_red_frlg_front.png"
+    },
+    "slime:yellow": {
+      "back": "01_slime_yellow_frlg_back.png",
+      "front": "01_slime_yellow_frlg_front.png"
+    },
+    "slime:light": {
+      "back": "01_slime_yellow_frlg_back.png",
+      "front": "01_slime_yellow_frlg_front.png"
+    },
+    "golem:blue": {
+      "back": "02_golem_blue_frlg_back.png",
+      "front": "02_golem_blue_frlg_front.png"
+    },
+    "golem:water": {
+      "back": "02_golem_blue_frlg_back.png",
+      "front": "02_golem_blue_frlg_front.png"
+    },
+    "golem:green": {
+      "back": "02_golem_green_frlg_back.png",
+      "front": "02_golem_green_frlg_front.png"
+    },
+    "golem:grass": {
+      "back": "02_golem_green_frlg_back.png",
+      "front": "02_golem_green_frlg_front.png"
+    },
+    "golem:purple": {
+      "back": "02_golem_purple_frlg_back.png",
+      "front": "02_golem_purple_frlg_front.png"
+    },
+    "golem:dark": {
+      "back": "02_golem_purple_frlg_back.png",
+      "front": "02_golem_purple_frlg_front.png"
+    },
+    "golem:red": {
+      "back": "02_golem_red_frlg_back.png",
+      "move": "02_golem_red_frlg_walk.png"
+    },
+    "golem:fire": {
+      "back": "02_golem_red_frlg_back.png",
+      "move": "02_golem_red_frlg_walk.png"
+    },
+    "golem:yellow": {
+      "back": "02_golem_yellow_frlg_back.png",
+      "front": "02_golem_yellow_frlg_front.png"
+    },
+    "golem:light": {
+      "back": "02_golem_yellow_frlg_back.png",
+      "front": "02_golem_yellow_frlg_front.png"
+    },
+    "fairy:cyan": {
+      "back": "03_fairy_cyan_frlg_back.png",
+      "hover": "03_fairy_cyan_frlg_hover.png"
+    },
+    "fairy:water": {
+      "back": "03_fairy_cyan_frlg_back.png",
+      "hover": "03_fairy_cyan_frlg_hover.png"
+    },
+    "fairy:green": {
+      "back": "03_fairy_green_frlg_back.png",
+      "front": "03_fairy_green_frlg_front.png"
+    },
+    "fairy:grass": {
+      "back": "03_fairy_green_frlg_back.png",
+      "front": "03_fairy_green_frlg_front.png"
+    },
+    "fairy:purple": {
+      "back": "03_fairy_purple_frlg_back.png",
+      "front": "03_fairy_purple_frlg_front.png"
+    },
+    "fairy:dark": {
+      "back": "03_fairy_purple_frlg_back.png",
+      "front": "03_fairy_purple_frlg_front.png"
+    },
+    "fairy:red": {
+      "back": "03_fairy_red_frlg_back.png",
+      "front": "03_fairy_red_frlg_front.png"
+    },
+    "fairy:fire": {
+      "back": "03_fairy_red_frlg_back.png",
+      "front": "03_fairy_red_frlg_front.png"
+    },
+    "fairy:yellow": {
+      "back": "03_fairy_yellow_frlg_back.png",
+      "front": "03_fairy_yellow_frlg_front.png"
+    },
+    "fairy:light": {
+      "back": "03_fairy_yellow_frlg_back.png",
+      "front": "03_fairy_yellow_frlg_front.png"
+    },
+    "lizard:blue": {
+      "back": "04_lizard_blue_frlg_back.png",
+      "front": "04_lizard_blue_frlg_front.png"
+    },
+    "lizard:water": {
+      "back": "04_lizard_blue_frlg_back.png",
+      "front": "04_lizard_blue_frlg_front.png"
+    },
+    "lizard:green": {
+      "back": "04_lizard_green_frlg_back.png",
+      "front": "04_lizard_green_frlg_front.png"
+    },
+    "lizard:grass": {
+      "back": "04_lizard_green_frlg_back.png",
+      "front": "04_lizard_green_frlg_front.png"
+    },
+    "lizard:purple": {
+      "back": "04_lizard_purple_frlg_back.png",
+      "front": "04_lizard_purple_frlg_front.png"
+    },
+    "lizard:dark": {
+      "back": "04_lizard_purple_frlg_back.png",
+      "front": "04_lizard_purple_frlg_front.png"
+    },
+    "lizard:red": {
+      "back": "04_lizard_red_frlg_back.png",
+      "move": "04_lizard_red_frlg_walk.png"
+    },
+    "lizard:fire": {
+      "back": "04_lizard_red_frlg_back.png",
+      "move": "04_lizard_red_frlg_walk.png"
+    },
+    "lizard:yellow": {
+      "back": "04_lizard_yellow_frlg_back.png",
+      "front": "04_lizard_yellow_frlg_front.png"
+    },
+    "lizard:light": {
+      "back": "04_lizard_yellow_frlg_back.png",
+      "front": "04_lizard_yellow_frlg_front.png"
+    },
+    "cat:blue": {
+      "back": "05_cat_blue_frlg_back.png",
+      "front": "05_cat_blue_frlg_front.png"
+    },
+    "cat:water": {
+      "back": "05_cat_blue_frlg_back.png",
+      "front": "05_cat_blue_frlg_front.png"
+    },
+    "cat:gold": {
+      "back": "05_cat_gold_frlg_back.png",
+      "move": "05_cat_gold_frlg_walk.png"
+    },
+    "cat:green": {
+      "back": "05_cat_green_frlg_back.png",
+      "front": "05_cat_green_frlg_front.png"
+    },
+    "cat:grass": {
+      "back": "05_cat_green_frlg_back.png",
+      "front": "05_cat_green_frlg_front.png"
+    },
+    "cat:purple": {
+      "back": "05_cat_purple_frlg_back.png",
+      "front": "05_cat_purple_frlg_front.png"
+    },
+    "cat:dark": {
+      "back": "05_cat_purple_frlg_back.png",
+      "front": "05_cat_purple_frlg_front.png"
+    },
+    "cat:red": {
+      "back": "05_cat_red_frlg_back.png",
+      "front": "05_cat_red_frlg_front.png"
+    },
+    "cat:fire": {
+      "back": "05_cat_red_frlg_back.png",
+      "front": "05_cat_red_frlg_front.png"
+    },
+    "dog:blue": {
+      "back": "06_dog_blue_frlg_back.png",
+      "front": "06_dog_blue_frlg_front.png"
+    },
+    "dog:water": {
+      "back": "06_dog_blue_frlg_back.png",
+      "front": "06_dog_blue_frlg_front.png"
+    },
+    "dog:green": {
+      "back": "06_dog_green_frlg_back.png",
+      "front": "06_dog_green_frlg_front.png"
+    },
+    "dog:grass": {
+      "back": "06_dog_green_frlg_back.png",
+      "front": "06_dog_green_frlg_front.png"
+    },
+    "dog:orange": {
+      "back": "06_dog_orange_frlg_back.png",
+      "move": "06_dog_orange_frlg_walk.png"
+    },
+    "dog:fire": {
+      "back": "06_dog_red_frlg_back.png",
+      "move": "06_dog_orange_frlg_walk.png",
+      "front": "06_dog_red_frlg_front.png"
+    },
+    "dog:purple": {
+      "back": "06_dog_purple_frlg_back.png",
+      "front": "06_dog_purple_frlg_front.png"
+    },
+    "dog:dark": {
+      "back": "06_dog_purple_frlg_back.png",
+      "front": "06_dog_purple_frlg_front.png"
+    },
+    "dog:red": {
+      "back": "06_dog_red_frlg_back.png",
+      "front": "06_dog_red_frlg_front.png"
+    },
+    "snake:blue": {
+      "back": "07_snake_blue_frlg_back.png",
+      "front": "07_snake_blue_frlg_front.png"
+    },
+    "snake:water": {
+      "back": "07_snake_blue_frlg_back.png",
+      "front": "07_snake_blue_frlg_front.png"
+    },
+    "snake:green": {
+      "back": "07_snake_green_frlg_back.png",
+      "move": "07_snake_green_frlg_slither.png"
+    },
+    "snake:grass": {
+      "back": "07_snake_green_frlg_back.png",
+      "move": "07_snake_green_frlg_slither.png"
+    },
+    "snake:purple": {
+      "back": "07_snake_purple_frlg_back.png",
+      "front": "07_snake_purple_frlg_front.png"
+    },
+    "snake:dark": {
+      "back": "07_snake_purple_frlg_back.png",
+      "front": "07_snake_purple_frlg_front.png"
+    },
+    "snake:red": {
+      "back": "07_snake_red_frlg_back.png",
+      "front": "07_snake_red_frlg_front.png"
+    },
+    "snake:fire": {
+      "back": "07_snake_red_frlg_back.png",
+      "front": "07_snake_red_frlg_front.png"
+    },
+    "snake:yellow": {
+      "back": "07_snake_yellow_frlg_back.png",
+      "front": "07_snake_yellow_frlg_front.png"
+    },
+    "snake:light": {
+      "back": "07_snake_yellow_frlg_back.png",
+      "front": "07_snake_yellow_frlg_front.png"
+    },
+    "demon:blue": {
+      "back": "08_demon_blue_frlg_back.png",
+      "front": "08_demon_blue_frlg_front.png"
+    },
+    "demon:water": {
+      "back": "08_demon_blue_frlg_back.png",
+      "front": "08_demon_blue_frlg_front.png"
+    },
+    "demon:green": {
+      "back": "08_demon_green_frlg_back.png",
+      "front": "08_demon_green_frlg_front.png"
+    },
+    "demon:grass": {
+      "back": "08_demon_green_frlg_back.png",
+      "front": "08_demon_green_frlg_front.png"
+    },
+    "demon:purple": {
+      "back": "08_demon_purple_frlg_back.png",
+      "front": "08_demon_purple_frlg_front.png",
+      "move": "08_demon_purple_frlg_walk.png"
+    },
+    "demon:dark": {
+      "back": "08_demon_purple_frlg_back.png",
+      "front": "08_demon_purple_frlg_front.png",
+      "move": "08_demon_purple_frlg_walk.png"
+    },
+    "demon:red": {
+      "back": "08_demon_red_frlg_back.png",
+      "front": "08_demon_red_frlg_front.png"
+    },
+    "demon:fire": {
+      "back": "08_demon_red_frlg_back.png",
+      "front": "08_demon_red_frlg_front.png"
+    },
+    "demon:yellow": {
+      "back": "08_demon_yellow_frlg_back.png",
+      "front": "08_demon_yellow_frlg_front.png"
+    },
+    "demon:light": {
+      "back": "08_demon_yellow_frlg_back.png",
+      "front": "08_demon_yellow_frlg_front.png"
+    },
+    "spirit:cyan": {
+      "back": "09_elemental_cyan_frlg_back.png",
+      "move": "09_elemental_cyan_frlg_float.png"
+    },
+    "spirit:water": {
+      "back": "09_elemental_cyan_frlg_back.png",
+      "move": "09_elemental_cyan_frlg_float.png"
+    }
+  },
+  "files": [
+    {
+      "file": "01_slime_blue_frlg_back.png",
+      "origSize": [
+        2048,
+        2048
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "isStrip": false,
+      "hasAlpha": true,
+      "bytesBefore": 4444492,
+      "bytesAfter": 2444,
+      "rawSpecies": "slime",
+      "species": "slime",
+      "rawColor": "blue",
+      "element": "water",
+      "action": "back",
+      "normalizedAction": "back"
+    },
+    {
+      "file": "01_slime_blue_frlg_walk.png",
+      "origSize": [
+        2496,
+        1664
+      ],
+      "size": [
+        96,
+        64
+      ],
+      "isStrip": true,
+      "hasAlpha": true,
+      "bytesBefore": 4677824,
+      "bytesAfter": 12155,
+      "rawSpecies": "slime",
+      "species": "slime",
+      "rawColor": "blue",
+      "element": "water",
+      "action": "walk",
+      "normalizedAction": "move"
+    },
+    {
+      "file": "01_slime_green_frlg_back.png",
+      "origSize": [
+        2048,
+        2048
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "isStrip": false,
+      "hasAlpha": true,
+      "bytesBefore": 4308976,
+      "bytesAfter": 2473,
+      "rawSpecies": "slime",
+      "species": "slime",
+      "rawColor": "green",
+      "element": "grass",
+      "action": "back",
+      "normalizedAction": "back"
+    },
+    {
+      "file": "01_slime_green_frlg_front.png",
+      "origSize": [
+        2048,
+        2048
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "isStrip": false,
+      "hasAlpha": true,
+      "bytesBefore": 4872920,
+      "bytesAfter": 2010,
+      "rawSpecies": "slime",
+      "species": "slime",
+      "rawColor": "green",
+      "element": "grass",
+      "action": "front",
+      "normalizedAction": "front"
+    },
+    {
+      "file": "01_slime_purple_frlg_back.png",
+      "origSize": [
+        2048,
+        2048
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "isStrip": false,
+      "hasAlpha": true,
+      "bytesBefore": 4378019,
+      "bytesAfter": 2245,
+      "rawSpecies": "slime",
+      "species": "slime",
+      "rawColor": "purple",
+      "element": "dark",
+      "action": "back",
+      "normalizedAction": "back"
+    },
+    {
+      "file": "01_slime_purple_frlg_front.png",
+      "origSize": [
+        2048,
+        2048
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "isStrip": false,
+      "hasAlpha": true,
+      "bytesBefore": 5003346,
+      "bytesAfter": 2540,
+      "rawSpecies": "slime",
+      "species": "slime",
+      "rawColor": "purple",
+      "element": "dark",
+      "action": "front",
+      "normalizedAction": "front"
+    },
+    {
+      "file": "01_slime_red_frlg_back.png",
+      "origSize": [
+        2048,
+        2048
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "isStrip": false,
+      "hasAlpha": true,
+      "bytesBefore": 4512329,
+      "bytesAfter": 2389,
+      "rawSpecies": "slime",
+      "species": "slime",
+      "rawColor": "red",
+      "element": "fire",
+      "action": "back",
+      "normalizedAction": "back"
+    },
+    {
+      "file": "01_slime_red_frlg_front.png",
+      "origSize": [
+        2048,
+        2048
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "isStrip": false,
+      "hasAlpha": true,
+      "bytesBefore": 4746670,
+      "bytesAfter": 1909,
+      "rawSpecies": "slime",
+      "species": "slime",
+      "rawColor": "red",
+      "element": "fire",
+      "action": "front",
+      "normalizedAction": "front"
+    },
+    {
+      "file": "01_slime_yellow_frlg_back.png",
+      "origSize": [
+        2048,
+        2048
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "isStrip": false,
+      "hasAlpha": true,
+      "bytesBefore": 4822487,
+      "bytesAfter": 1059,
+      "rawSpecies": "slime",
+      "species": "slime",
+      "rawColor": "yellow",
+      "element": "light",
+      "action": "back",
+      "normalizedAction": "back"
+    },
+    {
+      "file": "01_slime_yellow_frlg_front.png",
+      "origSize": [
+        2048,
+        2048
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "isStrip": false,
+      "hasAlpha": true,
+      "bytesBefore": 5264478,
+      "bytesAfter": 2765,
+      "rawSpecies": "slime",
+      "species": "slime",
+      "rawColor": "yellow",
+      "element": "light",
+      "action": "front",
+      "normalizedAction": "front"
+    },
+    {
+      "file": "02_golem_blue_frlg_back.png",
+      "origSize": [
+        2048,
+        2048
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "isStrip": false,
+      "hasAlpha": true,
+      "bytesBefore": 4657234,
+      "bytesAfter": 3889,
+      "rawSpecies": "golem",
+      "species": "golem",
+      "rawColor": "blue",
+      "element": "water",
+      "action": "back",
+      "normalizedAction": "back"
+    },
+    {
+      "file": "02_golem_blue_frlg_front.png",
+      "origSize": [
+        2048,
+        2048
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "isStrip": false,
+      "hasAlpha": true,
+      "bytesBefore": 4970383,
+      "bytesAfter": 4267,
+      "rawSpecies": "golem",
+      "species": "golem",
+      "rawColor": "blue",
+      "element": "water",
+      "action": "front",
+      "normalizedAction": "front"
+    },
+    {
+      "file": "02_golem_green_frlg_back.png",
+      "origSize": [
+        2048,
+        2048
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "isStrip": false,
+      "hasAlpha": true,
+      "bytesBefore": 5138037,
+      "bytesAfter": 4195,
+      "rawSpecies": "golem",
+      "species": "golem",
+      "rawColor": "green",
+      "element": "grass",
+      "action": "back",
+      "normalizedAction": "back"
+    },
+    {
+      "file": "02_golem_green_frlg_front.png",
+      "origSize": [
+        2048,
+        2048
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "isStrip": false,
+      "hasAlpha": true,
+      "bytesBefore": 5411570,
+      "bytesAfter": 4524,
+      "rawSpecies": "golem",
+      "species": "golem",
+      "rawColor": "green",
+      "element": "grass",
+      "action": "front",
+      "normalizedAction": "front"
+    },
+    {
+      "file": "02_golem_purple_frlg_back.png",
+      "origSize": [
+        2048,
+        2048
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "isStrip": false,
+      "hasAlpha": true,
+      "bytesBefore": 4897991,
+      "bytesAfter": 4039,
+      "rawSpecies": "golem",
+      "species": "golem",
+      "rawColor": "purple",
+      "element": "dark",
+      "action": "back",
+      "normalizedAction": "back"
+    },
+    {
+      "file": "02_golem_purple_frlg_front.png",
+      "origSize": [
+        2048,
+        2048
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "isStrip": false,
+      "hasAlpha": true,
+      "bytesBefore": 5375837,
+      "bytesAfter": 3629,
+      "rawSpecies": "golem",
+      "species": "golem",
+      "rawColor": "purple",
+      "element": "dark",
+      "action": "front",
+      "normalizedAction": "front"
+    },
+    {
+      "file": "02_golem_red_frlg_back.png",
+      "origSize": [
+        2048,
+        2048
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "isStrip": false,
+      "hasAlpha": true,
+      "bytesBefore": 4737329,
+      "bytesAfter": 3432,
+      "rawSpecies": "golem",
+      "species": "golem",
+      "rawColor": "red",
+      "element": "fire",
+      "action": "back",
+      "normalizedAction": "back"
+    },
+    {
+      "file": "02_golem_red_frlg_walk.png",
+      "origSize": [
+        2496,
+        1664
+      ],
+      "size": [
+        96,
+        64
+      ],
+      "isStrip": true,
+      "hasAlpha": true,
+      "bytesBefore": 5208720,
+      "bytesAfter": 14647,
+      "rawSpecies": "golem",
+      "species": "golem",
+      "rawColor": "red",
+      "element": "fire",
+      "action": "walk",
+      "normalizedAction": "move"
+    },
+    {
+      "file": "02_golem_yellow_frlg_back.png",
+      "origSize": [
+        2048,
+        2048
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "isStrip": false,
+      "hasAlpha": true,
+      "bytesBefore": 4995941,
+      "bytesAfter": 2768,
+      "rawSpecies": "golem",
+      "species": "golem",
+      "rawColor": "yellow",
+      "element": "light",
+      "action": "back",
+      "normalizedAction": "back"
+    },
+    {
+      "file": "02_golem_yellow_frlg_front.png",
+      "origSize": [
+        2048,
+        2048
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "isStrip": false,
+      "hasAlpha": true,
+      "bytesBefore": 5486175,
+      "bytesAfter": 3097,
+      "rawSpecies": "golem",
+      "species": "golem",
+      "rawColor": "yellow",
+      "element": "light",
+      "action": "front",
+      "normalizedAction": "front"
+    },
+    {
+      "file": "03_fairy_cyan_frlg_back.png",
+      "origSize": [
+        2048,
+        2048
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "isStrip": false,
+      "hasAlpha": true,
+      "bytesBefore": 4757385,
+      "bytesAfter": 2191,
+      "rawSpecies": "fairy",
+      "species": "fairy",
+      "rawColor": "cyan",
+      "element": "water",
+      "action": "back",
+      "normalizedAction": "back"
+    },
+    {
+      "file": "03_fairy_cyan_frlg_hover.png",
+      "origSize": [
+        2496,
+        1664
+      ],
+      "size": [
+        96,
+        64
+      ],
+      "isStrip": true,
+      "hasAlpha": true,
+      "bytesBefore": 5049581,
+      "bytesAfter": 13509,
+      "rawSpecies": "fairy",
+      "species": "fairy",
+      "rawColor": "cyan",
+      "element": "water",
+      "action": "hover",
+      "normalizedAction": "hover"
+    },
+    {
+      "file": "03_fairy_green_frlg_back.png",
+      "origSize": [
+        2048,
+        2048
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "isStrip": false,
+      "hasAlpha": true,
+      "bytesBefore": 4737507,
+      "bytesAfter": 3181,
+      "rawSpecies": "fairy",
+      "species": "fairy",
+      "rawColor": "green",
+      "element": "grass",
+      "action": "back",
+      "normalizedAction": "back"
+    },
+    {
+      "file": "03_fairy_green_frlg_front.png",
+      "origSize": [
+        2048,
+        2048
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "isStrip": false,
+      "hasAlpha": true,
+      "bytesBefore": 5340012,
+      "bytesAfter": 4061,
+      "rawSpecies": "fairy",
+      "species": "fairy",
+      "rawColor": "green",
+      "element": "grass",
+      "action": "front",
+      "normalizedAction": "front"
+    },
+    {
+      "file": "03_fairy_purple_frlg_back.png",
+      "origSize": [
+        2048,
+        2048
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "isStrip": false,
+      "hasAlpha": true,
+      "bytesBefore": 4776794,
+      "bytesAfter": 2632,
+      "rawSpecies": "fairy",
+      "species": "fairy",
+      "rawColor": "purple",
+      "element": "dark",
+      "action": "back",
+      "normalizedAction": "back"
+    },
+    {
+      "file": "03_fairy_purple_frlg_front.png",
+      "origSize": [
+        2048,
+        2048
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "isStrip": false,
+      "hasAlpha": true,
+      "bytesBefore": 5270998,
+      "bytesAfter": 3567,
+      "rawSpecies": "fairy",
+      "species": "fairy",
+      "rawColor": "purple",
+      "element": "dark",
+      "action": "front",
+      "normalizedAction": "front"
+    },
+    {
+      "file": "03_fairy_red_frlg_back.png",
+      "origSize": [
+        2048,
+        2048
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "isStrip": false,
+      "hasAlpha": true,
+      "bytesBefore": 4851312,
+      "bytesAfter": 2232,
+      "rawSpecies": "fairy",
+      "species": "fairy",
+      "rawColor": "red",
+      "element": "fire",
+      "action": "back",
+      "normalizedAction": "back"
+    },
+    {
+      "file": "03_fairy_red_frlg_front.png",
+      "origSize": [
+        2048,
+        2048
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "isStrip": false,
+      "hasAlpha": true,
+      "bytesBefore": 5460392,
+      "bytesAfter": 3749,
+      "rawSpecies": "fairy",
+      "species": "fairy",
+      "rawColor": "red",
+      "element": "fire",
+      "action": "front",
+      "normalizedAction": "front"
+    },
+    {
+      "file": "03_fairy_yellow_frlg_back.png",
+      "origSize": [
+        2048,
+        2048
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "isStrip": false,
+      "hasAlpha": true,
+      "bytesBefore": 4907998,
+      "bytesAfter": 2225,
+      "rawSpecies": "fairy",
+      "species": "fairy",
+      "rawColor": "yellow",
+      "element": "light",
+      "action": "back",
+      "normalizedAction": "back"
+    },
+    {
+      "file": "03_fairy_yellow_frlg_front.png",
+      "origSize": [
+        2048,
+        2048
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "isStrip": false,
+      "hasAlpha": true,
+      "bytesBefore": 5492121,
+      "bytesAfter": 3445,
+      "rawSpecies": "fairy",
+      "species": "fairy",
+      "rawColor": "yellow",
+      "element": "light",
+      "action": "front",
+      "normalizedAction": "front"
+    },
+    {
+      "file": "04_lizard_blue_frlg_back.png",
+      "origSize": [
+        2048,
+        2048
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "isStrip": false,
+      "hasAlpha": true,
+      "bytesBefore": 5603882,
+      "bytesAfter": 2947,
+      "rawSpecies": "lizard",
+      "species": "lizard",
+      "rawColor": "blue",
+      "element": "water",
+      "action": "back",
+      "normalizedAction": "back"
+    },
+    {
+      "file": "04_lizard_blue_frlg_front.png",
+      "origSize": [
+        2048,
+        2048
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "isStrip": false,
+      "hasAlpha": true,
+      "bytesBefore": 4855374,
+      "bytesAfter": 4954,
+      "rawSpecies": "lizard",
+      "species": "lizard",
+      "rawColor": "blue",
+      "element": "water",
+      "action": "front",
+      "normalizedAction": "front"
+    },
+    {
+      "file": "04_lizard_green_frlg_back.png",
+      "origSize": [
+        2048,
+        2048
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "isStrip": false,
+      "hasAlpha": true,
+      "bytesBefore": 4788715,
+      "bytesAfter": 3470,
+      "rawSpecies": "lizard",
+      "species": "lizard",
+      "rawColor": "green",
+      "element": "grass",
+      "action": "back",
+      "normalizedAction": "back"
+    },
+    {
+      "file": "04_lizard_green_frlg_front.png",
+      "origSize": [
+        2048,
+        2048
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "isStrip": false,
+      "hasAlpha": true,
+      "bytesBefore": 5137133,
+      "bytesAfter": 3217,
+      "rawSpecies": "lizard",
+      "species": "lizard",
+      "rawColor": "green",
+      "element": "grass",
+      "action": "front",
+      "normalizedAction": "front"
+    },
+    {
+      "file": "04_lizard_purple_frlg_back.png",
+      "origSize": [
+        2048,
+        2048
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "isStrip": false,
+      "hasAlpha": true,
+      "bytesBefore": 4755021,
+      "bytesAfter": 3176,
+      "rawSpecies": "lizard",
+      "species": "lizard",
+      "rawColor": "purple",
+      "element": "dark",
+      "action": "back",
+      "normalizedAction": "back"
+    },
+    {
+      "file": "04_lizard_purple_frlg_front.png",
+      "origSize": [
+        2048,
+        2048
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "isStrip": false,
+      "hasAlpha": true,
+      "bytesBefore": 5253143,
+      "bytesAfter": 4215,
+      "rawSpecies": "lizard",
+      "species": "lizard",
+      "rawColor": "purple",
+      "element": "dark",
+      "action": "front",
+      "normalizedAction": "front"
+    },
+    {
+      "file": "04_lizard_red_frlg_back.png",
+      "origSize": [
+        2048,
+        2048
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "isStrip": false,
+      "hasAlpha": true,
+      "bytesBefore": 5054453,
+      "bytesAfter": 2914,
+      "rawSpecies": "lizard",
+      "species": "lizard",
+      "rawColor": "red",
+      "element": "fire",
+      "action": "back",
+      "normalizedAction": "back"
+    },
+    {
+      "file": "04_lizard_red_frlg_walk.png",
+      "origSize": [
+        2496,
+        1664
+      ],
+      "size": [
+        96,
+        64
+      ],
+      "isStrip": true,
+      "hasAlpha": true,
+      "bytesBefore": 5563942,
+      "bytesAfter": 14842,
+      "rawSpecies": "lizard",
+      "species": "lizard",
+      "rawColor": "red",
+      "element": "fire",
+      "action": "walk",
+      "normalizedAction": "move"
+    },
+    {
+      "file": "04_lizard_yellow_frlg_back.png",
+      "origSize": [
+        2048,
+        2048
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "isStrip": false,
+      "hasAlpha": true,
+      "bytesBefore": 4769882,
+      "bytesAfter": 4056,
+      "rawSpecies": "lizard",
+      "species": "lizard",
+      "rawColor": "yellow",
+      "element": "light",
+      "action": "back",
+      "normalizedAction": "back"
+    },
+    {
+      "file": "04_lizard_yellow_frlg_front.png",
+      "origSize": [
+        2048,
+        2048
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "isStrip": false,
+      "hasAlpha": true,
+      "bytesBefore": 5193763,
+      "bytesAfter": 2615,
+      "rawSpecies": "lizard",
+      "species": "lizard",
+      "rawColor": "yellow",
+      "element": "light",
+      "action": "front",
+      "normalizedAction": "front"
+    },
+    {
+      "file": "05_cat_blue_frlg_back.png",
+      "origSize": [
+        2048,
+        2048
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "isStrip": false,
+      "hasAlpha": true,
+      "bytesBefore": 4783723,
+      "bytesAfter": 2374,
+      "rawSpecies": "cat",
+      "species": "cat",
+      "rawColor": "blue",
+      "element": "water",
+      "action": "back",
+      "normalizedAction": "back"
+    },
+    {
+      "file": "05_cat_blue_frlg_front.png",
+      "origSize": [
+        2048,
+        2048
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "isStrip": false,
+      "hasAlpha": true,
+      "bytesBefore": 4733507,
+      "bytesAfter": 4187,
+      "rawSpecies": "cat",
+      "species": "cat",
+      "rawColor": "blue",
+      "element": "water",
+      "action": "front",
+      "normalizedAction": "front"
+    },
+    {
+      "file": "05_cat_gold_frlg_back.png",
+      "origSize": [
+        2048,
+        2048
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "isStrip": false,
+      "hasAlpha": true,
+      "bytesBefore": 4983569,
+      "bytesAfter": 3086,
+      "rawSpecies": "cat",
+      "species": "cat",
+      "rawColor": "gold",
+      "element": null,
+      "action": "back",
+      "normalizedAction": "back"
+    },
+    {
+      "file": "05_cat_gold_frlg_walk.png",
+      "origSize": [
+        2496,
+        1664
+      ],
+      "size": [
+        96,
+        64
+      ],
+      "isStrip": true,
+      "hasAlpha": true,
+      "bytesBefore": 5158450,
+      "bytesAfter": 13992,
+      "rawSpecies": "cat",
+      "species": "cat",
+      "rawColor": "gold",
+      "element": null,
+      "action": "walk",
+      "normalizedAction": "move"
+    },
+    {
+      "file": "05_cat_green_frlg_back.png",
+      "origSize": [
+        2048,
+        2048
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "isStrip": false,
+      "hasAlpha": true,
+      "bytesBefore": 4511184,
+      "bytesAfter": 3134,
+      "rawSpecies": "cat",
+      "species": "cat",
+      "rawColor": "green",
+      "element": "grass",
+      "action": "back",
+      "normalizedAction": "back"
+    },
+    {
+      "file": "05_cat_green_frlg_front.png",
+      "origSize": [
+        2048,
+        2048
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "isStrip": false,
+      "hasAlpha": true,
+      "bytesBefore": 5217329,
+      "bytesAfter": 3319,
+      "rawSpecies": "cat",
+      "species": "cat",
+      "rawColor": "green",
+      "element": "grass",
+      "action": "front",
+      "normalizedAction": "front"
+    },
+    {
+      "file": "05_cat_purple_frlg_back.png",
+      "origSize": [
+        2048,
+        2048
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "isStrip": false,
+      "hasAlpha": true,
+      "bytesBefore": 4567656,
+      "bytesAfter": 2371,
+      "rawSpecies": "cat",
+      "species": "cat",
+      "rawColor": "purple",
+      "element": "dark",
+      "action": "back",
+      "normalizedAction": "back"
+    },
+    {
+      "file": "05_cat_purple_frlg_front.png",
+      "origSize": [
+        2048,
+        2048
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "isStrip": false,
+      "hasAlpha": true,
+      "bytesBefore": 5237725,
+      "bytesAfter": 3334,
+      "rawSpecies": "cat",
+      "species": "cat",
+      "rawColor": "purple",
+      "element": "dark",
+      "action": "front",
+      "normalizedAction": "front"
+    },
+    {
+      "file": "05_cat_red_frlg_back.png",
+      "origSize": [
+        2048,
+        2048
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "isStrip": false,
+      "hasAlpha": true,
+      "bytesBefore": 4542424,
+      "bytesAfter": 2459,
+      "rawSpecies": "cat",
+      "species": "cat",
+      "rawColor": "red",
+      "element": "fire",
+      "action": "back",
+      "normalizedAction": "back"
+    },
+    {
+      "file": "05_cat_red_frlg_front.png",
+      "origSize": [
+        2048,
+        2048
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "isStrip": false,
+      "hasAlpha": true,
+      "bytesBefore": 4949171,
+      "bytesAfter": 4174,
+      "rawSpecies": "cat",
+      "species": "cat",
+      "rawColor": "red",
+      "element": "fire",
+      "action": "front",
+      "normalizedAction": "front"
+    },
+    {
+      "file": "06_dog_blue_frlg_back.png",
+      "origSize": [
+        2048,
+        2048
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "isStrip": false,
+      "hasAlpha": true,
+      "bytesBefore": 4640359,
+      "bytesAfter": 3227,
+      "rawSpecies": "dog",
+      "species": "dog",
+      "rawColor": "blue",
+      "element": "water",
+      "action": "back",
+      "normalizedAction": "back"
+    },
+    {
+      "file": "06_dog_blue_frlg_front.png",
+      "origSize": [
+        2048,
+        2048
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "isStrip": false,
+      "hasAlpha": true,
+      "bytesBefore": 5375202,
+      "bytesAfter": 2445,
+      "rawSpecies": "dog",
+      "species": "dog",
+      "rawColor": "blue",
+      "element": "water",
+      "action": "front",
+      "normalizedAction": "front"
+    },
+    {
+      "file": "06_dog_green_frlg_back.png",
+      "origSize": [
+        2048,
+        2048
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "isStrip": false,
+      "hasAlpha": true,
+      "bytesBefore": 5178524,
+      "bytesAfter": 2837,
+      "rawSpecies": "dog",
+      "species": "dog",
+      "rawColor": "green",
+      "element": "grass",
+      "action": "back",
+      "normalizedAction": "back"
+    },
+    {
+      "file": "06_dog_green_frlg_front.png",
+      "origSize": [
+        2048,
+        2048
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "isStrip": false,
+      "hasAlpha": true,
+      "bytesBefore": 5493553,
+      "bytesAfter": 3265,
+      "rawSpecies": "dog",
+      "species": "dog",
+      "rawColor": "green",
+      "element": "grass",
+      "action": "front",
+      "normalizedAction": "front"
+    },
+    {
+      "file": "06_dog_orange_frlg_back.png",
+      "origSize": [
+        2048,
+        2048
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "isStrip": false,
+      "hasAlpha": true,
+      "bytesBefore": 4637834,
+      "bytesAfter": 4997,
+      "rawSpecies": "dog",
+      "species": "dog",
+      "rawColor": "orange",
+      "element": "fire",
+      "action": "back",
+      "normalizedAction": "back"
+    },
+    {
+      "file": "06_dog_orange_frlg_walk.png",
+      "origSize": [
+        2496,
+        1664
+      ],
+      "size": [
+        96,
+        64
+      ],
+      "isStrip": true,
+      "hasAlpha": true,
+      "bytesBefore": 5110044,
+      "bytesAfter": 14028,
+      "rawSpecies": "dog",
+      "species": "dog",
+      "rawColor": "orange",
+      "element": "fire",
+      "action": "walk",
+      "normalizedAction": "move"
+    },
+    {
+      "file": "06_dog_purple_frlg_back.png",
+      "origSize": [
+        2048,
+        2048
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "isStrip": false,
+      "hasAlpha": true,
+      "bytesBefore": 4842465,
+      "bytesAfter": 2570,
+      "rawSpecies": "dog",
+      "species": "dog",
+      "rawColor": "purple",
+      "element": "dark",
+      "action": "back",
+      "normalizedAction": "back"
+    },
+    {
+      "file": "06_dog_purple_frlg_front.png",
+      "origSize": [
+        2048,
+        2048
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "isStrip": false,
+      "hasAlpha": true,
+      "bytesBefore": 5608308,
+      "bytesAfter": 3598,
+      "rawSpecies": "dog",
+      "species": "dog",
+      "rawColor": "purple",
+      "element": "dark",
+      "action": "front",
+      "normalizedAction": "front"
+    },
+    {
+      "file": "06_dog_red_frlg_back.png",
+      "origSize": [
+        2048,
+        2048
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "isStrip": false,
+      "hasAlpha": true,
+      "bytesBefore": 5207868,
+      "bytesAfter": 2394,
+      "rawSpecies": "dog",
+      "species": "dog",
+      "rawColor": "red",
+      "element": "fire",
+      "action": "back",
+      "normalizedAction": "back"
+    },
+    {
+      "file": "06_dog_red_frlg_front.png",
+      "origSize": [
+        2048,
+        2048
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "isStrip": false,
+      "hasAlpha": true,
+      "bytesBefore": 5311072,
+      "bytesAfter": 2286,
+      "rawSpecies": "dog",
+      "species": "dog",
+      "rawColor": "red",
+      "element": "fire",
+      "action": "front",
+      "normalizedAction": "front"
+    },
+    {
+      "file": "07_snake_blue_frlg_back.png",
+      "origSize": [
+        2048,
+        2048
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "isStrip": false,
+      "hasAlpha": true,
+      "bytesBefore": 4781850,
+      "bytesAfter": 3522,
+      "rawSpecies": "snake",
+      "species": "snake",
+      "rawColor": "blue",
+      "element": "water",
+      "action": "back",
+      "normalizedAction": "back"
+    },
+    {
+      "file": "07_snake_blue_frlg_front.png",
+      "origSize": [
+        2048,
+        2048
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "isStrip": false,
+      "hasAlpha": true,
+      "bytesBefore": 5129233,
+      "bytesAfter": 3306,
+      "rawSpecies": "snake",
+      "species": "snake",
+      "rawColor": "blue",
+      "element": "water",
+      "action": "front",
+      "normalizedAction": "front"
+    },
+    {
+      "file": "07_snake_green_frlg_back.png",
+      "origSize": [
+        2048,
+        2048
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "isStrip": false,
+      "hasAlpha": true,
+      "bytesBefore": 4837870,
+      "bytesAfter": 3095,
+      "rawSpecies": "snake",
+      "species": "snake",
+      "rawColor": "green",
+      "element": "grass",
+      "action": "back",
+      "normalizedAction": "back"
+    },
+    {
+      "file": "07_snake_green_frlg_slither.png",
+      "origSize": [
+        2496,
+        1664
+      ],
+      "size": [
+        96,
+        64
+      ],
+      "isStrip": true,
+      "hasAlpha": true,
+      "bytesBefore": 5266572,
+      "bytesAfter": 14318,
+      "rawSpecies": "snake",
+      "species": "snake",
+      "rawColor": "green",
+      "element": "grass",
+      "action": "slither",
+      "normalizedAction": "move"
+    },
+    {
+      "file": "07_snake_purple_frlg_back.png",
+      "origSize": [
+        2048,
+        2048
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "isStrip": false,
+      "hasAlpha": true,
+      "bytesBefore": 4821025,
+      "bytesAfter": 3499,
+      "rawSpecies": "snake",
+      "species": "snake",
+      "rawColor": "purple",
+      "element": "dark",
+      "action": "back",
+      "normalizedAction": "back"
+    },
+    {
+      "file": "07_snake_purple_frlg_front.png",
+      "origSize": [
+        2048,
+        2048
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "isStrip": false,
+      "hasAlpha": true,
+      "bytesBefore": 4981504,
+      "bytesAfter": 3385,
+      "rawSpecies": "snake",
+      "species": "snake",
+      "rawColor": "purple",
+      "element": "dark",
+      "action": "front",
+      "normalizedAction": "front"
+    },
+    {
+      "file": "07_snake_red_frlg_back.png",
+      "origSize": [
+        2048,
+        2048
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "isStrip": false,
+      "hasAlpha": true,
+      "bytesBefore": 4859979,
+      "bytesAfter": 2668,
+      "rawSpecies": "snake",
+      "species": "snake",
+      "rawColor": "red",
+      "element": "fire",
+      "action": "back",
+      "normalizedAction": "back"
+    },
+    {
+      "file": "07_snake_red_frlg_front.png",
+      "origSize": [
+        2048,
+        2048
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "isStrip": false,
+      "hasAlpha": true,
+      "bytesBefore": 5087213,
+      "bytesAfter": 4035,
+      "rawSpecies": "snake",
+      "species": "snake",
+      "rawColor": "red",
+      "element": "fire",
+      "action": "front",
+      "normalizedAction": "front"
+    },
+    {
+      "file": "07_snake_yellow_frlg_back.png",
+      "origSize": [
+        2048,
+        2048
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "isStrip": false,
+      "hasAlpha": true,
+      "bytesBefore": 4913174,
+      "bytesAfter": 2086,
+      "rawSpecies": "snake",
+      "species": "snake",
+      "rawColor": "yellow",
+      "element": "light",
+      "action": "back",
+      "normalizedAction": "back"
+    },
+    {
+      "file": "07_snake_yellow_frlg_front.png",
+      "origSize": [
+        2048,
+        2048
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "isStrip": false,
+      "hasAlpha": true,
+      "bytesBefore": 5540230,
+      "bytesAfter": 2571,
+      "rawSpecies": "snake",
+      "species": "snake",
+      "rawColor": "yellow",
+      "element": "light",
+      "action": "front",
+      "normalizedAction": "front"
+    },
+    {
+      "file": "08_demon_blue_frlg_back.png",
+      "origSize": [
+        2048,
+        2048
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "isStrip": false,
+      "hasAlpha": true,
+      "bytesBefore": 5087473,
+      "bytesAfter": 2574,
+      "rawSpecies": "demon",
+      "species": "demon",
+      "rawColor": "blue",
+      "element": "water",
+      "action": "back",
+      "normalizedAction": "back"
+    },
+    {
+      "file": "08_demon_blue_frlg_front.png",
+      "origSize": [
+        2048,
+        2048
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "isStrip": false,
+      "hasAlpha": true,
+      "bytesBefore": 5654803,
+      "bytesAfter": 3290,
+      "rawSpecies": "demon",
+      "species": "demon",
+      "rawColor": "blue",
+      "element": "water",
+      "action": "front",
+      "normalizedAction": "front"
+    },
+    {
+      "file": "08_demon_green_frlg_back.png",
+      "origSize": [
+        2048,
+        2048
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "isStrip": false,
+      "hasAlpha": true,
+      "bytesBefore": 4982465,
+      "bytesAfter": 2585,
+      "rawSpecies": "demon",
+      "species": "demon",
+      "rawColor": "green",
+      "element": "grass",
+      "action": "back",
+      "normalizedAction": "back"
+    },
+    {
+      "file": "08_demon_green_frlg_front.png",
+      "origSize": [
+        2048,
+        2048
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "isStrip": false,
+      "hasAlpha": true,
+      "bytesBefore": 5403945,
+      "bytesAfter": 3247,
+      "rawSpecies": "demon",
+      "species": "demon",
+      "rawColor": "green",
+      "element": "grass",
+      "action": "front",
+      "normalizedAction": "front"
+    },
+    {
+      "file": "08_demon_purple_frlg_back (1).png",
+      "origSize": [
+        2048,
+        2048
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "isStrip": false,
+      "hasAlpha": true,
+      "bytesBefore": 4512764,
+      "bytesAfter": 4389
+    },
+    {
+      "file": "08_demon_purple_frlg_back.png",
+      "origSize": [
+        2048,
+        2048
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "isStrip": false,
+      "hasAlpha": true,
+      "bytesBefore": 5013284,
+      "bytesAfter": 2583,
+      "rawSpecies": "demon",
+      "species": "demon",
+      "rawColor": "purple",
+      "element": "dark",
+      "action": "back",
+      "normalizedAction": "back"
+    },
+    {
+      "file": "08_demon_purple_frlg_front.png",
+      "origSize": [
+        2048,
+        2048
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "isStrip": false,
+      "hasAlpha": true,
+      "bytesBefore": 5297930,
+      "bytesAfter": 3290,
+      "rawSpecies": "demon",
+      "species": "demon",
+      "rawColor": "purple",
+      "element": "dark",
+      "action": "front",
+      "normalizedAction": "front"
+    },
+    {
+      "file": "08_demon_purple_frlg_walk.png",
+      "origSize": [
+        2496,
+        1664
+      ],
+      "size": [
+        96,
+        64
+      ],
+      "isStrip": true,
+      "hasAlpha": true,
+      "bytesBefore": 5131529,
+      "bytesAfter": 14370,
+      "rawSpecies": "demon",
+      "species": "demon",
+      "rawColor": "purple",
+      "element": "dark",
+      "action": "walk",
+      "normalizedAction": "move"
+    },
+    {
+      "file": "08_demon_red_frlg_back.png",
+      "origSize": [
+        2048,
+        2048
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "isStrip": false,
+      "hasAlpha": true,
+      "bytesBefore": 5186824,
+      "bytesAfter": 2591,
+      "rawSpecies": "demon",
+      "species": "demon",
+      "rawColor": "red",
+      "element": "fire",
+      "action": "back",
+      "normalizedAction": "back"
+    },
+    {
+      "file": "08_demon_red_frlg_front.png",
+      "origSize": [
+        2048,
+        2048
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "isStrip": false,
+      "hasAlpha": true,
+      "bytesBefore": 5424578,
+      "bytesAfter": 3207,
+      "rawSpecies": "demon",
+      "species": "demon",
+      "rawColor": "red",
+      "element": "fire",
+      "action": "front",
+      "normalizedAction": "front"
+    },
+    {
+      "file": "08_demon_yellow_frlg_back.png",
+      "origSize": [
+        2048,
+        2048
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "isStrip": false,
+      "hasAlpha": true,
+      "bytesBefore": 4826648,
+      "bytesAfter": 2601,
+      "rawSpecies": "demon",
+      "species": "demon",
+      "rawColor": "yellow",
+      "element": "light",
+      "action": "back",
+      "normalizedAction": "back"
+    },
+    {
+      "file": "08_demon_yellow_frlg_front.png",
+      "origSize": [
+        2048,
+        2048
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "isStrip": false,
+      "hasAlpha": true,
+      "bytesBefore": 5396190,
+      "bytesAfter": 3181,
+      "rawSpecies": "demon",
+      "species": "demon",
+      "rawColor": "yellow",
+      "element": "light",
+      "action": "front",
+      "normalizedAction": "front"
+    },
+    {
+      "file": "09_elemental_cyan_frlg_back.png",
+      "origSize": [
+        2048,
+        2048
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "isStrip": false,
+      "hasAlpha": true,
+      "bytesBefore": 4705299,
+      "bytesAfter": 2156,
+      "rawSpecies": "elemental",
+      "species": "spirit",
+      "rawColor": "cyan",
+      "element": "water",
+      "action": "back",
+      "normalizedAction": "back"
+    },
+    {
+      "file": "09_elemental_cyan_frlg_float.png",
+      "origSize": [
+        2496,
+        1664
+      ],
+      "size": [
+        96,
+        64
+      ],
+      "isStrip": true,
+      "hasAlpha": true,
+      "bytesBefore": 5206980,
+      "bytesAfter": 13693,
+      "rawSpecies": "elemental",
+      "species": "spirit",
+      "rawColor": "cyan",
+      "element": "water",
+      "action": "float",
+      "normalizedAction": "move"
+    }
+  ],
+  "totalBytesBefore": 421669495,
+  "totalBytesAfter": 357993
+}
