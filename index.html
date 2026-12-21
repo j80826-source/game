@@ -633,13 +633,13 @@
         background: #120e1e;
       }
 
-      /* UPPER 72%: Expanded Unobstructed Game Viewport for Mobile */
+/* UPPER 60%: 遊戲主畫面（釋放更多空間給下方操作區） */
       #stageScreen {
         position: relative !important;
         inset: auto !important;
         width: 100% !important;
-        height: 72dvh !important;
-        max-height: 72dvh !important;
+        height: 60dvh !important;
+        max-height: 60dvh !important;
         aspect-ratio: auto !important;
         flex-shrink: 0;
         background: #0d0a17;
@@ -651,7 +651,7 @@
         padding: 1px 3px !important;
       }
 
-      /* LOWER 33%: Compact Touch Control & Menu Console */
+      /* LOWER 40%: 寬敞的觸控操作區（防誤觸設計） */
       #uiOverlay {
         position: relative !important;
         inset: auto !important;
@@ -659,74 +659,29 @@
         min-height: 0 !important;
         width: 100% !important;
         background: linear-gradient(180deg, #171229 0%, #0f0b1c 100%);
-        padding: 5px 8px 6px !important;
+        padding: 8px 10px max(10px, env(safe-area-inset-bottom)) !important;
         display: flex !important;
         flex-direction: column !important;
         overflow: hidden !important;
         pointer-events: auto !important;
       }
 
-      /* Hide floating fairy text bubble so it never interferes; keep small clickable fairy icon in lower-right corner */
+      /* 隱藏浮動妖精氣泡，避免遮擋 */
       #fairyWidget {
         top: auto !important;
         right: 8px !important;
         bottom: 6px !important;
-        transform: scale(0.82);
+        transform: scale(0.75);
         z-index: 30;
       }
       #fairyTip { display: none !important; }
-
-      /* World Map Lower Console */
-      #worldMapUI {
-        position: static !important;
-        inset: auto !important;
-        height: 100% !important;
-        display: flex;
-        flex-direction: column;
-        gap: 8px;
-        padding: 0 !important;
-      }
-      .map-top-bar {
-        position: static !important;
-        display: flex !important;
-        align-items: center;
-        justify-content: space-between;
-        gap: 8px;
-        padding: 0 !important;
-        flex-shrink: 0;
-      }
-      .map-top-bar > .interactive { margin-top: 0 !important; }
-      .map-title-box {
-        padding: 6px 10px !important;
-        font-size: 11px !important;
-        max-width: none !important;
-        flex: 1;
-      }
-      .map-title-box div { display: none; }
-      #dungeonChipBar {
-        position: static !important;
-        display: grid !important;
-        grid-template-columns: repeat(2, 1fr) !important;
-        gap: 6px !important;
-        padding: 2px 2px 28px 2px !important;
-        flex: 1 !important;
-        min-height: 0 !important;
-        overflow-y: auto !important;
-        overflow-x: hidden !important;
-        max-height: none !important;
-        background: transparent !important;
-        border: none !important;
-      }
-      .dg-chip {
-        width: 100% !important;
-        white-space: normal !important;
-        text-align: left !important;
-        padding: 8px 9px !important;
-        font-size: 11px !important;
+      body[data-mode="dungeon"] #fairyWidget,
+      body[data-mode="town"] #fairyWidget {
+        display: none !important; /* 探索與城鎮模式隱藏小妖精，避免誤觸 */
       }
 
-      /* Dungeon Exploration Lower Console (Top: Info & Actions | Bottom: Joystick + Minimap + Interact Button) */
-      #dungeonUI {
+      /* 地下城 & 城鎮上方資訊列（按鈕與十字鍵拉開間距） */
+      #dungeonUI, #townUI {
         position: relative !important;
         inset: auto !important;
         height: 100% !important;
@@ -739,44 +694,61 @@
         position: static !important;
         width: 100% !important;
         max-width: 100% !important;
-        padding: 4px 7px !important;
+        padding: 6px 8px !important;
         font-size: 11px !important;
         background: rgba(28, 22, 48, 0.92) !important;
         border: 1px solid var(--border);
         border-radius: 8px;
       }
       .dg-top-actions {
-        margin-top: 4px !important;
-        gap: 4px !important;
+        margin-top: 6px !important;
+        gap: 6px !important;
       }
       .dg-top-actions .dg-btn {
-        padding: 4px 8px !important;
+        padding: 6px 10px !important;
         font-size: 11px !important;
       }
       .dg-bottom-left { display: none !important; }
-      #joystickZone {
+
+      /* 左下角十字鍵放大至 124x124px（城鎮與地下城統一尺寸） */
+      #joystickZone, #townJoystickZone {
         position: absolute !important;
-        left: 8px !important;
-        bottom: 4px !important;
-        width: 84px !important;
-        height: 84px !important;
+        left: 10px !important;
+        bottom: 6px !important;
+        width: 124px !important;
+        height: 124px !important;
       }
-      #joystickKnob { width: 32px !important; height: 32px !important; }
+      .dpad-btn {
+        font-size: 18px !important;
+        border-radius: 10px !important;
+      }
+      #btnDgRun, #btnTownRun {
+        position: absolute !important;
+        left: 0 !important;
+        top: -36px !important;
+        padding: 5px 10px !important;
+        font-size: 11px !important;
+      }
+
+      /* 小地圖移至右下角上方或偏右，避免夾在手指中間 */
       #minimapWrap {
         position: absolute !important;
-        left: 50% !important;
-        right: auto !important;
-        transform: translateX(-50%) !important;
-        bottom: 6px !important;
+        right: 8px !important;
+        left: auto !important;
+        transform: none !important;
+        bottom: 72px !important;
         padding: 2px !important;
       }
-      #minimapCanvas { width: 66px !important; height: 46px !important; }
-      #btnDgInteract {
+      #minimapCanvas { width: 76px !important; height: 52px !important; }
+
+      /* 右下角大型互動按鈕（獨立拇指區） */
+      #btnDgInteract, #btnTownInteract {
         position: absolute !important;
-        right: 6px !important;
+        right: 8px !important;
         bottom: 14px !important;
-        padding: 8px 11px !important;
-        font-size: 12px !important;
+        padding: 12px 16px !important;
+        font-size: 14px !important;
+        min-height: 46px !important;
       }
 
       /* Battle Mode Split-Screen: Top ~46dvh Full Battle Scene | Bottom ~49dvh Unobstructed Info + 4 Big Action Buttons */
@@ -1145,51 +1117,39 @@
 
         <!-- Dungeon Exploration UI -->
         <!-- Town Exploration UI -->
-  <div id="townUI" style="position:absolute;inset:0;display:none;">
-    <div class="dg-top-left interactive">
-      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-        <strong style="color:var(--accent);font-size:13px;">🏘️ 艾瑟利亞城鎮</strong>
-        <span id="townQuestBadge" class="badge" style="background:#5c4318;color:#ffe49e;">📜 進行中任務：0</span>
-      </div>
-      <div class="dg-top-actions">
-        <button id="btnExitTown" class="dg-btn" type="button">🗺️ 返回大地圖</button>
-      </div>
-    </div>
+<!-- Town Exploration UI (統一使用十字鍵) -->
+        <div id="townUI" style="position:absolute;inset:0;display:none;">
+          <div class="dg-top-left interactive">
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <strong style="color:var(--accent);font-size:13px;">🏘️ 艾瑟利亞城鎮</strong>
+              <span id="townQuestBadge" class="badge" style="background:#5c4318;color:#ffe49e;">📜 進行中任務：0</span>
+            </div>
+            <div class="dg-top-actions">
+              <button id="btnExitTown" class="dg-btn" type="button">🗺️ 返回大地圖</button>
+            </div>
+          </div>
 
-    <button id="btnTownInteract" class="interactive dg-btn" type="button"
-      style="display:none;position:absolute;right:14px;bottom:18px;padding:10px 14px;font-size:13px;background:#6e4e18;border-color:#ffd885;color:#fff6d6;">
-      ✨ 對話 (E)
-    </button>
+          <button id="btnTownInteract" class="interactive dg-btn" type="button"
+            style="display:none;position:absolute;right:14px;bottom:18px;padding:10px 14px;font-size:13px;background:#6e4e18;border-color:#ffd885;color:#fff6d6;">
+            ✨ 對話 (E)
+          </button>
 
-    <div id="townJoystickZone" class="interactive" aria-label="城鎮移動搖桿"
-      style="position:absolute;left:16px;bottom:18px;width:110px;height:110px;border-radius:50%;background:radial-gradient(circle,rgba(90,77,122,0.32) 0%,rgba(24,20,40,0.72) 100%);border:2px solid rgba(242,183,73,0.62);display:flex;align-items:center;justify-content:center;touch-action:none;">
-      <button id="btnTownRun" class="interactive dg-btn" type="button" style="position:absolute;left:-6px;top:-38px;">🚶 走路</button>
-      <div id="townJoystickKnob" style="width:42px;height:42px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#ffd980,#d48c24);border:2px solid #fff3cf;pointer-events:none;"></div>
-    </div>
-  </div>
-  <!-- Town Exploration UI -->
- <div id="townUI" style="position:absolute;inset:0;display:none;">
-   <div class="dg-top-left interactive">
-     <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-       <strong style="color:var(--accent);font-size:13px;">🏘️ 艾瑟利亞城鎮</strong>
-       <span id="townQuestBadge" class="badge" style="background:#5c4318;color:#ffe49e;">📜 進行中任務：0</span>
-     </div>
-     <div class="dg-top-actions">
-       <button id="btnExitTown" class="dg-btn" type="button">🗺️ 返回大地圖</button>
-     </div>
-   </div>
-
-   <button id="btnTownInteract" class="interactive dg-btn" type="button"
-     style="display:none;position:absolute;right:14px;bottom:18px;padding:10px 14px;font-size:13px;background:#6e4e18;border-color:#ffd885;color:#fff6d6;">
-     ✨ 對話 (E)
-   </button>
-
-   <div id="townJoystickZone" class="interactive" aria-label="城鎮移動搖桿"
-     style="position:absolute;left:16px;bottom:18px;width:110px;height:110px;border-radius:50%;background:radial-gradient(circle,rgba(90,77,122,0.32) 0%,rgba(24,20,40,0.72) 100%);border:2px solid rgba(242,183,73,0.62);display:flex;align-items:center;justify-content:center;touch-action:none;">
-     <button id="btnTownRun" class="interactive dg-btn" type="button" style="position:absolute;left:-6px;top:-38px;">🚶 走路</button>
-     <div id="townJoystickKnob" style="width:42px;height:42px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#ffd980,#d48c24);border:2px solid #fff3cf;pointer-events:none;"></div>
-   </div>
- </div>      
+          <div id="townJoystickZone" class="interactive" aria-label="城鎮虛擬十字鍵"
+            style="position:absolute;left:16px;bottom:18px;width:118px;height:118px;display:flex;align-items:center;justify-content:center;touch-action:none;">
+            <button id="btnTownRun" class="interactive dg-btn" type="button" style="position:absolute;left:-6px;top:-38px;">🚶 走路</button>
+            <div class="dpad-grid">
+              <div></div>
+              <button type="button" class="dpad-btn" data-dir="up" aria-label="上">▲</button>
+              <div></div>
+              <button type="button" class="dpad-btn" data-dir="left" aria-label="左">◀</button>
+              <div class="dpad-center"></div>
+              <button type="button" class="dpad-btn" data-dir="right" aria-label="右">▶</button>
+              <div></div>
+              <button type="button" class="dpad-btn" data-dir="down" aria-label="下">▼</button>
+              <div></div>
+            </div>
+          </div>
+        </div>    
   <div id="dungeonUI">
           <div class="dg-top-left interactive">
             <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">

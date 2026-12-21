@@ -815,31 +815,53 @@ function finishQuizRushMinigame() {
     if ($('btnTownInteract')) $('btnTownInteract').onclick = () => triggerTownInteract();
     if ($('btnTownRun'))      $('btnTownRun').onclick = () => { if (TW) { TW.player.running = !TW.player.running; updateTownHud(); } };
 
-    const zone = $('townJoystickZone'), knob = $('townJoystickKnob');
-    if (zone && knob) {
-      const resetJoy = () => {
-        townJoy.active = false; townJoy.dx = 0; townJoy.dy = 0; townJoy.pointerId = null;
-        knob.style.transform = 'translate(0px, 0px)';
+// 城鎮虛擬十字鍵（統一與地下城相同的操作手感）
+    const zone = $('townJoystickZone');
+    if (zone) {
+      const btns = Array.from(zone.querySelectorAll('.dpad-btn'));
+      const dirVec = {
+        up:    { dx: 0,  dy: -1 },
+        down:  { dx: 0,  dy: 1  },
+        left:  { dx: -1, dy: 0  },
+        right: { dx: 1,  dy: 0  }
       };
-      const moveJoy = (e) => {
-        if (!townJoy.active || e.pointerId !== townJoy.pointerId) return;
-        const r = zone.getBoundingClientRect();
-        const cx = r.left + r.width / 2, cy = r.top + r.height / 2, maxR = r.width * 0.36;
-        let dx = e.clientX - cx, dy = e.clientY - cy;
-        const dist = Math.hypot(dx, dy);
-        if (dist > maxR) { dx = (dx / dist) * maxR; dy = (dy / dist) * maxR; }
-        knob.style.transform = `translate(${dx}px, ${dy}px)`;
-        townJoy.dx = dx / maxR; townJoy.dy = dy / maxR;
+      let activeDir = null;
+
+      const applyDir = (dir) => {
+        activeDir = dir;
+        btns.forEach(b => b.classList.toggle('active', b.dataset.dir === dir));
+        if (dir && dirVec[dir]) {
+          townJoy.active = true;
+          townJoy.dx = dirVec[dir].dx;
+          townJoy.dy = dirVec[dir].dy;
+        } else {
+          townJoy.active = false;
+          townJoy.dx = 0;
+          townJoy.dy = 0;
+        }
       };
-      zone.addEventListener('pointerdown', (e) => {
-        if (e.target.id === 'btnTownRun') return;
-        townJoy.active = true; townJoy.pointerId = e.pointerId;
-        zone.setPointerCapture(e.pointerId);
-        moveJoy(e);
+      const resetDir = () => applyDir(null);
+
+      btns.forEach(btn => {
+        btn.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          try { btn.setPointerCapture(e.pointerId); } catch {}
+          applyDir(btn.dataset.dir);
+        });
+        btn.addEventListener('pointermove', (e) => {
+          if (!activeDir) return;
+          const el = document.elementFromPoint(e.clientX, e.clientY);
+          const hit = el && el.closest ? el.closest('.dpad-btn') : null;
+          if (hit && hit.dataset.dir !== activeDir) {
+            applyDir(hit.dataset.dir);
+          }
+        });
+        btn.addEventListener('pointerup', resetDir);
+        btn.addEventListener('pointercancel', resetDir);
+        btn.addEventListener('lostpointercapture', resetDir);
       });
-      zone.addEventListener('pointermove', moveJoy);
-      zone.addEventListener('pointerup', resetJoy);
-      zone.addEventListener('pointercancel', resetJoy);
+      window.addEventListener('blur', resetDir);
     }
   });
 })();
