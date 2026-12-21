@@ -314,7 +314,7 @@
   }
   .menu-grid-3x2 {
     display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;
-  }
+  }#btnShop { display: none !important; }
   .menu-grid-btn {
     background: linear-gradient(180deg, #543724 0%, #362216 100%);
     color: var(--text); border: 1.5px solid #b88435;
@@ -1029,6 +1029,7 @@
     border-color: #ffe066; background: rgba(196, 143, 61, 0.24);
   }
   .reinf-row.dead { opacity: 0.42; cursor: default; }
+#btnShop { display: none !important; }
 </style>
 </head>
 <body>
@@ -1135,6 +1136,7 @@
               </div>
             </div>
             <div class="interactive" style="display:flex;gap:6px;margin-top:42px;">
+              <button id="btnEnterTown" class="hud-btn accent" type="button">🏘️ 進入城鎮</button>
               <button id="btnStaminaQuiz" class="hud-btn accent" type="button">⚡ 答題補體力</button>
             </div>
           </div>
@@ -1142,7 +1144,53 @@
         </div>
 
         <!-- Dungeon Exploration UI -->
-        <div id="dungeonUI">
+        <!-- Town Exploration UI -->
+  <div id="townUI" style="position:absolute;inset:0;display:none;">
+    <div class="dg-top-left interactive">
+      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+        <strong style="color:var(--accent);font-size:13px;">🏘️ 艾瑟利亞城鎮</strong>
+        <span id="townQuestBadge" class="badge" style="background:#5c4318;color:#ffe49e;">📜 進行中任務：0</span>
+      </div>
+      <div class="dg-top-actions">
+        <button id="btnExitTown" class="dg-btn" type="button">🗺️ 返回大地圖</button>
+      </div>
+    </div>
+
+    <button id="btnTownInteract" class="interactive dg-btn" type="button"
+      style="display:none;position:absolute;right:14px;bottom:18px;padding:10px 14px;font-size:13px;background:#6e4e18;border-color:#ffd885;color:#fff6d6;">
+      ✨ 對話 (E)
+    </button>
+
+    <div id="townJoystickZone" class="interactive" aria-label="城鎮移動搖桿"
+      style="position:absolute;left:16px;bottom:18px;width:110px;height:110px;border-radius:50%;background:radial-gradient(circle,rgba(90,77,122,0.32) 0%,rgba(24,20,40,0.72) 100%);border:2px solid rgba(242,183,73,0.62);display:flex;align-items:center;justify-content:center;touch-action:none;">
+      <button id="btnTownRun" class="interactive dg-btn" type="button" style="position:absolute;left:-6px;top:-38px;">🚶 走路</button>
+      <div id="townJoystickKnob" style="width:42px;height:42px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#ffd980,#d48c24);border:2px solid #fff3cf;pointer-events:none;"></div>
+    </div>
+  </div>
+  <!-- Town Exploration UI -->
+ <div id="townUI" style="position:absolute;inset:0;display:none;">
+   <div class="dg-top-left interactive">
+     <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+       <strong style="color:var(--accent);font-size:13px;">🏘️ 艾瑟利亞城鎮</strong>
+       <span id="townQuestBadge" class="badge" style="background:#5c4318;color:#ffe49e;">📜 進行中任務：0</span>
+     </div>
+     <div class="dg-top-actions">
+       <button id="btnExitTown" class="dg-btn" type="button">🗺️ 返回大地圖</button>
+     </div>
+   </div>
+
+   <button id="btnTownInteract" class="interactive dg-btn" type="button"
+     style="display:none;position:absolute;right:14px;bottom:18px;padding:10px 14px;font-size:13px;background:#6e4e18;border-color:#ffd885;color:#fff6d6;">
+     ✨ 對話 (E)
+   </button>
+
+   <div id="townJoystickZone" class="interactive" aria-label="城鎮移動搖桿"
+     style="position:absolute;left:16px;bottom:18px;width:110px;height:110px;border-radius:50%;background:radial-gradient(circle,rgba(90,77,122,0.32) 0%,rgba(24,20,40,0.72) 100%);border:2px solid rgba(242,183,73,0.62);display:flex;align-items:center;justify-content:center;touch-action:none;">
+     <button id="btnTownRun" class="interactive dg-btn" type="button" style="position:absolute;left:-6px;top:-38px;">🚶 走路</button>
+     <div id="townJoystickKnob" style="width:42px;height:42px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#ffd980,#d48c24);border:2px solid #fff3cf;pointer-events:none;"></div>
+   </div>
+ </div>      
+  <div id="dungeonUI">
           <div class="dg-top-left interactive">
             <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
               <strong id="dgName" style="color:var(--accent);font-size:13px;">地下城</strong>
@@ -1270,6 +1318,7 @@
   <script src="./js/01_assets_manifest.js"></script>
   <script src="./js/01_pixel_renderer_logic.js"></script>
   <script src="./js/02_world_map.js"></script>
+  <script src="./js/02b_town_system.js"></script>
   <script src="./js/03_dungeon_explore.js"></script>
   <script src="./js/03b_chest_quiz_reward.js"></script>
   <script src="./js/04_battle_engine.js"></script>

@@ -161,7 +161,7 @@ document.addEventListener('click', (e) => {
 $('btnDaily').onclick = () => { closeMenu(); AudioSys.sfxClick(); openDailyModal(); };
 $('btnBag').onclick = () => { closeMenu(); AudioSys.sfxClick(); openBagModal('items'); };
 $('btnDgBag').onclick = () => { AudioSys.sfxClick(); openBagModal('items'); };
-$('btnShop').onclick = () => { closeMenu(); AudioSys.sfxClick(); openShopModal('hub'); };
+// $('btnShop').onclick = () => { closeMenu(); AudioSys.sfxClick(); openShopModal(); };$('btnShop').onclick = () => { closeMenu(); AudioSys.sfxClick(); openShopModal('hub'); };
 $('btnChar').onclick = () => { closeMenu(); AudioSys.sfxClick(); openCharModal(); };
 $('btnComp').onclick = () => { closeMenu(); AudioSys.sfxClick(); openCompModal(); };
 $('btnHealSkill').onclick = () => { closeMenu(); AudioSys.sfxClick(); openHealSkillModal(); };
@@ -224,6 +224,7 @@ function loop() {
   animTick++;
   drawGuideFairy(animTick);
   if (MODE === 'world') renderWorldMap();
+  else if (MODE === 'town' && typeof renderTown === 'function') renderTown();
   else if (MODE === 'dungeon') { updateDungeon(); renderDungeon(); }
   else if (MODE === 'battle') renderBattleScene();
   if (BATTLE_TRANSITION.active) renderBattleTransition();

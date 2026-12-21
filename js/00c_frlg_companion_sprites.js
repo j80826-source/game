@@ -12,6 +12,7 @@
     sheetPackBase: './assets/companions',
     customBase: './assets/companions_frlg',
     customManifest: './assets/companions_frlg/frlg_custom_manifest.json',
+    overworld4DirSubdir: 'overworld_4dir', // 僅供地圖跟隨使用的 4 向圖子資料夾（不納入圖鑑/戰鬥）
     enableBattleOverride: true,
     enableOverworldOverride: true,
     enableAutoHook: true,
@@ -25,6 +26,67 @@
     'dog:light':    ['dog:orange'],
     'fairy:water':  ['fairy:cyan'],
     'spirit:water': ['spirit:cyan']
+  };
+
+  // =========================================================================
+  // 【隨從跟隨 4 向圖擴充插槽】
+  // 僅用於地圖上移動跟隨（正/背/左/右 4×1 橫向精靈圖），不影響圖鑑與戰鬥。
+  // 後續新增其他隨從時，只需在此補上 'species:element': '檔名.png' 即可。
+  // =========================================================================
+  const OVERWORLD_4DIR_MAP = {
+    // 第一批：史萊姆系列（紫、紅、綠）
+    'slime:dark':  '01_slime_purple_frlg_overworld_4dir.png',
+    'slime:fire':  '01_slime_red_frlg_overworld_4dir.png',
+    'slime:grass': '01_slime_green_frlg_overworld_4dir.png',
+    'slime:water': '01_slime_blue_frlg_overworld_4dir.png',
+    'slime:light': '01_slime_yellow_frlg_overworld_4dir.png',
+    // 第二批：魔像系列
+    'golem:fire':  '02_golem_red_frlg_overworld_4dir.png',
+    'golem:water': '02_golem_blue_frlg_overworld_4dir.png',
+    'golem:grass': '02_golem_green_frlg_overworld_4dir.png',
+    'golem:light': '02_golem_yellow_frlg_overworld_4dir.png',
+    'golem:dark':  '02_golem_purple_frlg_overworld_4dir.png',
+    // 第三批：妖精系列
+    'fairy:dark':   '03_fairy_purple_frlg_overworld_4dir.png',
+    'fairy:water':  '03_fairy_cyan_frlg_overworld_4dir.png',
+    'fairy:fire':   '03_fairy_red_frlg_overworld_4dir.png',
+    'fairy:grass':  '03_fairy_green_frlg_overworld_4dir.png',
+    'fairy:light':  '03_fairy_yellow_frlg_overworld_4dir.png',
+    // 第四批：蜥蜴系列
+    'lizard:water': '04_lizard_blue_frlg_overworld_4dir.png',
+    'lizard:fire':  '04_lizard_red_frlg_overworld_4dir.png',
+    'lizard:grass': '04_lizard_green_frlg_overworld_4dir.png',
+    'lizard:light': '04_lizard_yellow_frlg_overworld_4dir.png',
+    'lizard:dark':  '04_lizard_purple_frlg_overworld_4dir.png',
+    // 第五批：貓咪系列
+    'cat:dark':  '05_cat_purple_frlg_overworld_4dir.png',
+    'cat:water': '05_cat_blue_frlg_overworld_4dir.png',
+    'cat:fire':  '05_cat_red_frlg_overworld_4dir.png',
+    'cat:grass': '05_cat_green_frlg_overworld_4dir.png',
+    'cat:light': '05_cat_gold_frlg_overworld_4dir.png',
+    // 第六批：狗狗系列
+    'dog:light': '06_dog_orange_frlg_overworld_4dir.png',
+    'dog:fire':  '06_dog_red_frlg_overworld_4dir.png',
+    'dog:water': '06_dog_blue_frlg_overworld_4dir.png',
+    'dog:grass': '06_dog_green_frlg_overworld_4dir.png',
+    'dog:dark':  '06_dog_purple_frlg_overworld_4dir.png',
+
+    // --- 預留插入區：其他種族隨從 ---
+    // 'golem:fire':   '02_golem_red_frlg_overworld_4dir.png',
+    // 'fairy:water':  '03_fairy_cyan_frlg_overworld_4dir.png',
+    // 'lizard:fire':  '04_lizard_red_frlg_overworld_4dir.png',
+    // 'cat:light':    '05_cat_gold_frlg_overworld_4dir.png',
+    // 'dog:light':    '06_dog_orange_frlg_overworld_4dir.png',
+    // 'snake:grass':  '07_snake_green_frlg_overworld_4dir.png',
+    // 'demon:dark':   '08_demon_purple_frlg_overworld_4dir.png',
+    // 'spirit:water': '09_elemental_cyan_frlg_overworld_4dir.png',
+  };
+
+  const DIR_TO_4DIR_COL = {
+    down: 0,
+    up: 1,
+    left: 2,
+    right: 3
   };
 
   const imgCache = new Map();
@@ -73,6 +135,32 @@
     return null;
   }
 
+  function resolveOverworld4DirKey(species, element) {
+    const sp = (species || '').toLowerCase();
+    const el = (element || '').toLowerCase();
+    const primary = `${sp}:${el}`;
+    if (OVERWORLD_4DIR_MAP[primary]) return primary;
+    const aliases = COLOR_ALIASES[primary] || [];
+    for (const ak of aliases) {
+      if (OVERWORLD_4DIR_MAP[ak]) return ak;
+    }
+    return null;
+  }
+
+  function getOverworld4DirInfo(cfg) {
+    if (!cfg || CONFIG.mode !== 'custom') return null;
+    const key = resolveOverworld4DirKey(cfg.species, cfg.element);
+    if (!key) return null;
+    const file = OVERWORLD_4DIR_MAP[key];
+    if (!file) return null;
+    const subdir = CONFIG.overworld4DirSubdir ? `${CONFIG.overworld4DirSubdir}/` : '';
+    return {
+      url: `${CONFIG.customBase}/${subdir}${file}`,
+      matchedKey: key,
+      cols: 4
+    };
+  }
+
   function getBattleInfo(cfg, pose) {
     const sp = (cfg && cfg.species) || 'slime';
     const el = (cfg && cfg.element) || 'fire';
@@ -102,7 +190,8 @@
     if (CONFIG.mode === 'custom') {
       const hit = resolveCustomEntry(sp, el);
       if (!hit) return null;
-      const file = hit.entry.move || hit.entry.hover || hit.entry.front || hit.entry.back;
+      // 優先使用單張正面圖，避免地圖讀到多格 walk 圖表造成破圖
+      const file = hit.entry.front || hit.entry.back;
       if (!file) return null;
       return { url: `${CONFIG.customBase}/${file}`, matchedKey: hit.key };
     }
@@ -173,13 +262,44 @@
   function drawOverworld(ctx, x, y, scale, compOrId, dir = 'down', frame = 1) {
     const comp = resolveCompObj(compOrId);
     if (!ctx || !comp) return false;
+
+    const drawW = Math.round(32 * (scale || 1));
+    const drawH = Math.round(32 * (scale || 1));
+    const d = (dir === 'up' || dir === 'left' || dir === 'right') ? dir : 'down';
+
+    // 1. 優先使用專屬 4 向地圖跟隨圖（僅限地圖移動，不影響圖鑑與戰鬥）
+    const dirInfo = getOverworld4DirInfo(comp);
+    if (dirInfo) {
+      const dirRec = loadImage(dirInfo.url);
+      if (dirRec && dirRec.ready && !dirRec.failed) {
+        const cols = dirInfo.cols || 4;
+        const col = DIR_TO_4DIR_COL[d] ?? 0;
+        const cellW = dirRec.img.width / cols;
+        const cellH = dirRec.img.height;
+        const bobY = (frame !== 1) ? -Math.max(1, Math.round(scale || 1)) : 0;
+        const fit = Math.min(drawW / cellW, drawH / cellH);
+        const dw = Math.round(cellW * fit);
+        const dh = Math.round(cellH * fit);
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(
+          dirRec.img,
+          col * cellW, 0, cellW, cellH,
+          Math.round(x + (drawW - dw) / 2),
+          Math.round(y + (drawH - dh) + bobY),
+          dw, dh
+        );
+        ctx.restore();
+        return true;
+      }
+    }
+
+    // 2. 尚未配置 4 向圖的隨從，退回原本的單張 front/back 或 walksheet 流程
     const info = getOverworldInfo(comp);
     if (!info) return false;
     const rec = loadImage(info.url);
     if (!rec || !rec.ready || rec.failed) return false;
 
-    const drawW = Math.round(32 * (scale || 1));
-    const drawH = Math.round(32 * (scale || 1));
     ctx.save();
     ctx.imageSmoothingEnabled = false;
 
@@ -194,7 +314,7 @@
       ctx.drawImage(rec.img, fIdx * fw, 0, fw, rec.img.height, Math.round(x + (drawW - dw) / 2), Math.round(y + (drawH - dh) + bobY), dw, dh);
     } else {
       const rowMap = { down: 0, left: 1, right: 2, up: 3 };
-      const row = rowMap[dir] ?? 0;
+      const row = rowMap[d] ?? 0;
       const col = Math.max(0, Math.min(2, frame));
       const cw = rec.img.width / 3;
       const ch = rec.img.height / 4;
@@ -212,9 +332,11 @@
       const bi = getBattleInfo(c, 'back_45');
       const fi = getBattleInfo(c, 'front');
       const oi = getOverworldInfo(c);
+      const di = getOverworld4DirInfo(c);
       if (bi) { loadImage(bi.url); count++; }
       if (fi) { loadImage(fi.url); count++; }
       if (oi) { loadImage(oi.url); count++; }
+      if (di) { loadImage(di.url); count++; }
     }
     return count;
   }
@@ -287,10 +409,30 @@
     }
     if (CONFIG.enableOverworldOverride && typeof origOw === 'function') {
       eng.renderOverworld = function (canvas, config, dir = 'down', frame = 1, options = {}) {
+        const ctx = canvas && canvas.getContext ? canvas.getContext('2d') : null;
+        const d = (dir === 'up' || dir === 'left' || dir === 'right') ? dir : 'down';
+
+        // 圖鑑／預覽若傳入 options.use4Dir === true 才走 4 向圖；一般維持原本 front/back
+        const dirInfo = (options && options.use4Dir) ? getOverworld4DirInfo(config || {}) : null;
+        if (dirInfo && ctx) {
+          const dirRec = loadImage(dirInfo.url);
+          if (dirRec && dirRec.ready && !dirRec.failed) {
+            const cols = dirInfo.cols || 4;
+            const col = DIR_TO_4DIR_COL[d] ?? 0;
+            const cellW = dirRec.img.width / cols;
+            const cellH = dirRec.img.height;
+            ctx.imageSmoothingEnabled = false;
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            const fit = Math.min(canvas.width / cellW, canvas.height / cellH);
+            const dw = Math.round(cellW * fit), dh = Math.round(cellH * fit);
+            ctx.drawImage(dirRec.img, col * cellW, 0, cellW, cellH, Math.round((canvas.width - dw) / 2), Math.round(canvas.height - dh), dw, dh);
+            return;
+          }
+        }
+
         const info = getOverworldInfo(config || {});
         const rec = info ? loadImage(info.url) : null;
-        if (rec && rec.ready && !rec.failed && canvas && canvas.getContext) {
-          const ctx = canvas.getContext('2d');
+        if (rec && rec.ready && !rec.failed && ctx) {
           ctx.imageSmoothingEnabled = false;
           ctx.clearRect(0, 0, canvas.width, canvas.height);
           if (CONFIG.mode === 'custom') {
@@ -303,18 +445,23 @@
             return;
           }
           const rowMap = { down: 0, left: 1, right: 2, up: 3 };
-          const row = rowMap[dir] ?? 0, col = Math.max(0, Math.min(2, frame));
+          const row = rowMap[d] ?? 0, col = Math.max(0, Math.min(2, frame));
           const cw = rec.img.width / 3, ch = rec.img.height / 4;
           ctx.drawImage(rec.img, col * cw, row * ch, cw, ch, 0, 0, canvas.width, canvas.height);
           return;
         }
-        return origOw.call(this, canvas, config, dir, frame, options);
+        return origOw.call(this, canvas, config, d, frame, options);
       };
     }
   }
 
   window.FRLGCompSprites = {
     config: CONFIG,
+    overworld4DirMap: OVERWORLD_4DIR_MAP,
+    registerOverworld4Dir(key, fileName) {
+      if (!key || !fileName) return;
+      OVERWORLD_4DIR_MAP[String(key).toLowerCase()] = fileName;
+    },
     drawBattleBack,
     drawOverworld,
     pruneMissingFromPool,

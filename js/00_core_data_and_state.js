@@ -1981,7 +1981,7 @@ window.ISEKAI_PLUGINS = {
   registerCompanion(compDef) {
     const c = normalizePluginCompanion(compDef);
     if (!c) return false;
-    const idx = COMPANION_POOL.findIndex(x => x.id === c.id);
+    const idx = COMPANION_POOL.findIndex(x =>x && x.id === c.id);
     if (idx !== -1) COMPANION_POOL[idx] = c;
     else COMPANION_POOL.push(c);
     return true;
@@ -2005,7 +2005,9 @@ function restoreCustomPlugins(saveObj) {
     if (!BUILTIN_CLASSES_SNAPSHOT[k]) delete CLASSES[k];
     else CLASSES[k] = BUILTIN_CLASSES_SNAPSHOT[k];
   });
+  if (COMPANION_POOL.length > BUILTIN_COMPANION_COUNT) {
   COMPANION_POOL.length = BUILTIN_COMPANION_COUNT;
+}
   const list = saveObj && Array.isArray(saveObj.customPlugins) ? saveObj.customPlugins : [];
   list.forEach(pack => window.ISEKAI_PLUGINS.registerPack(pack));
 }

@@ -100,7 +100,13 @@ function launchSingleQuiz(semKey, onDone, modeLabel = '寶箱升級', hardOnly =
     b.onclick = () => {
       G.stats.quizTotal++;
       const ok = (i === q.ans);
-      if (ok) { G.stats.quizCorrect++; AudioSys.sfxWin(); } else { AudioSys.sfxWrong(); }
+     if (ok) {
+        G.stats.quizCorrect++;
+        if (typeof updateQuestProgress === 'function') updateQuestProgress('quiz', 1);
+        AudioSys.sfxWin();
+      } else {
+        AudioSys.sfxWrong();
+      }
       const btns = $('sqOpts').querySelectorAll('button');
       btns.forEach((bb, j) => {
         bb.disabled = true;
@@ -1224,7 +1230,7 @@ function openBagModal(activeTab = 'items') {
 }
 
 function canUseShop() {
-  return MODE === 'world' || (MODE === 'dungeon' && DG && DG.floor === 1);
+  return MODE === 'world' || MODE === 'town' || (MODE === 'dungeon' && DG && DG.floor === 1);
 }
 
 /* Equipment & Potion Shop Modal (World Map & Dungeon 1F Only; Cute Shopkeeper NPC 蜜莉亞; MP Potion = 2x HP Potion) */
@@ -2311,11 +2317,12 @@ window.addEventListener('keyup', e => { INPUT.keys[e.code] = false; });
 function setMode(m) {
   MODE = m;
   if (document.body) document.body.dataset.mode = m;
-  $('worldMapImg').style.display = m === 'world' ? 'block' : 'none';
+  if ($('worldMapImg')) $('worldMapImg').style.display = m === 'world' ? 'block' : 'none';
   if ($('mapLabelsLayer')) $('mapLabelsLayer').style.display = m === 'world' ? 'block' : 'none';
-  $('worldMapUI').style.display = m === 'world' ? 'flex' : 'none';
-  $('dungeonUI').style.display = m === 'dungeon' ? 'block' : 'none';
-  $('battleUI').style.display = m === 'battle' ? 'flex' : 'none';
+  if ($('worldMapUI')) $('worldMapUI').style.display = m === 'world' ? 'flex' : 'none';
+  if ($('townUI')) $('townUI').style.display = m === 'town' ? 'block' : 'none';
+  if ($('dungeonUI')) $('dungeonUI').style.display = m === 'dungeon' ? 'block' : 'none';
+  if ($('battleUI')) $('battleUI').style.display = m === 'battle' ? 'flex' : 'none';
   if (m === 'battle' && typeof closeMenu === 'function') closeMenu();
   if (m === 'world') populateDungeonChips();
   updateTopHud();
@@ -2341,8 +2348,8 @@ function updateTopHud() {
   $('btnMainMenu').title = menuLocked ? '戰鬥中無法開啟主選單' : '開啟冒險者主選單';
   updateFairyGuidance();
   const shopOk = canUseShop();
-  $('btnShop').style.opacity = shopOk ? '1' : '0.45';
-  $('btnShop').title = shopOk ? '前往蜜莉亞的商店' : '商店僅限大地圖或地下城 1F 使用';
+  // $('btnShop').onclick = () => { closeMenu(); AudioSys.sfxClick(); openShopModal('hub'); };
+  // $('btnShop').onclick = () => { closeMenu(); AudioSys.sfxClick(); openShopModal('hub'); };$('btnShop').title = shopOk ? '前往蜜莉亞的商店' : '商店僅限大地圖或地下城 1F 使用';
 
   hudAvatarCtx.clearRect(0, 0, 32, 32);
   drawHeroSprite(hudAvatarCtx, 0, 0, 1, G.gender, G.classId, 0, null, null, 'down', true);

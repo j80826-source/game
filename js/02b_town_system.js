@@ -1,0 +1,845 @@
+// === [模組 2B] 2D 自由走動城鎮系統 v2（支援 FRLG NPC 外部 PNG、支線任務、小遊戲） ===
+'use strict';
+
+/* ============================================================
+   1. 城鎮設定、建築物、NPC（含圖片路徑）與支線任務
+   ============================================================ */
+const TOWN_W = 640;
+const TOWN_H = 360;
+const TOWN_NPC_IMG_BASE = './assets/town_npcs';
+const TOWN_IMG_BASE = './assets/town';
+
+const _townAssetCache = new Map();
+function getTownAssetImg(file) {
+  if (!file) return null;
+  if (_townAssetCache.has(file)) return _townAssetCache.get(file);
+  const rec = { img: new Image(), ready: false, failed: false };
+  rec.img.onload = () => { rec.ready = true; };
+  rec.img.onerror = () => { rec.failed = true; };
+  rec.img.src = `${TOWN_IMG_BASE}/${file}`;
+  _townAssetCache.set(file, rec);
+  return rec;
+}
+
+// 背景預載所有城鎮場景貼圖
+['town_bg.jpg', 'fountain.png', 'b_potion_shop.png', 'b_blacksmith.png', 'b_guild.png', 'b_minigame.png']
+  .forEach(getTownAssetImg);
+
+const TOWN_BUILDING_IMGS = {
+  potion_shop: 'b_potion_shop.png',
+  blacksmith:  'b_blacksmith.png',
+  guild:       'b_guild.png',
+  minigame:    'b_minigame.png'
+};
+
+const TOWN_BUILDINGS = [
+  { id: 'potion_shop', name: '煉金藥店',   icon: '🧪', x: 46,  y: 36,  w: 152, h: 96, roof: '#2d7a64', wall: '#d8cfb8', doorX: 122, doorY: 132, npcId: 'npc_alchemist' },
+  { id: 'blacksmith',  name: '蒸氣打鐵舖', icon: '⚒️', x: 442, y: 36,  w: 152, h: 96, roof: '#8c3b2b', wall: '#c7b8a3', doorX: 518, doorY: 132, npcId: 'npc_smith' },
+  { id: 'guild',       name: '冒險者公會', icon: '📜', x: 46,  y: 204, w: 156, h: 98, roof: '#3a578c', wall: '#dfd5c0', doorX: 124, doorY: 302, npcId: 'npc_guild' },
+  { id: 'minigame',    name: '科學遊樂場', icon: '🎯', x: 442, y: 204, w: 152, h: 98, roof: '#7a3f8c', wall: '#e2d4c8', doorX: 518, doorY: 302, npcId: 'npc_jester' }
+];
+
+const TOWN_NPCS = [
+  {
+    id: 'npc_alchemist', name: '藥師・蜜莉亞', role: '煉金藥店', icon: '🧪',
+    x: 122, y: 154, shirt: '#34a883', hair: '#f0c45a',
+    spriteFile: 'npc_alchemist_milia.png', frames: 1, drawSize: 38,
+    greeting: '進地城前一定要把紅藍藥水補滿喔！',
+    buildingId: 'potion_shop', questIds: []
+  },
+  {
+    id: 'npc_smith', name: '鐵匠・布隆', role: '蒸氣打鐵舖', icon: '⚒️',
+    x: 518, y: 154, shirt: '#b84a32', hair: '#4a3528',
+    spriteFile: 'npc_blacksmith_bron.png', frames: 1, drawSize: 38,
+    greeting: '好武器是活著走出地下城的關鍵！要強化裝備、鍛造抽卡還是接委託？',
+    buildingId: 'blacksmith', questIds: ['q_smith_kill_1', 'q_smith_kill_2']
+  },
+  {
+    id: 'npc_guild', name: '接待員・艾莉', role: '冒險者公會', icon: '📜',
+    x: 124, y: 320, shirt: '#466db8', hair: '#d97b93',
+    spriteFile: 'npc_guild_ellie.png', frames: 1, drawSize: 38,
+    greeting: '歡迎回到艾瑟利亞公會！這裡可以領取懸賞委託、招募隨從或免費休憩。',
+    buildingId: 'guild', questIds: ['q_guild_quiz_1', 'q_guild_quiz_2', 'q_guild_minigame_1']
+  },
+  {
+    id: 'npc_jester', name: '機關師・奇奇', role: '科學遊樂場', icon: '🎯',
+    x: 518, y: 320, shirt: '#8e4cb0', hair: '#5ce1e6',
+    spriteFile: 'npc_jester_kiki.png', frames: 1, drawSize: 38,
+    greeting: '來挑戰 60 秒極速自然科搶答吧！連對越多獎金翻倍！',
+    buildingId: 'minigame', questIds: []
+  }
+];
+
+const TOWN_EXIT = { x: 320, y: 344, r: 28 };
+
+const SIDE_QUESTS = {
+  q_smith_kill_1: {
+    id: 'q_smith_kill_1', giver: 'npc_smith',
+    title: '史萊姆凝膠採集',
+    desc: '在任意地下城擊敗 3 隻怪物，替鐵匠收集淬火材料。',
+    type: 'kill', target: 3, reward: { gold: 300, exp: 120 }
+  },
+  q_smith_kill_2: {
+    id: 'q_smith_kill_2', giver: 'npc_smith',
+    title: '深層魔物討伐',
+    desc: '在任意地下城累計擊敗 10 隻怪物，協助打造高階武具。',
+    type: 'kill', target: 10, reward: { gold: 900, exp: 380 }
+  },
+  q_guild_quiz_1: {
+    id: 'q_guild_quiz_1', giver: 'npc_guild',
+    title: '科學田野調查 I',
+    desc: '在寶箱、戰鬥或遊樂場累計答對 5 題題目。',
+    type: 'quiz', target: 5, reward: { gold: 350, exp: 150 }
+  },
+  q_guild_quiz_2: {
+    id: 'q_guild_quiz_2', giver: 'npc_guild',
+    title: '科學田野調查 II',
+    desc: '累計答對 15 題題目，為公會編撰異世界百科。',
+    type: 'quiz', target: 15, reward: { gold: 1000, exp: 450 }
+  },
+  q_guild_minigame_1: {
+    id: 'q_guild_minigame_1', giver: 'npc_guild',
+    title: '遊樂場搶答新星',
+    desc: '在科學遊樂場的 60 秒搶答中完成 1 場挑戰（至少答對 3 題）。',
+    type: 'minigame', target: 1, reward: { gold: 450, exp: 200 }
+  }
+};
+
+/* ============================================================
+   2. NPC 外部 PNG 圖片安全載入與快取
+   ============================================================ */
+const _townNpcImgCache = new Map();
+
+function getTownNpcImage(npc) {
+  if (!npc || !npc.spriteFile) return null;
+  if (_townNpcImgCache.has(npc.id)) return _townNpcImgCache.get(npc.id);
+  const rec = { img: new Image(), ready: false, failed: false, url: `${TOWN_NPC_IMG_BASE}/${npc.spriteFile}` };
+  rec.img.onload = () => { rec.ready = true; };
+  rec.img.onerror = () => { rec.failed = true; };
+  rec.img.src = rec.url;
+  _townNpcImgCache.set(npc.id, rec);
+  return rec;
+}
+
+// 進入遊戲時背景預載 4 位 NPC 圖片
+TOWN_NPCS.forEach(npc => getTownNpcImage(npc));
+
+function getNpcPortraitHtml(npc) {
+  const rec = getTownNpcImage(npc);
+  if (!rec || rec.failed) {
+    return `<div style="width:48px;height:48px;border-radius:8px;background:#2b1b11;border:1.5px solid #c9933b;display:flex;align-items:center;justify-content:center;font-size:24px;flex-shrink:0;">${npc.icon}</div>`;
+  }
+  const bgSize = npc.frames > 1 ? `${npc.frames * 100}% auto` : 'contain';
+  return `<div style="width:52px;height:52px;border-radius:8px;background:#26180f url('${rec.url}') no-repeat left center / ${bgSize};border:1.5px solid #e5b24c;image-rendering:pixelated;flex-shrink:0;"></div>`;
+}
+
+/* ============================================================
+   3. 城鎮執行期狀態 (TW) 與進入函式
+   ============================================================ */
+let TW = null;
+const townKeys = {};
+const townJoy = { active: false, dx: 0, dy: 0, pointerId: null };
+let townMinigameTimer = null;
+
+function ensureQuestState() {
+  if (!G) return;
+  if (!G.quests) G.quests = { active: {}, completed: [] };
+  if (!G.quests.active) G.quests.active = {};
+  if (!Array.isArray(G.quests.completed)) G.quests.completed = [];
+}
+
+function enterTown() {
+  ensureQuestState();
+  TW = {
+    player: { x: 320, y: 245, dir: 'up', frame: 0, moving: false, running: false },
+    trail: [],
+    target: null,
+    nearNpc: null,
+    nearExit: false,
+    tick: 0
+  };
+  for (let i = 0; i < 40; i++) TW.trail.push({ x: 320, y: 245 + i * 0.5, dir: 'up' });
+  if (typeof AudioSys !== 'undefined') AudioSys.sfxClick();
+  setMode('town');
+  updateTownHud();
+}
+
+function updateTownHud() {
+  const btnRun = $('btnTownRun');
+  if (btnRun && TW) {
+    btnRun.classList.toggle('running', TW.player.running);
+    btnRun.textContent = TW.player.running ? '🏃 奔跑中' : '🚶 走路';
+  }
+  const activeCount = (G && G.quests) ? Object.keys(G.quests.active || {}).length : 0;
+  const badge = $('townQuestBadge');
+  if (badge) badge.textContent = `📜 進行中任務：${activeCount}`;
+}
+
+/* ============================================================
+   4. 支線任務狀態與進度推進（供戰鬥、答題與小遊戲呼叫）
+   ============================================================ */
+function getNpcQuestMarker(npcId) {
+  ensureQuestState();
+  const npc = TOWN_NPCS.find(n => n.id === npcId);
+  if (!npc || !npc.questIds.length) return null;
+  for (const qId of npc.questIds) {
+    const q = SIDE_QUESTS[qId];
+    if (q && G.quests.active[qId] !== undefined && G.quests.active[qId] >= q.target) {
+      return { symbol: '?', color: '#58d68d' };
+    }
+  }
+  for (const qId of npc.questIds) {
+    if (G.quests.active[qId] === undefined && !G.quests.completed.includes(qId)) {
+      return { symbol: '!', color: '#ffe066' };
+    }
+  }
+  for (const qId of npc.questIds) {
+    if (G.quests.active[qId] !== undefined) return { symbol: '…', color: '#cfd4e0' };
+  }
+  return null;
+}
+
+function updateQuestProgress(type, amount = 1) {
+  if (!G) return;
+  ensureQuestState();
+  let changed = false;
+  for (const [qId, prog] of Object.entries(G.quests.active)) {
+    const q = SIDE_QUESTS[qId];
+    if (!q || q.type !== type || prog >= q.target) continue;
+    G.quests.active[qId] = Math.min(q.target, prog + amount);
+    changed = true;
+    if (G.quests.active[qId] >= q.target && typeof showToast === 'function') {
+      showToast(`📜 支線任務達成：「${q.title}」！請回城鎮找 NPC 領獎`);
+    }
+  }
+  if (changed && typeof persist === 'function') persist();
+}
+
+function acceptSideQuest(qId) {
+  ensureQuestState();
+  if (G.quests.active[qId] !== undefined || G.quests.completed.includes(qId)) return;
+  G.quests.active[qId] = 0;
+  if (typeof AudioSys !== 'undefined') AudioSys.sfxClick();
+  if (typeof persist === 'function') persist();
+  if (typeof showToast === 'function') showToast(`📜 已接取支線任務：${SIDE_QUESTS[qId].title}`);
+  updateTownHud();
+}
+
+function claimSideQuest(qId) {
+  ensureQuestState();
+  const q = SIDE_QUESTS[qId];
+  if (!q || (G.quests.active[qId] || 0) < q.target) return;
+  delete G.quests.active[qId];
+  if (!G.quests.completed.includes(qId)) G.quests.completed.push(qId);
+  G.gold = (G.gold || 0) + (q.reward.gold || 0);
+  if (typeof gainExp === 'function') gainExp(q.reward.exp || 0);
+  else G.exp = (G.exp || 0) + (q.reward.exp || 0);
+  if (typeof AudioSys !== 'undefined') AudioSys.sfxWin();
+  if (typeof persist === 'function') persist();
+  if (typeof updateTopHud === 'function') updateTopHud();
+  if (typeof showToast === 'function') {
+    showToast(`🎉 任務完成！獲得 💰${q.reward.gold} 金幣、✨${q.reward.exp} EXP`);
+  }
+  updateTownHud();
+}
+
+/* ============================================================
+   5. 2D 移動、碰撞與城鎮繪製
+   ============================================================ */
+function isTownBlocked(nx, ny) {
+  if (nx < 18 || nx > TOWN_W - 18 || ny < 24 || ny > TOWN_H - 14) return true;
+  if (Math.hypot(nx - 320, ny - 178) < 34) return true; // 中央噴水池
+  for (const b of TOWN_BUILDINGS) {
+    if (nx > b.x - 10 && nx < b.x + b.w + 10 && ny > b.y - 6 && ny < b.y + b.h + 6) return true;
+  }
+  return false;
+}
+
+function updateTown() {
+  if (!TW) return;
+  TW.tick++;
+
+  const modalOpen = $('modalBackdrop') && $('modalBackdrop').classList.contains('open');
+  if (modalOpen) return;
+
+  let vx = 0, vy = 0;
+  if (townKeys['ArrowUp'] || townKeys['KeyW']) vy -= 1;
+  if (townKeys['ArrowDown'] || townKeys['KeyS']) vy += 1;
+  if (townKeys['ArrowLeft'] || townKeys['KeyA']) vx -= 1;
+  if (townKeys['ArrowRight'] || townKeys['KeyD']) vx += 1;
+
+  if (townJoy.active && (Math.abs(townJoy.dx) > 0.1 || Math.abs(townJoy.dy) > 0.1)) {
+    vx = townJoy.dx;
+    vy = townJoy.dy;
+    TW.target = null;
+  } else if (vx !== 0 || vy !== 0) {
+    TW.target = null;
+  } else if (TW.target) {
+    const dx = TW.target.x - TW.player.x;
+    const dy = TW.target.y - TW.player.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist < 6) TW.target = null;
+    else { vx = dx / dist; vy = dy / dist; }
+  }
+
+  const mag = Math.hypot(vx, vy);
+  if (mag > 0.05) {
+    const speed = TW.player.running ? 3.2 : 1.95;
+    const stepX = (vx / Math.max(1, mag)) * speed;
+    const stepY = (vy / Math.max(1, mag)) * speed;
+    TW.player.dir = Math.abs(stepX) > Math.abs(stepY)
+      ? (stepX < 0 ? 'left' : 'right')
+      : (stepY < 0 ? 'up' : 'down');
+
+    let moved = false;
+    if (!isTownBlocked(TW.player.x + stepX, TW.player.y)) { TW.player.x += stepX; moved = true; }
+    if (!isTownBlocked(TW.player.x, TW.player.y + stepY)) { TW.player.y += stepY; moved = true; }
+    if (!moved) TW.target = null;
+
+    TW.player.moving = moved;
+    if (moved && TW.tick % 8 === 0) TW.player.frame = (TW.player.frame + 1) % 4;
+    if (moved) {
+      TW.trail.unshift({ x: TW.player.x, y: TW.player.y, dir: TW.player.dir });
+      if (TW.trail.length > 50) TW.trail.pop();
+    }
+  } else {
+    TW.player.moving = false;
+    TW.player.frame = 0;
+  }
+
+  let closest = null, minDist = 46;
+  for (const npc of TOWN_NPCS) {
+    const d = Math.hypot(TW.player.x - npc.x, TW.player.y - npc.y);
+    if (d < minDist) { minDist = d; closest = npc; }
+  }
+  TW.nearNpc = closest;
+  TW.nearExit = Math.hypot(TW.player.x - TOWN_EXIT.x, TW.player.y - TOWN_EXIT.y) < TOWN_EXIT.r + 12;
+
+  const btnInt = $('btnTownInteract');
+  if (btnInt) {
+    if (TW.nearNpc) {
+      btnInt.style.display = 'inline-flex';
+      btnInt.textContent = `${TW.nearNpc.icon} 與 ${TW.nearNpc.name} 對話 (E)`;
+    } else if (TW.nearExit) {
+      btnInt.style.display = 'inline-flex';
+      btnInt.textContent = '🗺️ 離開城鎮回大地圖 (E)';
+    } else {
+      btnInt.style.display = 'none';
+    }
+  }
+}
+
+function drawTownNpc(c, npc, tick) {
+  const x = Math.round(npc.x), y = Math.round(npc.y);
+  const bob = Math.sin(tick * 0.07 + x) > 0.3 ? -1 : 0;
+
+  // 腳底陰影
+  c.fillStyle = 'rgba(0,0,0,0.34)';
+  c.beginPath();
+  c.ellipse(x, y + 6, 11, 4, 0, 0, Math.PI * 2);
+  c.fill();
+
+  const rec = getTownNpcImage(npc);
+  let labelTopY = y - 38;
+
+  if (rec && rec.ready && !rec.failed && rec.img.naturalWidth > 0) {
+    const frames = npc.frames || 1;
+    const fw = rec.img.naturalWidth / frames;
+    const fh = rec.img.naturalHeight;
+    // 3 幀圖條固定取第 0 幀（正面待機），單張圖取整張
+    const sx = 0;
+    const targetH = npc.drawSize || 38;
+    const targetW = Math.round(targetH * (fw / fh));
+    const dx = Math.round(x - targetW / 2);
+    const dy = Math.round(y + 8 - targetH + bob);
+
+    const prevSmooth = c.imageSmoothingEnabled;
+    c.imageSmoothingEnabled = false;
+    c.drawImage(rec.img, sx, 0, fw, fh, dx, dy, targetW, targetH);
+    c.imageSmoothingEnabled = prevSmooth;
+    labelTopY = dy - 12;
+  } else {
+    // 載入中或尚未放圖片時的像素備援
+    px(c, x - 6, y - 10 + bob, 12, 13, npc.shirt);
+    px(c, x - 5, y - 20 + bob, 10, 10, '#f5d0a9');
+    px(c, x - 6, y - 22 + bob, 12, 4, npc.hair);
+    px(c, x - 3, y - 16 + bob, 2, 2, '#1f1612');
+    px(c, x + 2, y - 16 + bob, 2, 2, '#1f1612');
+  }
+
+  // 名稱標籤
+  c.font = 'bold 10px sans-serif';
+  c.textAlign = 'center';
+  c.fillStyle = 'rgba(20,14,10,0.8)';
+  c.fillRect(x - 36, labelTopY, 72, 13);
+  c.fillStyle = '#fff3d1';
+  c.fillText(npc.name, x, labelTopY + 10);
+
+  // 頭頂任務標記（黃色 ! 可接、綠色 ? 可領獎）
+  const mk = getNpcQuestMarker(npc.id);
+  if (mk) {
+    const floatY = Math.round(Math.sin(tick * 0.14) * 2);
+    c.font = 'bold 15px sans-serif';
+    c.strokeStyle = '#1a1008';
+    c.lineWidth = 3;
+    c.strokeText(mk.symbol, x, labelTopY - 4 + floatY);
+    c.fillStyle = mk.color;
+    c.fillText(mk.symbol, x, labelTopY - 4 + floatY);
+  }
+}
+
+function renderTown() {
+  if (!TW || typeof ctx === 'undefined') return;
+  updateTown();
+
+  const cvs = ctx.canvas;
+  ctx.save();
+  ctx.scale(cvs.width / TOWN_W, cvs.height / TOWN_H);
+  ctx.imageSmoothingEnabled = false;
+
+// 1. 城鎮背景圖（載入失敗時自動退回原本的純色草地與道路）
+  const bgRec = getTownAssetImg('town_bg.jpg');
+  if (bgRec && bgRec.ready && !bgRec.failed) {
+    ctx.drawImage(bgRec.img, 0, 0, TOWN_W, TOWN_H);
+  } else {
+    px(ctx, 0, 0, TOWN_W, TOWN_H, '#4f7d45');
+    for (let gx = 12; gx < TOWN_W; gx += 32) {
+      for (let gy = 12; gy < TOWN_H; gy += 28) px(ctx, gx, gy, 3, 2, '#5e8f52');
+    }
+    px(ctx, 276, 16, 88, TOWN_H - 16, '#9c8c74');
+    px(ctx, 20, 146, TOWN_W - 40, 64, '#9c8c74');
+    ctx.fillStyle = '#b3a38a';
+    ctx.beginPath(); ctx.arc(320, 178, 72, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#73634e'; ctx.lineWidth = 3; ctx.stroke();
+  }
+
+  // 2. 中央噴水池貼圖
+  const fntRec = getTownAssetImg('fountain.png');
+  if (fntRec && fntRec.ready && !fntRec.failed) {
+    ctx.drawImage(fntRec.img, 320 - 44, 178 - 44, 88, 88);
+  } else {
+    ctx.fillStyle = '#6c7a89';
+    ctx.beginPath(); ctx.arc(320, 178, 28, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#48b8e0';
+    ctx.beginPath(); ctx.arc(320, 178, 22, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // 3. 正下方出城傳送地毯
+  px(ctx, 290, 332, 60, 26, '#c7963e');
+  ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#24160b';
+  ctx.fillText('▼ 出城', 320, 349);
+
+  // 4. 繪製 4 棟建築貼圖 + 精巧木牌名稱
+  for (const b of TOWN_BUILDINGS) {
+    const bRec = getTownAssetImg(TOWN_BUILDING_IMGS[b.id]);
+    if (bRec && bRec.ready && !bRec.failed) {
+      ctx.drawImage(bRec.img, b.x - 10, b.y - 24, b.w + 20, b.h + 28);
+    } else {
+      px(ctx, b.x, b.y + 34, b.w, b.h - 34, b.wall);
+      px(ctx, b.x - 6, b.y, b.w + 12, 38, b.roof);
+      px(ctx, b.doorX - 13, b.y + b.h - 32, 26, 32, '#5c3a21');
+    }
+    ctx.fillStyle = 'rgba(26, 16, 10, 0.84)';
+    ctx.fillRect(b.x + 22, b.y - 20, b.w - 44, 17);
+    ctx.strokeStyle = '#e5b24c'; ctx.lineWidth = 1.2;
+    ctx.strokeRect(b.x + 22, b.y - 20, b.w - 44, 17);
+    ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff4d2';
+    ctx.fillText(`${b.icon} ${b.name}`, b.x + b.w / 2, b.y - 7);
+  }
+
+  // 依 Y 座標排序繪製 NPC、隨從與主角
+  const drawList = [];
+  TOWN_NPCS.forEach(npc => drawList.push({ y: npc.y, fn: () => drawTownNpc(ctx, npc, TW.tick) }));
+
+  const activeComps = (G && Array.isArray(G.activeCompanions)) ? G.activeCompanions.slice(0, 2) : [];
+  activeComps.forEach((cid, idx) => {
+    const pt = TW.trail[Math.min(TW.trail.length - 1, (idx + 1) * 14)] || TW.player;
+    drawList.push({
+      y: pt.y,
+      fn: () => {
+        if (typeof drawCompanionSprite === 'function') {
+          drawCompanionSprite(ctx, pt.x - 14, pt.y - 22, 0.9, cid, TW.tick + idx * 8, pt.dir);
+        }
+      }
+    });
+  });
+
+  drawList.push({
+    y: TW.player.y,
+    fn: () => {
+      if (typeof drawHeroSprite === 'function') {
+        drawHeroSprite(ctx, TW.player.x - 15, TW.player.y - 28, 1, G.gender, G.classId, TW.player.frame, null, null, TW.player.dir, false);
+      } else {
+        px(ctx, TW.player.x - 8, TW.player.y - 16, 16, 16, '#ffe066');
+      }
+    }
+  });
+
+  drawList.sort((a, b) => a.y - b.y);
+  drawList.forEach(item => item.fn());
+
+  if (TW.target) {
+    ctx.strokeStyle = 'rgba(255, 224, 102, 0.85)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(TW.target.x, TW.target.y, 6 + Math.sin(TW.tick * 0.25) * 2, 0, Math.PI * 2); ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
+/* ============================================================
+   6. NPC 互動與 4 棟建築彈窗
+   ============================================================ */
+function triggerTownInteract() {
+  if (!TW) return;
+  if (TW.nearNpc) openTownNpcModal(TW.nearNpc.id);
+  else if (TW.nearExit) {
+    if (typeof AudioSys !== 'undefined') AudioSys.sfxClick();
+    setMode('world');
+  }
+}
+
+function showTownModal(html) {
+  const bd = $('modalBackdrop'), card = $('modalCard');
+  if (!bd || !card) return;
+  card.innerHTML = html;
+  bd.classList.add('open');
+}
+
+function closeTownModal() {
+  clearInterval(townMinigameTimer);
+  townMinigameTimer = null;
+  if (typeof closeModal === 'function') closeModal();
+  else if ($('modalBackdrop')) $('modalBackdrop').classList.remove('open');
+}
+
+function renderNpcHeader(npc, extraRight = '') {
+  return `
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+      <h3 style="margin:0;color:#ffe08a;">${npc.icon} ${npc.role} — ${npc.name}</h3>
+      <button type="button" class="dg-btn" onclick="closeTownModal()">✖ 關閉</button>
+    </div>
+    <div style="display:flex;align-items:center;gap:10px;padding:8px;background:rgba(0,0,0,0.25);border:1px solid #6b4b24;border-radius:8px;margin-bottom:10px;">
+      ${getNpcPortraitHtml(npc)}
+      <div style="font-size:12px;color:#e6d7bd;line-height:1.5;">
+        「${npc.greeting}」${extraRight}
+      </div>
+    </div>`;
+}
+
+function openTownNpcModal(npcId) {
+  const npc = TOWN_NPCS.find(n => n.id === npcId);
+  if (!npc) return;
+  if (typeof AudioSys !== 'undefined') AudioSys.sfxClick();
+  if (npc.buildingId === 'potion_shop') return openPotionShopModal(npc);
+  if (npc.buildingId === 'blacksmith')  return openBlacksmithModal(npc);
+  if (npc.buildingId === 'guild')       return openGuildModal(npc);
+  if (npc.buildingId === 'minigame')    return openMinigameIntroModal(npc);
+}
+
+// --- 煉金藥店 ---
+function openPotionShopModal(npc) {
+  const catalog = [
+    { key: 'hpPot',     name: '❤️ 回復藥水',     desc: '回復 40% 最大 HP',     price: 40 },
+    { key: 'mpPot',     name: '💙 魔力藥水',     desc: '回復 40% 最大 MP',     price: 40 },
+    { key: 'hiHpPot',   name: '💖 高級回復藥水', desc: '回復 80% 最大 HP',     price: 120 },
+    { key: 'hiMpPot',   name: '💎 高級魔力藥水', desc: '回復 80% 最大 MP',     price: 120 },
+    { key: 'atkElixir', name: '⚔️ 攻擊強化藥',   desc: '戰鬥 3 回合攻擊 +30%', price: 150 },
+    { key: 'defElixir', name: '🛡️ 防禦強化藥',   desc: '戰鬥 3 回合防禦 +30%', price: 150 }
+  ];
+  const rows = catalog.map(it => {
+    const owned = (G.items && G.items[it.key]) || 0;
+    return `
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:8px;background:rgba(255,255,255,0.05);border:1px solid #78552a;border-radius:8px;margin-bottom:6px;">
+        <div>
+          <strong>${it.name}</strong> <span style="font-size:11px;color:#a8e6cf;">(持有: ${owned})</span>
+          <div style="font-size:11px;color:#cbbba0;">${it.desc}</div>
+        </div>
+        <button type="button" class="dg-btn" onclick="buyTownPotion('${it.key}', ${it.price})">💰 ${it.price}</button>
+      </div>`;
+  }).join('');
+
+  showTownModal(renderNpcHeader(npc, `<br>目前金幣：<strong>💰 ${G.gold || 0}</strong>`) + rows);
+}
+
+function buyTownPotion(key, price) {
+  if ((G.gold || 0) < price) {
+    if (typeof AudioSys !== 'undefined') AudioSys.sfxWrong();
+    if (typeof showToast === 'function') showToast('金幣不足！');
+    return;
+  }
+  G.gold -= price;
+  if (!G.items) G.items = {};
+  G.items[key] = (G.items[key] || 0) + 1;
+  if (typeof AudioSys !== 'undefined') AudioSys.sfxHeal();
+  if (typeof persist === 'function') persist();
+  if (typeof updateTopHud === 'function') updateTopHud();
+  openPotionShopModal(TOWN_NPCS.find(n => n.id === 'npc_alchemist'));
+}
+
+// --- 支線任務列表渲染 ---
+function renderQuestRowsForNpc(npcId) {
+  ensureQuestState();
+  const npc = TOWN_NPCS.find(n => n.id === npcId);
+  if (!npc || !npc.questIds.length) return '';
+  return npc.questIds.map(qId => {
+    const q = SIDE_QUESTS[qId];
+    const done = G.quests.completed.includes(qId);
+    const active = G.quests.active[qId] !== undefined;
+    const prog = active ? G.quests.active[qId] : 0;
+    let btnHtml = '';
+    if (done) btnHtml = `<span style="font-size:11px;color:#7ef2c8;font-weight:700;">✅ 已完成</span>`;
+    else if (active && prog >= q.target) btnHtml = `<button type="button" class="dg-btn" style="background:#2a6e54;border-color:#7ef2c8;" onclick="claimSideQuest('${qId}');openTownNpcModal('${npcId}')">🎁 領取獎勵</button>`;
+    else if (active) btnHtml = `<span style="font-size:11px;color:#ffe066;">進度 ${prog}/${q.target}</span>`;
+    else btnHtml = `<button type="button" class="dg-btn" onclick="acceptSideQuest('${qId}');openTownNpcModal('${npcId}')">📜 接取</button>`;
+
+    return `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px;background:rgba(255,255,255,0.05);border:1px solid #78552a;border-radius:8px;margin-bottom:6px;">
+        <div>
+          <strong style="color:#ffe699;">${q.title}</strong>
+          <div style="font-size:11px;color:#cbbba0;">${q.desc}</div>
+          <div style="font-size:10px;color:#a8e6cf;">獎勵：💰 ${q.reward.gold} 金幣、✨ ${q.reward.exp} EXP</div>
+        </div>
+        <div style="flex-shrink:0;">${btnHtml}</div>
+      </div>`;
+  }).join('');
+}
+
+// --- 蒸氣打鐵舖 ---
+function openBlacksmithModal(npc) {
+  const wep = (typeof getWeapon === 'function') ? getWeapon() : null;
+  const upgCost = (wep && typeof getWeaponUpgradeCost === 'function') ? getWeaponUpgradeCost(wep) * 25 : 150;
+  const upgGain = (wep && typeof getWeaponUpgradeGain === 'function') ? getWeaponUpgradeGain(wep) : 3;
+  const shopBtns = (typeof openShopModal === 'function') ? `
+    <button type="button" class="dg-btn" style="background:#6b1d22;border-color:#d47a5e;" onclick="closeTownModal();openShopModal('weapons')">⚔️ 武器商店／鍛造</button>
+    <button type="button" class="dg-btn" style="background:#19345c;border-color:#6b9bd2;" onclick="closeTownModal();openShopModal('armors')">🛡️ 防具商店／鍛造</button>` : '';
+
+  showTownModal(`
+    ${renderNpcHeader(npc, `<br>目前金幣：<strong>💰 ${G.gold || 0}</strong>`)}
+    <div style="padding:10px;background:rgba(180,80,40,0.18);border:1px solid #b86a35;border-radius:8px;margin-bottom:10px;">
+      <div style="margin-bottom:6px;">
+        <strong>⚒️ 強化當前武器：</strong>${wep ? `${wep.name} (+${wep.upgLv || 0})｜ATK ${wep.atk}` : '未裝備武器'}
+        <div style="font-size:11px;color:#ffd8a8;">每次強化攻擊力 +${upgGain}</div>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        ${wep ? `<button type="button" class="dg-btn" onclick="forgeUpgradeCurrentWeapon(${upgCost}, ${upgGain})">🔥 強化 (💰${upgCost})</button>` : ''}
+        ${shopBtns}
+      </div>
+    </div>
+    <h4 style="margin:6px 0;color:#ffd885;">📜 鐵匠委託</h4>
+    ${renderQuestRowsForNpc('npc_smith')}
+  `);
+}
+
+function forgeUpgradeCurrentWeapon(cost, gain) {
+  const wep = (typeof getWeapon === 'function') ? getWeapon() : null;
+  if (!wep) return;
+  if ((G.gold || 0) < cost) {
+    if (typeof AudioSys !== 'undefined') AudioSys.sfxWrong();
+    if (typeof showToast === 'function') showToast('金幣不足，無法強化！');
+    return;
+  }
+  G.gold -= cost;
+  wep.upgLv = (wep.upgLv || 0) + 1;
+  wep.atk = (wep.atk || 5) + gain;
+  if (typeof AudioSys !== 'undefined') AudioSys.sfxChest();
+  if (typeof persist === 'function') persist();
+  if (typeof updateTopHud === 'function') updateTopHud();
+  if (typeof showToast === 'function') showToast(`⚒️ 鍛造成功！${wep.name} 攻擊力 +${gain}！`);
+  openBlacksmithModal(TOWN_NPCS.find(n => n.id === 'npc_smith'));
+}
+
+// --- 冒險者公會 ---
+function openGuildModal(npc) {
+  const compBtn = (typeof openShopModal === 'function')
+    ? `<button type="button" class="dg-btn" style="background:#2b6e94;border-color:#82d0f5;" onclick="closeTownModal();openShopModal('gacha')">🐾 隨從招募抽卡</button>`
+    : '';
+
+  showTownModal(`
+    ${renderNpcHeader(npc)}
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+      <button type="button" class="dg-btn" style="background:#2a6e54;border-color:#7ef2c8;" onclick="townGuildRest()">🛏️ 公會免費休憩（回滿 HP/MP）</button>
+      ${compBtn}
+    </div>
+    <h4 style="margin:6px 0;color:#ffd885;">📋 公會支線任務板</h4>
+    ${renderQuestRowsForNpc('npc_guild')}
+  `);
+}
+
+function townGuildRest() {
+  if (typeof maxHpForLv === 'function') G.hp = maxHpForLv(G.level);
+  if (typeof maxMpForLv === 'function') G.mp = maxMpForLv(G.level);
+  if (typeof AudioSys !== 'undefined') AudioSys.sfxHeal();
+  if (typeof persist === 'function') persist();
+  if (typeof updateTopHud === 'function') updateTopHud();
+  if (typeof showToast === 'function') showToast('✨ 在公會好好休息了一番，HP 與 MP 已完全恢復！');
+}
+
+// --- 科學遊樂場（60 秒極速搶答） ---
+function getFlatQuestionPool() {
+  const pool = [];
+  if (typeof QUESTION_BANK !== 'undefined' && QUESTION_BANK) {
+    Object.values(QUESTION_BANK).forEach(bank => {
+      const arr = Array.isArray(bank) ? bank : (bank && Array.isArray(bank.qs) ? bank.qs : []);
+      arr.forEach(q => { if (q && q.q && Array.isArray(q.opts)) pool.push(q); });
+    });
+  }
+  if (!pool.length) {
+    pool.push({ q: '水的化學式是什麼？', opts: ['H2O', 'CO2', 'O2', 'NaCl'], ans: 0 });
+  }
+  return pool;
+}
+
+function openMinigameIntroModal(npc) {
+  showTownModal(`
+    ${renderNpcHeader(npc)}
+    <ul style="font-size:12px;color:#cbbba0;padding-left:18px;margin:8px 0 14px;line-height:1.6;">
+      <li>限時 <strong>60 秒</strong>，每答對 1 題獲得 <strong>💰 35 金幣＋✨ 15 EXP</strong>。</li>
+      <li>連續答對可觸發 Combo 獎金加成！答錯不扣血但會重置連擊。</li>
+    </ul>
+    <button type="button" class="dg-btn" style="width:100%;padding:10px;font-size:14px;background:#7a3f8c;border-color:#e0a8ff;" onclick="startQuizRushMinigame()">🚀 開始 60 秒極速搶答！</button>
+  `);
+}
+
+let _mgState = null;
+function startQuizRushMinigame() {
+  const pool = getFlatQuestionPool();
+  _mgState = { pool, timeLeft: 60, correct: 0, combo: 0, goldEarned: 0, expEarned: 0, curQ: null };
+  clearInterval(townMinigameTimer);
+  townMinigameTimer = setInterval(() => {
+    if (!_mgState) return clearInterval(townMinigameTimer);
+    _mgState.timeLeft--;
+    const tEl = $('mgTimeLeft');
+    if (tEl) tEl.textContent = _mgState.timeLeft;
+    if (_mgState.timeLeft <= 0) finishQuizRushMinigame();
+  }, 1000);
+  nextQuizRushQuestion();
+}
+
+function nextQuizRushQuestion() {
+  if (!_mgState) return;
+  const q = _mgState.pool[Math.floor(Math.random() * _mgState.pool.length)];
+  _mgState.curQ = q;
+  const optsHtml = q.opts.map((opt, idx) =>
+    `<button type="button" class="quiz-opt-btn" onclick="answerQuizRush(${idx})">${String.fromCharCode(65 + idx)}. ${opt}</button>`
+  ).join('');
+
+  showTownModal(`
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+      <strong style="color:#ffe08a;">🎯 極速搶答｜⏱️ <span id="mgTimeLeft">${_mgState.timeLeft}</span> 秒</strong>
+      <span style="font-size:12px;color:#7ef2c8;">答對 ${_mgState.correct} 題｜🔥 Combo ×${_mgState.combo}</span>
+    </div>
+    <div style="padding:10px;background:rgba(0,0,0,0.28);border-radius:8px;margin-bottom:10px;font-size:13px;line-height:1.5;">${q.q}</div>
+    ${optsHtml}
+    <div style="text-align:right;margin-top:6px;">
+      <button type="button" class="dg-btn" onclick="finishQuizRushMinigame()">提前結算</button>
+    </div>
+  `);
+}
+
+function answerQuizRush(idx) {
+  if (!_mgState || !_mgState.curQ) return;
+  if (idx === _mgState.curQ.ans) {
+    _mgState.correct++;
+    _mgState.combo++;
+    _mgState.goldEarned += 35 + Math.min(30, (_mgState.combo - 1) * 5);
+    _mgState.expEarned += 15;
+    if (typeof AudioSys !== 'undefined') AudioSys.sfxHeal();
+    updateQuestProgress('quiz', 1);
+  } else {
+    _mgState.combo = 0;
+    if (typeof AudioSys !== 'undefined') AudioSys.sfxWrong();
+  }
+  nextQuizRushQuestion();
+}
+
+function finishQuizRushMinigame() {
+  clearInterval(townMinigameTimer);
+  townMinigameTimer = null;
+  if (!_mgState) return;
+  const st = _mgState;
+  _mgState = null;
+
+  G.gold = (G.gold || 0) + st.goldEarned;
+  if (typeof gainExp === 'function') gainExp(st.expEarned);
+  else G.exp = (G.exp || 0) + st.expEarned;
+  if (st.correct >= 3) updateQuestProgress('minigame', 1);
+  if (typeof persist === 'function') persist();
+  if (typeof updateTopHud === 'function') updateTopHud();
+
+  showTownModal(`
+    <h3 style="margin:0 0 8px;color:#ffe08a;">🏆 挑戰結束！</h3>
+    <p style="font-size:13px;line-height:1.7;">
+      總答對題數：<strong>${st.correct} 題</strong><br>
+      獲得獎勵：<strong>💰 ${st.goldEarned} 金幣</strong>、<strong>✨ ${st.expEarned} EXP</strong>
+    </p>
+    <div style="display:flex;gap:8px;justify-content:flex-end;">
+      <button type="button" class="dg-btn" onclick="startQuizRushMinigame()">🔁 再玩一次</button>
+      <button type="button" class="dg-btn" onclick="closeTownModal()">返回城鎮</button>
+    </div>
+  `);
+}
+
+/* ============================================================
+   7. 事件綁定（鍵盤、虛擬搖桿、畫布點擊移動）
+   ============================================================ */
+(function bindTownControls() {
+  window.addEventListener('keydown', (e) => {
+    if (typeof MODE === 'undefined' || MODE !== 'town') return;
+    townKeys[e.code] = true;
+    if (e.code === 'KeyE' || e.code === 'Enter') {
+      const modalOpen = $('modalBackdrop') && $('modalBackdrop').classList.contains('open');
+      if (!modalOpen) triggerTownInteract();
+    } else if (e.code === 'Space' && TW) {
+      e.preventDefault();
+      TW.player.running = !TW.player.running;
+      updateTownHud();
+    }
+  });
+  window.addEventListener('keyup', (e) => { townKeys[e.code] = false; });
+
+  window.addEventListener('DOMContentLoaded', () => {
+    const cvs = $('gameCanvas');
+    if (cvs) {
+      cvs.addEventListener('pointerdown', (e) => {
+        if (typeof MODE === 'undefined' || MODE !== 'town' || !TW) return;
+        const rect = cvs.getBoundingClientRect();
+        TW.target = {
+          x: ((e.clientX - rect.left) / rect.width) * TOWN_W,
+          y: ((e.clientY - rect.top) / rect.height) * TOWN_H
+        };
+      });
+    }
+
+    if ($('btnEnterTown'))    $('btnEnterTown').onclick = () => enterTown();
+    if ($('btnExitTown'))     $('btnExitTown').onclick = () => setMode('world');
+    if ($('btnTownInteract')) $('btnTownInteract').onclick = () => triggerTownInteract();
+    if ($('btnTownRun'))      $('btnTownRun').onclick = () => { if (TW) { TW.player.running = !TW.player.running; updateTownHud(); } };
+
+    const zone = $('townJoystickZone'), knob = $('townJoystickKnob');
+    if (zone && knob) {
+      const resetJoy = () => {
+        townJoy.active = false; townJoy.dx = 0; townJoy.dy = 0; townJoy.pointerId = null;
+        knob.style.transform = 'translate(0px, 0px)';
+      };
+      const moveJoy = (e) => {
+        if (!townJoy.active || e.pointerId !== townJoy.pointerId) return;
+        const r = zone.getBoundingClientRect();
+        const cx = r.left + r.width / 2, cy = r.top + r.height / 2, maxR = r.width * 0.36;
+        let dx = e.clientX - cx, dy = e.clientY - cy;
+        const dist = Math.hypot(dx, dy);
+        if (dist > maxR) { dx = (dx / dist) * maxR; dy = (dy / dist) * maxR; }
+        knob.style.transform = `translate(${dx}px, ${dy}px)`;
+        townJoy.dx = dx / maxR; townJoy.dy = dy / maxR;
+      };
+      zone.addEventListener('pointerdown', (e) => {
+        if (e.target.id === 'btnTownRun') return;
+        townJoy.active = true; townJoy.pointerId = e.pointerId;
+        zone.setPointerCapture(e.pointerId);
+        moveJoy(e);
+      });
+      zone.addEventListener('pointermove', moveJoy);
+      zone.addEventListener('pointerup', resetJoy);
+      zone.addEventListener('pointercancel', resetJoy);
+    }
+  });
+})();

@@ -1157,6 +1157,7 @@ function handleBattleWin() {
   if ($('battleWarningBanner')) $('battleWarningBanner').classList.remove('show');
   AudioSys.sfxWin();
   G.stats.battlesWon++;
+  if (typeof updateQuestProgress === 'function') updateQuestProgress('kill', 1);
   const isBig = BT.entity.isBigBoss;
   const isMid = BT.entity.isMidBoss;
   const expGain = Math.round((5 + BT.enemy.lv * 3.6 + BT.enemy.lv * BT.enemy.lv * 0.24) * (isBig ? 3.2 : isMid ? 2.0 : 1.0) * (1 + getAccBonus('expBonus') / 100));
