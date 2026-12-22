@@ -681,15 +681,18 @@
       }
 
       /* 地下城 & 城鎮上方資訊列（按鈕與十字鍵拉開間距） */
-      #dungeonUI, #townUI {
-        position: relative !important;
-        inset: auto !important;
-        height: 100% !important;
-        display: flex;
-        flex-direction: column;
-        justify-content: space-between;
-        padding: 0 !important;
-      }
+      #dungeonUI, #townUI, #worldMapUI {
+     position: relative !important;
+     inset: auto !important;
+     height: 100% !important;
+     display: flex;
+     flex-direction: column;
+     justify-content: space-between;
+     padding: 0 !important;
+   }
+   .wm-top-actions {
+     margin-top: 0 !important;
+   }
       .dg-top-left {
         position: static !important;
         width: 100% !important;
@@ -1002,6 +1005,70 @@
   }
   .reinf-row.dead { opacity: 0.42; cursor: default; }
 #btnShop { display: none !important; }
+/* 修正戰鬥畫面破圖、敵人血量欄消失與操作介面被遮蓋 */
+body[data-mode="battle"] #stage {
+  position: relative !important;
+  overflow: hidden !important;
+}
+body[data-mode="battle"] #stageScreen {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  z-index: 1 !important;
+}
+body[data-mode="battle"] #gameCanvas {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: contain !important;
+  display: block !important;
+}
+body[data-mode="battle"] #uiOverlay {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  z-index: 20 !important;
+  pointer-events: none !important;
+}
+body[data-mode="battle"] #battleUI {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: space-between !important;
+  padding: 8px 10px !important;
+  box-sizing: border-box !important;
+  z-index: 25 !important;
+}
+body[data-mode="battle"] .battle-top {
+  display: flex !important;
+  justify-content: space-between !important;
+  align-items: flex-start !important;
+  width: 100% !important;
+  gap: 8px !important;
+  box-sizing: border-box !important;
+}
+body[data-mode="battle"] #btEnemyCard,
+body[data-mode="battle"] .combatant-card {
+  display: block !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  min-width: 175px !important;
+  max-width: 46% !important;
+  box-sizing: border-box !important;
+}
+body[data-mode="battle"] #btEnemyMainBox {
+  display: block !important;
+  visibility: visible !important;
+}
+body[data-mode="battle"] #battleCmdPanel {
+  position: relative !important;
+  z-index: 30 !important;
+  pointer-events: auto !important;
+}
 </style>
 </head>
 <body>
@@ -1098,21 +1165,42 @@
           <div id="fairyTip">點我詢問冒險指引！</div>
           <canvas id="fairyCanvas" width="64" height="64"></canvas>
         </div>
-        <!-- World Map UI -->
+       <!-- World Map UI (Fixed Scrollable Exploration) -->
+    <!-- World Map UI (Fixed Scrollable Exploration + Unified D-Pad) -->
         <div id="worldMapUI">
           <div class="map-top-bar">
             <div class="map-title-box interactive">
-              <strong>🗺️ 艾瑟利亞異世界大地圖</strong>
-              <div style="font-size:11px;color:var(--muted);margin-top:2px;">
-                點擊地圖上的<span style="color:#ff5b69;font-weight:700;">紅點</span>或下方地下城列表挑戰（共 20 座地下城）
-              </div>
+              <strong>🗺️ 艾瑟利亞大世界</strong>
+              <span id="wmBiomeBadge" class="badge" style="margin-left:6px;background:#243d38;color:#9cf0d6;">🌍 平原區域</span>
             </div>
-            <div class="interactive" style="display:flex;gap:6px;margin-top:42px;">
-              <button id="btnEnterTown" class="hud-btn accent" type="button">🏘️ 進入城鎮</button>
-              <button id="btnStaminaQuiz" class="hud-btn accent" type="button">⚡ 答題補體力</button>
+            <div class="interactive wm-top-actions" style="display:flex;gap:6px;margin-top:42px;">
+              <button id="btnQuickTravel" class="hud-btn accent" type="button">🧭 快速移動</button>
+              <button id="btnStaminaQuiz" class="hud-btn accent" type="button">⚡ 補體力</button>
             </div>
           </div>
-          <div id="dungeonChipBar" class="map-bottom-bar interactive"></div>
+
+          <!-- 大地圖探索互動鈕 -->
+          <button id="btnWmInteract" class="interactive dg-btn" type="button"
+            style="display:none;position:absolute;right:14px;bottom:18px;padding:10px 14px;font-size:13px;background:#6e4e18;border-color:#ffd885;color:#fff6d6;z-index:25;">
+            ✨ 互動 (E)
+          </button>
+
+          <!-- 左下角大地圖虛擬十字鍵（與城鎮、地下城統一規格） -->
+          <div id="worldJoystickZone" class="interactive" aria-label="大地圖虛擬十字鍵"
+            style="position:absolute;left:16px;bottom:18px;width:118px;height:118px;display:flex;align-items:center;justify-content:center;touch-action:none;z-index:25;">
+            <button id="btnWmRun" class="interactive dg-btn" type="button" style="position:absolute;left:-6px;top:-38px;">🚶 走路</button>
+            <div class="dpad-grid">
+              <div></div>
+              <button type="button" class="dpad-btn" data-dir="up" aria-label="上">▲</button>
+              <div></div>
+              <button type="button" class="dpad-btn" data-dir="left" aria-label="左">◀</button>
+              <div class="dpad-center"></div>
+              <button type="button" class="dpad-btn" data-dir="right" aria-label="右">▶</button>
+              <div></div>
+              <button type="button" class="dpad-btn" data-dir="down" aria-label="下">▼</button>
+              <div></div>
+            </div>
+          </div>
         </div>
 
         <!-- Dungeon Exploration UI -->

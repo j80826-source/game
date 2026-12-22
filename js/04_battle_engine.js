@@ -840,7 +840,7 @@ function renderBattleUI() {
     btn.type = 'button'; btn.className = 'skill-btn';
     btn.disabled = BT.busy || locked || noRes;
     const costLabel = sk.costType === 'hp' ? `${realCost} HP (${Math.round((sk.costPct||0)*100)}%)` : sk.costType === 'mp' ? `${realCost} MP` : '0消耗';
-    const powLabel = sk.power > 0 ? `威力 ${sk.power}` : sk.effect;
+   const powLabel = (sk.aoe ? '【全體】' : '') + (sk.power > 0 ? `威力 ${sk.power}` : sk.effect);
     btn.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
         <strong>${sk.name}${locked ? ` (Lv.${sk.reqLv})` : ''}</strong>
@@ -976,77 +976,116 @@ function executePlayerSkill(sk) {
       setBattleLog(`💚 施展「${sk.name}」，回復 ${heal} HP！`);
     }
   } else {
-    // Distinguish Melee Lunge+Slash vs Ranged Beam/Projectile animation!
+    // 收集目標：若為範圍技能 (sk.aoe) 則打全部存活敵人，否則只打當前指定目標
+    const allTargets = [];
+    if (sk.aoe) {
+      if (BT.enemy && BT.enemy.hp > 0) allTargets.push(BT.enemy);
+      if (BT.reinforcements && BT.reinforcements.length) {
+        BT.reinforcements.forEach(r => { if (r && r.hp > 0) allTargets.push(r); });
+      }
+    } else {
+      allTargets.push(getActiveEnemyTarget());
+    }
+
+    const useElem = sk.fixedElem || wep.element;
     const isRangedAnim = sk.cat === 'magic' || sk.cat === 'tech' || (sk.id === 'normal' && (wep.style === 'staff' || wep.style === 'cannon'));
     if (sk.assassinateChance) {
       BT.heroLunge = 18;
       BT.fx.push({ type: 'assassinate', x: 462, y: 204, color: '#e11d48', tick: 0, max: 24 });
     } else if (isRangedAnim) {
-      const col = sk.cat === 'tech' ? '#5ce6ff' : elemById(wep.element).color;
+      const col = sk.fixedElem ? elemById(sk.fixedElem).color : (sk.cat === 'tech' ? '#5ce6ff' : elemById(wep.element).color);
       BT.fx.push({ type: 'ranged', x1: 190, y1: 212, x2: 462, y2: 210, color: col, isTech: sk.cat === 'tech', tick: 0, max: 24 });
     } else {
       BT.heroLunge = 18;
       BT.fx.push({ type: 'slash', x: 462, y: 206, color: elemById(wep.element).color, tick: 0, max: 20 });
     }
+
     // Offensive skill: (Class Melee/Ranged Stat + Weapon Stat + Skill Power)
     const isRangedStat = sk.cat === 'magic' || sk.cat === 'tech' || (sk.id === 'normal' && (wep.style === 'staff' || wep.style === 'cannon'));
     const charAtk = isRangedStat ? getPlayerRanged() : getPlayerMelee();
     const skillPow = sk.id === 'normal' ? wep.level * 2 : sk.power;
-    let raw = (charAtk + wep.atk + skillPow) * ((BT.buffs.atk > 0 ? 1.5 : 1.0) * (BT.buffs.rally > 0 ? 1.35 : 1.0) * (BT.buffs.itemAtk > 0 ? 1.3 : 1.0));
-
-    let elemNote = '';
-    if (sk.cat === 'magic') {
-      if (wep.element === BT.enemy.weak) { raw *= 1.2; elemNote = '（弱點×1.2！）'; }
-      else if (wep.element === BT.enemy.resist) { raw *= 0.8; elemNote = '（抗性×0.8）'; }
-    }
-    if (sk.debuffDef) BT.enemy.defDebuff = 3;
-
-    // Defense mitigation (Tech ignores enemy DEF & weakness!)
-    let enemyDef = BT.enemy.def * (BT.enemy.defDebuff > 0 ? 0.8 : 1.0) * ((BT.eBuffs && BT.eBuffs.def > 0) ? 1.4 : 1.0);
-    if (sk.armorBreak) enemyDef *= (1 - sk.armorBreak);
-    if (wep.effect === 'pen') enemyDef *= 0.8;
-    let dmg = sk.cat === 'tech' ? raw : Math.max(3, raw - enemyDef * 0.45);
-    if (wep.effect === 'burn') dmg *= 1.15;
-
-    if (G.classId === 'explorer') dmg *= 0.9; // 探險家可使用全武器，但所有武器傷害 ×0.9
-    const isCrit = Math.random() < critRate;
-    if (isCrit) dmg *= 1.5;
-    dmg = Math.max(1, Math.round(dmg));
-
+    const baseAtkBuff = (BT.buffs.atk > 0 ? 1.5 : 1.0) * (BT.buffs.rally > 0 ? 1.35 : 1.0) * (BT.buffs.itemAtk > 0 ? 1.3 : 1.0);
     const isBossTarget = !!(BT.entity && (BT.entity.isBigBoss || BT.entity.isMidBoss));
-    const activeTgt = getActiveEnemyTarget();
-    if (sk.assassinateChance && !isBossTarget && Math.random() < sk.assassinateChance) {
-      activeTgt.hp = 0;
-      BT.shake = 16;
-      AudioSys.sfxCrit();
-      addFloatText('💀 一擊必殺!', 455, 145, '#ff4d6d');
-      setBattleLog(`🗡️ 施展「暗殺」潛入敵後——一擊必殺！瞬間解決了 ${activeTgt.name}${activeTgt.reinfIdx ? '（增援 #' + activeTgt.reinfIdx + '）' : ''}！`);
-      renderBattleUI();
-      if (areAllEnemiesDefeated()) { setTimeout(handleBattleWin, 650); }
-      else { setTimeout(runCompanionAndEnemyTurn, 650); }
-      return;
+
+    let totalDmgAll = 0;
+    let anyCrit = false;
+    let hitNotes = [];
+    let statusNote = '';
+
+    for (let tIdx = 0; tIdx < allTargets.length; tIdx++) {
+      const tgt = allTargets[tIdx];
+      let raw = (charAtk + wep.atk + skillPow) * baseAtkBuff;
+
+      // 屬性剋制判定（魔法與帶有 fixedElem 的砲師技能皆會觸發）
+      let elemTag = '';
+      if (sk.cat === 'magic' || sk.fixedElem) {
+        if (useElem === tgt.weak) { raw *= 1.2; elemTag = '弱點'; }
+        else if (useElem === tgt.resist) { raw *= 0.8; elemTag = '抗性'; }
+      }
+      if (sk.debuffDef) tgt.defDebuff = 3;
+
+      // Defense mitigation (Tech ignores enemy DEF!)
+      let enemyDef = tgt.def * (tgt.defDebuff > 0 ? 0.8 : 1.0) * ((BT.eBuffs && BT.eBuffs.def > 0) ? 1.4 : 1.0);
+      if (sk.armorBreak) enemyDef *= (1 - sk.armorBreak);
+      if (wep.effect === 'pen') enemyDef *= 0.8;
+      let dmg = sk.cat === 'tech' ? raw : Math.max(3, raw - enemyDef * 0.45);
+      if (wep.effect === 'burn') dmg *= 1.15;
+      if (G.classId === 'explorer') dmg *= 0.9; // 探險家可使用全武器，但所有武器傷害 ×0.9
+
+      const isCrit = Math.random() < critRate;
+      if (isCrit) { dmg *= 1.5; anyCrit = true; }
+      dmg = Math.max(1, Math.round(dmg));
+
+      // 暗殺秒殺判定（僅單體非 Boss）
+      if (sk.assassinateChance && !sk.aoe && !isBossTarget && Math.random() < sk.assassinateChance) {
+        tgt.hp = 0;
+        BT.shake = 16;
+        AudioSys.sfxCrit();
+        addFloatText('💀 一擊必殺!', 455, 145, '#ff4d6d');
+        setBattleLog(`🗡️ 施展「暗殺」潛入敵後——一擊必殺！瞬間解決了 ${tgt.name}${tgt.reinfIdx ? '（增援 #' + tgt.reinfIdx + '）' : ''}！`);
+        renderBattleUI();
+        if (areAllEnemiesDefeated()) { setTimeout(handleBattleWin, 650); }
+        else { setTimeout(runCompanionAndEnemyTurn, 650); }
+        return;
+      }
+
+      tgt.hp = Math.max(0, tgt.hp - dmg);
+      totalDmgAll += dmg;
+
+      // 浮動傷害數字錯開顯示
+      addFloatText(`${isCrit ? '💥' : ''}-${dmg}`, 465 - tIdx * 24, 150 + tIdx * 18, isCrit ? '#ffe066' : '#ff7b86');
+      hitNotes.push(`${tgt.reinfIdx ? '增援#' + tgt.reinfIdx : tgt.name}:${dmg}${elemTag ? '(' + elemTag + ')' : ''}`);
     }
-    activeTgt.hp = Math.max(0, activeTgt.hp - dmg);
+
+    // 武器吸血 / 回魔（依總傷害計算一次）
     let wepNote = '';
     if (sk.assassinateChance) {
       wepNote = isBossTarget ? '（對Boss無法秒殺）' : '（未觸發秒殺）';
     }
-    if (wep.effect === 'lifesteal') {
-      const ls = Math.max(1, Math.round(dmg * 0.12));
+    if (wep.effect === 'lifesteal' && totalDmgAll > 0) {
+      const ls = Math.max(1, Math.round(totalDmgAll * 0.12));
       G.hp = Math.min(maxHpForLv(G.level), G.hp + ls);
-      wepNote = `｜吸血+${ls}`;
+      wepNote += `｜吸血+${ls}`;
     } else if (wep.effect === 'mpLeech') {
       G.mp = Math.min(maxMpForLv(G.level), G.mp + 4);
-      wepNote = '｜回魔+4';
+      wepNote += '｜回魔+4';
     }
-    BT.shake = 10;
-    if (isCrit) AudioSys.sfxCrit(); else AudioSys.sfxHit();
-    addFloatText(`${isCrit ? '💥爆擊 ' : ''}-${dmg}`, 465, 150, isCrit ? '#ffe066' : '#ff7b86');
-    let statusNote = '';
-    if (sk.applyStatus && G.classId === 'mage' && BT.enemy.hp > 0) {
-      statusNote = ' ' + applyStatusTo('enemy', sk.applyStatus);
+
+    // 異常狀態套用（開放法師 mage 與牧師 cleric 皆可觸發）
+    if (sk.applyStatus && (G.classId === 'mage' || G.classId === 'cleric')) {
+      if (BT.enemy.hp > 0 || (sk.aoe && allTargets.some(t => t.hp > 0))) {
+        statusNote = ' ' + applyStatusTo('enemy', sk.applyStatus) + (sk.aoe ? '（群體擴散）' : '');
+      }
     }
-    setBattleLog(`⚔️ 使用「${sk.name}」造成 ${dmg} 傷害${isCrit ? '（爆擊×1.5！）' : ''}${elemNote}${wepNote}${statusNote}`);
+
+    BT.shake = sk.aoe ? 14 : 10;
+    if (anyCrit) AudioSys.sfxCrit(); else AudioSys.sfxHit();
+
+    if (sk.aoe) {
+      setBattleLog(`🌪️ 施展範圍技能「${sk.name}」命中 ${allTargets.length} 名敵人（${hitNotes.join('、')}）！${anyCrit ? '（含爆擊×1.5！）' : ''}${wepNote}${statusNote}`);
+    } else {
+      setBattleLog(`⚔️ 使用「${sk.name}」造成 ${totalDmgAll} 傷害${anyCrit ? '（爆擊×1.5！）' : ''}${wepNote}${statusNote}`);
+    }
   }
 
   renderBattleUI();
@@ -1158,10 +1197,11 @@ function handleBattleWin() {
   AudioSys.sfxWin();
   G.stats.battlesWon++;
   if (typeof updateQuestProgress === 'function') updateQuestProgress('kill', 1);
-  const isBig = BT.entity.isBigBoss;
+ const isBig = BT.entity.isBigBoss;
   const isMid = BT.entity.isMidBoss;
-  const expGain = Math.round((5 + BT.enemy.lv * 3.6 + BT.enemy.lv * BT.enemy.lv * 0.24) * (isBig ? 3.2 : isMid ? 2.0 : 1.0) * (1 + getAccBonus('expBonus') / 100));
-  const goldGain = Math.round((15 + BT.enemy.lv * 5) * (isBig ? 3.5 : isMid ? 2 : 1.2) * (1 + getAccBonus('goldBonus') / 100));
+  const enemyCount = 1 + ((BT.reinforcements && Array.isArray(BT.reinforcements)) ? BT.reinforcements.length : 0);
+  const expGain = Math.round((5 + BT.enemy.lv * 3.6 + BT.enemy.lv * BT.enemy.lv * 0.24) * (isBig ? 3.2 : isMid ? 2.0 : 1.0) * (1 + getAccBonus('expBonus') / 100)) * enemyCount;
+  const goldGain = Math.round((15 + BT.enemy.lv * 5) * (isBig ? 3.5 : isMid ? 2 : 1.2) * (1 + getAccBonus('goldBonus') / 100)) * enemyCount;
   const shardGain = isBig ? 5 : isMid ? 3 : 1;
   const rar = rarityForDungeonLv(DG.dungeon.minLv, isBig || isMid);
   G.shardsByRarity[rar.id] = (G.shardsByRarity[rar.id] || 0) + shardGain;

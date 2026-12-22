@@ -491,11 +491,31 @@ function renderTown() {
    ============================================================ */
 function triggerTownInteract() {
   if (!TW) return;
-  if (TW.nearNpc) openTownNpcModal(TW.nearNpc.id);
-  else if (TW.nearExit) {
-    if (typeof AudioSys !== 'undefined') AudioSys.sfxClick();
-    setMode('world');
+  if (TW.nearNpc) {
+    openTownNpcModal(TW.nearNpc.id);
+  } else if (TW.nearExit) {
+    if (typeof exitTownToWorld === 'function') exitTownToWorld();
+    else setMode('world');
   }
+}
+
+function exitTownToWorld() {
+  if (typeof AudioSys !== 'undefined') AudioSys.sfxClick();
+  if (typeof closeTownModal === 'function') closeTownModal();
+  if (typeof closeModal === 'function') closeModal();
+  if (typeof DG !== 'undefined' && DG && DG._isWorldBattle) DG = null;
+  if (typeof BT !== 'undefined') BT = null;
+  if (typeof WM !== 'undefined' && WM) {
+    WM.player.x = WM_TOWN_POS.x;
+    WM.player.y = WM_TOWN_POS.y + 68;
+    WM.player.dir = 'down';
+    WM.target = null;
+    WM.nearbyInteract = null;
+    WM.encounterCooldown = 90;
+    if (typeof updateActiveSectors === 'function') updateActiveSectors();
+    if (typeof updateWorldCamera === 'function') updateWorldCamera(true);
+  }
+  if (typeof setMode === 'function') setMode('world');
 }
 
 function showTownModal(html) {
@@ -811,7 +831,8 @@ function finishQuizRushMinigame() {
     }
 
     if ($('btnEnterTown'))    $('btnEnterTown').onclick = () => enterTown();
-    if ($('btnExitTown'))     $('btnExitTown').onclick = () => setMode('world');
+    const btnExit = $('btnExitTown');
+if (btnExit) btnExit.onclick = (e) => { e.stopPropagation(); exitTownToWorld(); };
     if ($('btnTownInteract')) $('btnTownInteract').onclick = () => triggerTownInteract();
     if ($('btnTownRun'))      $('btnTownRun').onclick = () => { if (TW) { TW.player.running = !TW.player.running; updateTownHud(); } };
 

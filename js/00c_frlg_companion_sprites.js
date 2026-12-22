@@ -70,6 +70,24 @@
     'dog:water': '06_dog_blue_frlg_overworld_4dir.png',
     'dog:grass': '06_dog_green_frlg_overworld_4dir.png',
     'dog:dark':  '06_dog_purple_frlg_overworld_4dir.png',
+    // 第七批：蛇系列
+    'snake:water': '07_snake_blue_frlg_overworld_4dir.png',
+    'snake:grass': '07_snake_green_frlg_overworld_4dir.png',
+    'snake:fire':  '07_snake_red_frlg_overworld_4dir.png',
+    'snake:light': '07_snake_yellow_frlg_overworld_4dir.png',
+    'snake:dark':  '07_snake_purple_frlg_overworld_4dir.png',
+    // 第八批：惡魔系列
+    'demon:dark':   '08_demon_purple_frlg_overworld_4dir.png',
+    'demon:water':  '08_demon_blue_frlg_overworld_4dir.png',
+    'demon:fire':   '08_demon_red_frlg_overworld_4dir.png',
+    'demon:grass':  '08_demon_green_frlg_overworld_4dir.png',
+    'demon:light':  '08_demon_yellow_frlg_overworld_4dir.png',
+    // 第九批：元素精靈系列
+    'spirit:water': '09_elemental_cyan_frlg_overworld_4dir.png',
+    //'spirit:fire':  '09_elemental_red_frlg_overworld_4dir.png',
+    //'spirit:grass': '09_elemental_green_frlg_overworld_4dir.png',
+    //'spirit:light': '09_elemental_yellow_frlg_overworld_4dir.png',
+    //'spirit:dark':  '09_elemental_purple_frlg_overworld_4dir.png',
 
     // --- 預留插入區：其他種族隨從 ---
     // 'golem:fire':   '02_golem_red_frlg_overworld_4dir.png',

@@ -2009,54 +2009,57 @@ function openAccountModal(isFirstRun = false) {
    13. RIGHT-SIDE VIRTUAL JOYSTICK + KEYBOARD + HUD BINDINGS
    ============================================================ */
 function initJoystick() {
-  const zone = $('joystickZone');
-  if (!zone) return;
-  const btns = Array.from(zone.querySelectorAll('.dpad-btn'));
-  if (!btns.length) return;
-
   const dirVec = {
     up:    { dx: 0,  dy: -1 },
     down:  { dx: 0,  dy: 1  },
     left:  { dx: -1, dy: 0  },
     right: { dx: 1,  dy: 0  }
   };
-  let activeDir = null;
 
-  const applyDir = (dir) => {
-    activeDir = dir;
-    btns.forEach(b => b.classList.toggle('active', b.dataset.dir === dir));
-    if (dir && dirVec[dir]) {
-      INPUT.dx = dirVec[dir].dx;
-      INPUT.dy = dirVec[dir].dy;
-    } else {
-      INPUT.dx = 0;
-      INPUT.dy = 0;
-    }
-  };
+  ['joystickZone', 'worldJoystickZone'].forEach(zoneId => {
+    const zone = $(zoneId);
+    if (!zone) return;
+    const btns = Array.from(zone.querySelectorAll('.dpad-btn'));
+    if (!btns.length) return;
 
-  const reset = () => applyDir(null);
+    let activeDir = null;
 
-  btns.forEach(btn => {
-    btn.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      try { btn.setPointerCapture(e.pointerId); } catch {}
-      applyDir(btn.dataset.dir);
-    });
-    btn.addEventListener('pointermove', (e) => {
-      if (!activeDir) return;
-      const el = document.elementFromPoint(e.clientX, e.clientY);
-      const hit = el && el.closest ? el.closest('.dpad-btn') : null;
-      if (hit && hit.dataset.dir !== activeDir) {
-        applyDir(hit.dataset.dir);
+    const applyDir = (dir) => {
+      activeDir = dir;
+      btns.forEach(b => b.classList.toggle('active', b.dataset.dir === dir));
+      if (dir && dirVec[dir]) {
+        INPUT.dx = dirVec[dir].dx;
+        INPUT.dy = dirVec[dir].dy;
+      } else {
+        INPUT.dx = 0;
+        INPUT.dy = 0;
       }
-    });
-    btn.addEventListener('pointerup', reset);
-    btn.addEventListener('pointercancel', reset);
-    btn.addEventListener('lostpointercapture', reset);
-  });
+    };
 
-  window.addEventListener('blur', reset);
+    const reset = () => applyDir(null);
+
+    btns.forEach(btn => {
+      btn.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        try { btn.setPointerCapture(e.pointerId); } catch {}
+        applyDir(btn.dataset.dir);
+      });
+      btn.addEventListener('pointermove', (e) => {
+        if (!activeDir) return;
+        const el = document.elementFromPoint(e.clientX, e.clientY);
+        const hit = el && el.closest ? el.closest('.dpad-btn') : null;
+        if (hit && hit.dataset.dir !== activeDir) {
+          applyDir(hit.dataset.dir);
+        }
+      });
+      btn.addEventListener('pointerup', reset);
+      btn.addEventListener('pointercancel', reset);
+      btn.addEventListener('lostpointercapture', reset);
+    });
+
+    window.addEventListener('blur', reset);
+  });
 }
 
 function triggerDungeonInteract() {
@@ -2251,25 +2254,19 @@ window.addEventListener('keydown', e => {
     return;
   }
 
-  // 3) World Map Mode
+ // 3) World Map Mode (Free Exploration)
   if (MODE === 'world') {
-    if (e.code === 'ArrowRight' || e.code === 'KeyD' || e.code === 'ArrowDown' || e.code === 'KeyS') {
-      e.preventDefault();
-      window._kbDungeonIdx = (window._kbDungeonIdx + 1) % DUNGEONS.length;
-      syncKbDungeonChip(); AudioSys.sfxClick(); return;
+    if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyA','KeyS','KeyD'].includes(e.code)) {
+      INPUT.keys[e.code] = true;
     }
-    if (e.code === 'ArrowLeft' || e.code === 'KeyA' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+    if (e.code === 'Space') {
       e.preventDefault();
-      window._kbDungeonIdx = (window._kbDungeonIdx - 1 + DUNGEONS.length) % DUNGEONS.length;
-      syncKbDungeonChip(); AudioSys.sfxClick(); return;
+      if (!e.repeat && typeof toggleWorldRun === 'function') toggleWorldRun();
+    } else if (e.code === 'KeyE' || e.code === 'Enter') {
+      if (WM && WM.nearbyInteract) { e.preventDefault(); triggerWorldInteract(); }
+    } else if (e.code === 'KeyQ' && $('btnStaminaQuiz')) {
+      e.preventDefault(); $('btnStaminaQuiz').click();
     }
-    if (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyE') {
-      e.preventDefault();
-      const d = DUNGEONS[window._kbDungeonIdx || 0];
-      if (d) { AudioSys.sfxClick(); openDungeonEntryModal(d); }
-      return;
-    }
-    if (e.code === 'KeyQ' && $('btnStaminaQuiz')) { e.preventDefault(); $('btnStaminaQuiz').click(); return; }
     return;
   }
 
@@ -2362,6 +2359,7 @@ function loop() {
   animTick++;
   drawGuideFairy(animTick);
   if (MODE === 'world') renderWorldMap();
+  else if (MODE === 'town' && typeof renderTown === 'function') renderTown();
   else if (MODE === 'dungeon') { updateDungeon(); renderDungeon(); }
   else if (MODE === 'battle') renderBattleScene();
   if (BATTLE_TRANSITION.active) renderBattleTransition();
@@ -2370,6 +2368,9 @@ function loop() {
 
 window.onload = () => {
   initJoystick();
+  if ($('btnQuickTravel')) $('btnQuickTravel').onclick = () => { AudioSys.sfxClick(); openQuickTravelModal(); };
+  if ($('btnWmInteract')) $('btnWmInteract').onclick = (e) => { e.stopPropagation(); triggerWorldInteract(); };
+  if ($('btnWmRun')) $('btnWmRun').onclick = (e) => { e.stopPropagation(); toggleWorldRun(); };
   const activeUser = safeGetLS(ACTIVE_KEY);
   const all = loadAllLocalAccounts();
   if (activeUser && all[activeUser]) {

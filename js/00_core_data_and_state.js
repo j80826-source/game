@@ -384,42 +384,42 @@ const CLASSES = {
     desc: '均衡型（近戰×1.0、遠程×1.0、防禦×1.0），可使用所有武器（全武器傷害×0.9）。',
     meleeMul: 1.0, rangedMul: 1.0, defMul: 1.0, critBase: 0.05,
     color: '#4ea86d', hat: '#8f6237',
-    skills: ['normal','m_strike','m_smash','m_pierce','m_finisher','mag_beam','mag_strong','mag_death','mag_hyper','sup_atk','sup_def','sup_crit','heal_basic']
+    skills: ['normal','m_strike','m_smash','m_pierce','m_finisher','m_aoe_mid','m_aoe_high','mag_beam','mag_strong','mag_death','mag_hyper','sup_atk','sup_def','sup_crit','heal_basic']
   },
   mage: {
     id: 'mage', name: '法師', tier: 1, minLv: 1,
     desc: '遠程型（近戰×0.7、遠程×1.3、防禦×1.0），能施放麻痺／中毒／混亂異常狀態魔法，並可使用「小幅回復」（回復 30% HP）！',
     meleeMul: 0.7, rangedMul: 1.3, defMul: 1.0, critBase: 0.05,
     color: '#4e6de8', hat: '#2c3d8f',
-    skills: ['normal','m_strike','m_smash','mag_beam','mag_strong','mag_death','mag_hyper','mag_storm','mag_nova','mag_paralyze','mag_poison','mag_confuse','heal_minor']
+    skills: ['normal','m_strike','m_smash','mag_beam','mag_strong','mag_death','mag_hyper','mag_storm','mag_nova','mag_paralyze','mag_poison','mag_confuse','mag_aoe_high','mag_aoe_paralyze','mag_aoe_poison','mag_aoe_confuse','heal_minor']
   },
   warrior: {
     id: 'warrior', name: '戰士', tier: 1, minLv: 1,
     desc: '防禦型（近戰×1.0、遠程×0.7、防禦×1.3），精通所有輔助招式。',
     meleeMul: 1.0, rangedMul: 0.7, defMul: 1.3, critBase: 0.05,
     color: '#d9534f', hat: '#7d8794',
-    skills: ['normal','m_strike','m_smash','m_pierce','mag_beam','mag_strong','sup_atk','sup_def','sup_crit','sup_rally','sup_aegis']
+    skills: ['normal','m_strike','m_smash','m_pierce','m_aoe_mid','m_aoe_high','mag_beam','mag_strong','sup_atk','sup_def','sup_crit','sup_rally','sup_aegis']
   },
   rogue: {
     id: 'rogue', name: '盜賊', tier: 2, minLv: 30,
     desc: '爆發近戰（近戰×1.3、遠程×0.7、防禦×0.7，爆擊率 20%），精通所有近戰招式。',
     meleeMul: 1.3, rangedMul: 0.7, defMul: 0.7, critBase: 0.20,
     color: '#6b4799', hat: '#2c1e40',
-    skills: ['normal','m_strike','m_smash','m_pierce','m_finisher','m_whirl','m_judgment','m_assassinate']
+    skills: ['normal','m_strike','m_smash','m_pierce','m_finisher','m_whirl','m_judgment','m_assassinate','m_aoe_mid','m_aoe_high']
   },
   cleric: {
     id: 'cleric', name: '牧師', tier: 2, minLv: 30,
     desc: '守護治癒（近戰×0.7、遠程×1.0、防禦×1.3），精通所有回復與魔法招式。',
     meleeMul: 0.7, rangedMul: 1.0, defMul: 1.3, critBase: 0.05,
     color: '#f0e6c8', hat: '#d9a441',
-    skills: ['normal','mag_beam','mag_strong','mag_death','mag_hyper','mag_storm','mag_nova','heal_basic','heal_mid','heal_mega','heal_meditate']
+    skills: ['normal','mag_beam','mag_strong','mag_death','mag_hyper','mag_storm','mag_nova','mag_aoe_high','mag_aoe_paralyze','mag_aoe_poison','mag_aoe_confuse','heal_basic','heal_mid','heal_mega','heal_meditate']
   },
   gunner: {
     id: 'gunner', name: '砲師', tier: 2, minLv: 30,
     desc: '科技重砲（近戰×0.7、遠程×1.3、防禦×0.7），精通所有無視防禦的科技招式。',
     meleeMul: 0.7, rangedMul: 1.3, defMul: 0.7, critBase: 0.05,
     color: '#d9822b', hat: '#47525e',
-    skills: ['normal','tech_beam','tech_strong','tech_death','tech_hyper','tech_orbital']
+    skills: ['normal','tech_beam','tech_strong','tech_death','tech_hyper','tech_orbital','tech_aoe_fire','tech_aoe_water','tech_aoe_grass','tech_aoe_light','tech_aoe_dark']
   }
 };
 
@@ -443,6 +443,9 @@ const SKILLS = {
   m_finisher:  { id:'m_finisher',  cat:'melee',   name:'必殺攻擊',     power:100, costType:'hp',   costPct:0.17, cost:5, reqLv:22, effect:'無' },
   m_assassinate:{ id:'m_assassinate',cat:'melee',   name:'暗殺',         power:45,  costType:'hp',   costPct:0.32, cost:5, reqLv:18, assassinateChance:0.50, effect:'消耗大量HP，50%機率秒殺非Boss敵人（對Boss無效）' },
   m_judgment:  { id:'m_judgment',  cat:'melee',   name:'蒼穹斷罪斬',   power:160, costType:'hp',   costPct:0.20, cost:6, reqLv:48, effect:'高爆擊(+25%)', bonusCrit:0.25 },
+  // 近戰範圍（2種：消耗高比例 HP）
+  m_aoe_mid:   { id:'m_aoe_mid',   cat:'melee',   name:'裂地橫掃',     power:75,  costType:'hp',   costPct:0.22, cost:5, reqLv:20, aoe:true, effect:'範圍攻擊・中威力（全體敵人）' },
+  m_aoe_high:  { id:'m_aoe_high',  cat:'melee',   name:'崩天滅世斬',   power:145, costType:'hp',   costPct:0.35, cost:8, reqLv:42, aoe:true, bonusCrit:0.20, effect:'範圍攻擊・高威力・爆擊+20%（全體敵人）' },
   // Magic Ranged (MP cost, uses Weapon Element)
   mag_beam:    { id:'mag_beam',    cat:'magic',   name:'光束',         power:5,   costType:'mp',   cost:7,   reqLv:1,  effect:'依武器屬性' },
   mag_strong:  { id:'mag_strong',  cat:'magic',   name:'強力光束',     power:20,  costType:'mp',   cost:22,  reqLv:6,  effect:'依武器屬性' },
@@ -450,16 +453,27 @@ const SKILLS = {
   mag_hyper:   { id:'mag_hyper',   cat:'magic',   name:'破壞死光',     power:100, costType:'mp',   cost:80,  reqLv:26, effect:'高爆擊(+25%)', bonusCrit:0.25 },
   mag_storm:   { id:'mag_storm',   cat:'magic',   name:'元素風暴',     power:75,  costType:'mp',   cost:65,  reqLv:34, effect:'降敵防20%三回合', debuffDef:true },
   mag_nova:    { id:'mag_nova',    cat:'magic',   name:'星辰毀滅砲',   power:165, costType:'mp',   cost:130, reqLv:52, effect:'高爆擊(+30%)', bonusCrit:0.30 },
-  // Mage-Exclusive Status Ailment Magic (異常狀態技能：僅法師可施放!)
+  // Mage-Exclusive Status Ailment Magic (異常狀態技能)
   mag_paralyze:{ id:'mag_paralyze',cat:'magic',   name:'雷霆麻痺術',   power:12,  costType:'mp',   cost:16,  reqLv:3,  effect:'使敵人麻痺1回合(無法行動・不可疊加)', applyStatus:'paralyze' },
   mag_poison:  { id:'mag_poison',  cat:'magic',   name:'劇毒侵蝕術',   power:10,  costType:'mp',   cost:14,  reqLv:5,  effect:'使敵人中毒持續扣血3回合(可疊加)',     applyStatus:'poison' },
   mag_confuse: { id:'mag_confuse', cat:'magic',   name:'幻影混亂術',   power:10,  costType:'mp',   cost:18,  reqLv:8,  effect:'使敵人混亂3回合(50%自傷20HP且失敗)', applyStatus:'confuse' },
+  // 遠程魔法範圍（法師、牧師共用：1 高威力 ＋ 3 異常狀態）
+  mag_aoe_high:     { id:'mag_aoe_high',     cat:'magic', name:'末日星隕',     power:140, costType:'mp', cost:125, reqLv:44, aoe:true, bonusCrit:0.20, effect:'範圍攻擊・高威力・爆擊+20%（依武器屬性）' },
+  mag_aoe_paralyze: { id:'mag_aoe_paralyze', cat:'magic', name:'雷暴麻痺網',   power:35,  costType:'mp', cost:55,  reqLv:26, aoe:true, applyStatus:'paralyze', effect:'範圍攻擊・全體陷入麻痺1回合（不可疊加）' },
+  mag_aoe_poison:   { id:'mag_aoe_poison',   cat:'magic', name:'劇毒瘴氣領域', power:30,  costType:'mp', cost:50,  reqLv:28, aoe:true, applyStatus:'poison',   effect:'範圍攻擊・全體陷入中毒3回合（可疊加）' },
+  mag_aoe_confuse:  { id:'mag_aoe_confuse',  cat:'magic', name:'群體幻影混亂', power:30,  costType:'mp', cost:60,  reqLv:30, aoe:true, applyStatus:'confuse',  effect:'範圍攻擊・全體陷入混亂3回合' },
   // Tech Ranged (MP cost, ignores DEF & elemental weakness/resist)
   tech_beam:   { id:'tech_beam',   cat:'tech',    name:'科技光束',     power:6,   costType:'mp',   cost:7,   reqLv:1,  effect:'無視防禦與屬性' },
   tech_strong: { id:'tech_strong', cat:'tech',    name:'強力電漿束',   power:22,  costType:'mp',   cost:22,  reqLv:8,  effect:'無視防禦與屬性' },
   tech_death:  { id:'tech_death',  cat:'tech',    name:'粒子死亡射線', power:54,  costType:'mp',   cost:44,  reqLv:18, effect:'無視防禦與屬性' },
   tech_hyper:  { id:'tech_hyper',  cat:'tech',    name:'超載破壞死光', power:108, costType:'mp',   cost:80,  reqLv:30, effect:'高爆擊+無視防禦', bonusCrit:0.25 },
   tech_orbital:{ id:'tech_orbital',cat:'tech',    name:'軌道雷射轟炸', power:175, costType:'mp',   cost:135, reqLv:50, effect:'高爆擊+無視防禦', bonusCrit:0.30 },
+  // 砲師科技範圍（5 種屬性各 1 種，皆為中威力、無視防禦並套用對應屬性剋制）
+  tech_aoe_fire:  { id:'tech_aoe_fire',  cat:'tech', name:'烈焰集束砲',   power:82, costType:'mp', cost:78, reqLv:32, aoe:true, fixedElem:'fire',  effect:'範圍中威力・🔥火屬性（無視防禦）' },
+  tech_aoe_water: { id:'tech_aoe_water', cat:'tech', name:'高壓水柱砲',   power:82, costType:'mp', cost:78, reqLv:32, aoe:true, fixedElem:'water', effect:'範圍中威力・💧水屬性（無視防禦）' },
+  tech_aoe_grass: { id:'tech_aoe_grass', cat:'tech', name:'劇毒孢子砲',   power:82, costType:'mp', cost:78, reqLv:32, aoe:true, fixedElem:'grass', effect:'範圍中威力・🌿草屬性（無視防禦）' },
+  tech_aoe_light: { id:'tech_aoe_light', cat:'tech', name:'耀光粒子砲',   power:82, costType:'mp', cost:78, reqLv:32, aoe:true, fixedElem:'light', effect:'範圍中威力・✨光屬性（無視防禦）' },
+  tech_aoe_dark:  { id:'tech_aoe_dark',  cat:'tech', name:'虛空暗物質砲', power:82, costType:'mp', cost:78, reqLv:32, aoe:true, fixedElem:'dark',  effect:'範圍中威力・🌑暗屬性（無視防禦）' },
   // Support (MP cost)
   sup_atk:     { id:'sup_atk',     cat:'support', name:'攻擊強化',     power:0,   costType:'mp',   cost:7,   reqLv:1,  effect:'攻擊×1.5(3回合)', buff:'atk' },
   sup_def:     { id:'sup_def',     cat:'support', name:'防禦強化',     power:0,   costType:'mp',   cost:7,   reqLv:1,  effect:'防禦×1.5(3回合)', buff:'def' },
