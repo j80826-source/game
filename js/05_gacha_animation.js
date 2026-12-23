@@ -315,7 +315,7 @@ function showGachaResultModal(results, title, skipCutscene = false) {
             <canvas class="gacha-comp-cvs" data-cid="${c.id}" width="64" height="64" style="width:96px;height:96px;image-rendering:pixelated;image-rendering:crisp-edges;"></canvas>
           </div>
         </div>
-        <div style="font-size:11px;color:#8be8cb;margin-bottom:4px;">${c.desc} ・ ${getCompanionRoleSkillText(c.role)}</div>
+        <div style="font-size:11px;color:#8be8cb;margin-bottom:4px;">${c.desc} ・ ${getCompanionRoleSkillText(c.role, c)}</div>
         <div style="font-size:11px;color:${c._isNew ? '#7ef2c8' : 'var(--muted)'};font-weight:700;">
           ${c._isNew ? '✨ NEW 新夥伴加入圖鑑！' : c._dupNote}
         </div>

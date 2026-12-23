@@ -123,23 +123,23 @@ function getWmDungeonPos(d) {
   return (sec && sec.dgPos) ? sec.dgPos : { x: WM_TOWN_POS.x, y: WM_TOWN_POS.y + 96 };
 }
 
-// GBA 紅藍寶石高彩度自然色盤（柔和統一，無突兀色塊）
+// GBA 薩爾達縮小帽風格：高彩度鮮明草地、暖金土路與高對比深色岩壁
 const WM_BIOME_PALETTES = {
-  ocean:    { base: '#2474b5', dark: '#1b5a91', light: '#479de0', spec: '#a8e2ff', road: '#d9c398', cliff: '#7a5838' },
-  water:    { base: '#3490d6', dark: '#2472b3', light: '#68b9f2', spec: '#d6f2ff', road: '#d9c398', cliff: '#7a5838' },
-  beach:    { base: '#ebd896', dark: '#d6be76', light: '#f7eac0', spec: '#fff8de', road: '#d6b672', cliff: '#a67b46' },
-  plain:    { base: '#78c996', dark: '#5cb07d', light: '#9ae0b2', spec: '#bdf2ce', road: '#dec99e', cliff: '#8f6342' },
-  town:     { base: '#7ac78c', dark: '#5fa871', light: '#99dea8', spec: '#c2f2cc', road: '#dfd2b8', cliff: '#7a7582' },
-  forest:   { base: '#57a872', dark: '#3e8a58', light: '#75c48e', spec: '#9de0b2', road: '#cfb482', cliff: '#755333' },
-  swamp:    { base: '#4f8576', dark: '#39665a', light: '#6ba393', spec: '#8fc2b3', road: '#a89a7a', cliff: '#4a5746' },
-  mountain: { base: '#c49664', dark: '#a67847', light: '#dba974', spec: '#f0c899', road: '#e6caa0', cliff: '#7d4d2a' },
-  snow:     { base: '#dfeff7', dark: '#c2dce8', light: '#f2faff', spec: '#ffffff', road: '#b0cadb', cliff: '#6b879c' },
-  volcano:  { base: '#5c3830', dark: '#452720', light: '#754940', spec: '#ff7b3b', road: '#8c5a48', cliff: '#331914' },
-  steam:    { base: '#87725c', dark: '#6e5a46', light: '#a18b73', spec: '#e3b064', road: '#c4a67d', cliff: '#4d3b2c' },
-  ruins:    { base: '#829e74', dark: '#67825a', light: '#9eb890', spec: '#c4d9b8', road: '#c9bfaa', cliff: '#635d52' },
-  bay:      { base: '#73c48e', dark: '#56a672', light: '#93dea9', spec: '#baf2ca', road: '#dec592', cliff: '#7a5838' },
-  desert:   { base: '#e8c674', dark: '#d1ac58', light: '#f5db98', spec: '#fff0c2', road: '#cfa255', cliff: '#9c6b32' },
-  void:     { base: '#382752', dark: '#281b3d', light: '#4d376e', spec: '#c285ff', road: '#695287', cliff: '#1c112e' }
+  ocean:    { base: '#1e6eb8', dark: '#15508c', light: '#479de0', spec: '#b3e8ff', road: '#d9b870', cliff: '#7a5233' },
+  water:    { base: '#2c8ae0', dark: '#1e6bb5', light: '#68b9f2', spec: '#dcf4ff', road: '#d9b870', cliff: '#7a5233' },
+  beach:    { base: '#f0dc92', dark: '#d6be6b', light: '#faf0c5', spec: '#fffbe3', road: '#d4a657', cliff: '#9c6c38' },
+  plain:    { base: '#8cd64f', dark: '#6eb83b', light: '#b3ed6d', spec: '#d7ff99', road: '#e3bf59', cliff: '#96613a' },
+  town:     { base: '#82cf59', dark: '#65b041', light: '#a9e878', spec: '#d1ffad', road: '#e0cfa2', cliff: '#7d7785' },
+  forest:   { base: '#4ea84f', dark: '#35853b', light: '#73c768', spec: '#a6e88e', road: '#cca65e', cliff: '#6b492c' },
+  swamp:    { base: '#477f62', dark: '#305e47', light: '#64a380', spec: '#8fd1ab', road: '#a69265', cliff: '#404d3c' },
+  mountain: { base: '#c99357', dark: '#a66f38', light: '#e3ad6d', spec: '#f7cf97', road: '#e3bd7d', cliff: '#7d4423' },
+  snow:     { base: '#dceef8', dark: '#b8d7e8', light: '#f4fbff', spec: '#ffffff', road: '#a8c6db', cliff: '#5b7894' },
+  volcano:  { base: '#573129', dark: '#3d1f19', light: '#734237', spec: '#ff803b', road: '#8a533f', cliff: '#2b130f' },
+  steam:    { base: '#8c7256', dark: '#6b533b', light: '#ad9070', spec: '#f0bc68', road: '#c9a36f', cliff: '#473322' },
+  ruins:    { base: '#86a868', dark: '#688a4c', light: '#a6c785', spec: '#d0e8b0', road: '#ccc09f', cliff: '#5e584c' },
+  bay:      { base: '#76cc68', dark: '#57ab4b', light: '#9ae386', spec: '#c9f7b5', road: '#debd6d', cliff: '#7a5233' },
+  desert:   { base: '#edc664', dark: '#cfa446', light: '#fae08f', spec: '#fff4c4', road: '#c9943e', cliff: '#96612a' },
+  void:     { base: '#34224f', dark: '#241638', light: '#4d3373', spec: '#cc91ff', road: '#664d8a', cliff: '#190e2b' }
 };
 
 function wmHash(x, y) {
@@ -317,71 +317,131 @@ function drawHoennWaterTile(c, sx, sy, tx, ty, info, sec) {
   const eW = isTileWaterLike(tx + 1, ty);
   const allSurrounded = nW && sW && wW && eW;
 
-  // 遠離岸邊的深水區聚落（參考圖中的深藍水域）
-  const deepNoise = Math.sin(tx * 0.34 + 0.5) * Math.cos(ty * 0.34 - 0.3) + (wmHash(tx, ty) - 0.5) * 0.25;
-  const isDeep = allSurrounded && (isOcean ? deepNoise > 0.15 : deepNoise > 0.38);
+  // 深水區與柔和波浪色彩（參考寶可夢黑白自由樂園島：鮮亮湛藍＋柔順斜波＋層次白浪）
+  const deepNoise = Math.sin(tx * 0.32 + 0.5) * Math.cos(ty * 0.32 - 0.3) + (wmHash(tx, ty) - 0.5) * 0.18;
+  const isDeep = allSurrounded && (isOcean ? deepNoise > 0.18 : deepNoise > 0.42);
 
   const pal = isSwamp
-    ? { base: '#2a6b63', deep: '#1b4a44', waveHi: '#4fa394', waveLo: '#1f544d', shallow: '#5fb5a4', foam: '#c8f5e8' }
-    : { base: '#2c76bd', deep: '#194b87', waveHi: '#4a98db', waveLo: '#205b99', shallow: '#5fb8e8', foam: '#e6f8ff' };
+    ? {
+        base: '#28756a', deep: '#1b574f', swell: '#338c7e',
+        ribbon: 'rgba(130, 214, 196, 0.32)', glint: 'rgba(210, 250, 240, 0.45)',
+        shallow: '#5db8a6', shallowGlow: 'rgba(130, 224, 206, 0.48)',
+        foamMid: '#c4f2e6', foam: '#eefcf8'
+      }
+    : {
+        base: '#1f74c7', deep: '#165aa3', swell: '#2d86db',
+        ribbon: 'rgba(128, 208, 255, 0.36)', glint: 'rgba(218, 246, 255, 0.52)',
+        shallow: '#4eb0eb', shallowGlow: 'rgba(145, 224, 255, 0.54)',
+        foamMid: '#bfeaff', foam: '#f4fbff'
+      };
 
-  // 1. 底色（一般水域或深水區）
+  // 1. 乾淨鮮亮的湛藍底色
   c.fillStyle = isDeep ? pal.deep : pal.base;
   c.fillRect(sx, sy, WM_TILE, WM_TILE);
 
-  // 2. GBA 風格細密交錯水平波紋（每 4px 一層）
-  for (let row = 2; row < WM_TILE; row += 4) {
-    const stagger = ((row / 4 + tx + ty) % 2 === 0) ? 2 : 10;
-    c.fillStyle = isDeep ? '#235fa3' : pal.waveHi;
-    c.fillRect(sx + stagger, sy + row, 10, 2);
-    c.fillRect(sx + ((stagger + 16) % 24), sy + row, 7, 2);
+  // 2. 柔順連續的斜向水波紋（跨瓦片無縫流動，取代雜亂的橫條磚紋）
+  const phase = (tx * 1.15 + ty * 0.85);
+  const swellWave = Math.sin(phase);
+  if (swellWave > 0.12) {
+    c.fillStyle = pal.swell;
+    c.beginPath();
+    c.ellipse(sx + 16, sy + 14, 15, 7, -0.45, 0, Math.PI * 2);
+    c.fill();
+  }
+  // 細長柔和的斜向波浪高光絲帶
+  c.strokeStyle = pal.ribbon;
+  c.lineWidth = 2;
+  c.lineCap = 'round';
+  const rOffX = ((tx * 7 + ty * 13) % 10) - 5;
+  const rOffY = ((tx * 11 + ty * 5) % 8) - 4;
+  c.beginPath();
+  c.moveTo(sx + 4 + rOffX, sy + 11 + rOffY);
+  c.quadraticCurveTo(sx + 12 + rOffX, sy + 6 + rOffY, sx + 22 + rOffX, sy + 5 + rOffY);
+  c.stroke();
 
-    c.fillStyle = isDeep ? '#133a6b' : pal.waveLo;
-    c.fillRect(sx + stagger + 2, sy + row + 2, 8, 1);
+  if (wmHash(tx * 2.3, ty * 1.7) > 0.35) {
+    c.strokeStyle = pal.glint;
+    c.lineWidth = 1.5;
+    c.beginPath();
+    c.moveTo(sx + 10, sy + 24);
+    c.quadraticCurveTo(sx + 17, sy + 20, sx + 26, sy + 20);
+    c.stroke();
   }
 
   // 3. 急流瀑布白水條紋（北方高地與蒸氣溪谷）
   if ((sec.biome === 'mountain' || sec.biome === 'steam') && info.type === 'water') {
-    c.fillStyle = 'rgba(225, 248, 255, 0.52)';
-    c.fillRect(sx + 6, sy, 3, WM_TILE);
-    c.fillRect(sx + 18, sy, 4, WM_TILE);
-    c.fillStyle = 'rgba(255, 255, 255, 0.72)';
+    c.fillStyle = 'rgba(215, 245, 255, 0.45)';
+    c.fillRect(sx + 6, sy, 4, WM_TILE);
+    c.fillRect(sx + 19, sy, 4, WM_TILE);
+    c.fillStyle = 'rgba(255, 255, 255, 0.68)';
     c.fillRect(sx + 7, sy + ((ty * 7) % 16), 2, 10);
   }
 
-  // 4. 岸邊淺灘漸層與白色像素碎浪（與陸地交界處自動生成）
-  if (!nW) {
-    // 島嶼南岸陰影 + 淺灘 + 碎浪
-    c.fillStyle = 'rgba(12, 32, 64, 0.34)'; c.fillRect(sx, sy, WM_TILE, 3);
-    c.fillStyle = pal.shallow; c.fillRect(sx, sy + 3, WM_TILE, 4);
+  // 4. 岸邊柔和淺灘漸層與圓弧層次白浪（參考附圖蓬鬆海浪邊緣）
+  const drawFoamBand = (x1, y1, x2, y2, nx, ny) => {
+    // 亮天藍淺水過渡帶（嚴格朝水域內側延伸）
+    c.fillStyle = pal.shallowGlow;
+    if (y1 === y2) {
+      c.fillRect(sx, ny > 0 ? y1 : y1 - 12, WM_TILE, 12);
+    } else {
+      c.fillRect(nx > 0 ? x1 : x1 - 12, sy, 12, WM_TILE);
+    }
+    // 較濃淺灘內帶
+    c.fillStyle = pal.shallow;
+    if (y1 === y2) {
+      const top = ny > 0 ? y1 : y1 - 8;
+      c.fillRect(0 + sx, top, WM_TILE, 8);
+    } else {
+      const left = nx > 0 ? x1 : x1 - 8;
+      c.fillRect(left, sy, 8, WM_TILE);
+    }
+    // 外層淡藍白浪花泡
+    c.fillStyle = pal.foamMid;
+    const steps = 4;
+    for (let i = 0; i < steps; i++) {
+      const t = (i + 0.5) / steps;
+      const fx = x1 + (x2 - x1) * t;
+      const fy = y1 + (y2 - y1) * t;
+      const rad = 5 + ((tx + ty + i) % 2) * 1.5;
+      c.beginPath();
+      c.arc(fx + nx * 4, fy + ny * 4, rad, 0, Math.PI * 2);
+      c.fill();
+    }
+    // 最靠岸亮白浪緣
     c.fillStyle = pal.foam;
-    c.fillRect(sx + 2, sy + 3, 10, 2); c.fillRect(sx + 16, sy + 4, 12, 2);
+    for (let i = 0; i < steps; i++) {
+      const t = (i + 0.5) / steps;
+      const fx = x1 + (x2 - x1) * t;
+      const fy = y1 + (y2 - y1) * t;
+      const rad = 3.5 + ((tx * 3 + ty + i) % 2) * 1.2;
+      c.beginPath();
+      c.arc(fx + nx * 2, fy + ny * 2, rad, 0, Math.PI * 2);
+      c.fill();
+    }
+  };
+
+  if (!nW) {
+    drawFoamBand(sx, sy + 1, sx + WM_TILE, sy + 1, 0, 1);
+    c.fillStyle = 'rgba(10, 34, 68, 0.24)'; c.fillRect(sx, sy, WM_TILE, 2);
   }
   if (!sW) {
-    c.fillStyle = pal.shallow; c.fillRect(sx, sy + WM_TILE - 6, WM_TILE, 6);
-    c.fillStyle = pal.foam;
-    c.fillRect(sx + 4, sy + WM_TILE - 4, 10, 2); c.fillRect(sx + 18, sy + WM_TILE - 3, 10, 2);
+    drawFoamBand(sx, sy + WM_TILE - 1, sx + WM_TILE, sy + WM_TILE - 1, 0, -1);
   }
   if (!wW) {
-    c.fillStyle = pal.shallow; c.fillRect(sx, sy, 6, WM_TILE);
-    c.fillStyle = pal.foam;
-    c.fillRect(sx + 2, sy + 4, 2, 10); c.fillRect(sx + 3, sy + 18, 2, 10);
+    drawFoamBand(sx + 1, sy, sx + 1, sy + WM_TILE, 1, 0);
   }
   if (!eW) {
-    c.fillStyle = pal.shallow; c.fillRect(sx + WM_TILE - 6, sy, 6, WM_TILE);
-    c.fillStyle = pal.foam;
-    c.fillRect(sx + WM_TILE - 4, sy + 3, 2, 11); c.fillRect(sx + WM_TILE - 5, sy + 18, 2, 10);
+    drawFoamBand(sx + WM_TILE - 1, sy, sx + WM_TILE - 1, sy + WM_TILE, -1, 0);
   }
 
-  // 5. 海中點綴灰藍暗礁石（帶底部白浪圈，重現紅藍寶石航道感）
+  // 5. 海中點綴灰藍暗礁石（圓潤浪花圈）
   const hRock = wmHash(tx * 5.7, ty * 3.1);
   if (allSurrounded && hRock > 0.90) {
     const rx = sx + 8, ry = sy + 9;
-    // 底部碎浪圈
+    c.fillStyle = pal.foamMid;
+    c.beginPath(); c.ellipse(rx + 8, ry + 11, 12, 4, 0, 0, Math.PI * 2); c.fill();
     c.fillStyle = pal.foam;
-    c.fillRect(rx - 2, ry + 11, 20, 3);
-    c.fillRect(rx, ry + 13, 16, 2);
-    // 暗礁像素本體
+    c.beginPath(); c.ellipse(rx + 8, ry + 11, 10, 2.5, 0, 0, Math.PI * 2); c.fill();
     c.fillStyle = '#24303d'; c.fillRect(rx + 1, ry + 2, 14, 10); c.fillRect(rx + 3, ry, 10, 12);
     c.fillStyle = '#5c6d7d'; c.fillRect(rx + 2, ry + 3, 12, 8); c.fillRect(rx + 4, ry + 1, 8, 9);
     c.fillStyle = '#96a9ba'; c.fillRect(rx + 4, ry + 2, 6, 4);
@@ -400,117 +460,339 @@ function drawDetailedGroundTile(c, sx, sy, biome, h, tx, ty) {
   c.fillStyle = pal.base;
   c.fillRect(sx, sy, WM_TILE, WM_TILE);
 
+  // 細微地面起伏與像素草葉紋理（減少單色平塗感）
   c.fillStyle = pal.light;
-  c.fillRect(sx + 4, sy + 6, 4, 2);
-  c.fillRect(sx + 20, sy + 18, 4, 2);
+  c.fillRect(sx + 3 + Math.floor(h * 4), sy + 5, 3, 2);
+  c.fillRect(sx + 19, sy + 18 + Math.floor((1 - h) * 4), 4, 2);
   c.fillStyle = pal.dark;
-  c.fillRect(sx + 6, sy + 8, 2, 2);
-  c.fillRect(sx + 22, sy + 20, 2, 2);
+  c.fillRect(sx + 4 + Math.floor(h * 4), sy + 7, 2, 2);
+  c.fillRect(sx + 21, sy + 20 + Math.floor((1 - h) * 4), 2, 2);
 
   if (biome === 'plain' || biome === 'town' || biome === 'forest' || biome === 'bay') {
-    const cluster = Math.sin(tx * 0.55) * Math.cos(ty * 0.55);
-    if (cluster > 0.32 && biome !== 'town') {
-      const gx = sx + 3, gy = sy + 4;
-      c.fillStyle = '#255c39';
-      c.fillRect(gx + 2, gy + 16, 22, 6);
-      c.fillStyle = '#2f7a4a';
-      c.fillRect(gx, gy + 8, 6, 12);
-      c.fillRect(gx + 8, gy + 4, 8, 16);
-      c.fillRect(gx + 18, gy + 8, 6, 12);
-      c.fillStyle = '#49a867';
-      c.fillRect(gx + 2, gy + 6, 4, 8);
-      c.fillRect(gx + 10, gy + 2, 4, 10);
-      c.fillRect(gx + 18, gy + 6, 4, 8);
-      c.fillStyle = '#8be0a2';
-      c.fillRect(gx + 10, gy + 2, 2, 4);
-    } else if (h > 0.84) {
-      c.fillStyle = h > 0.92 ? '#ff6b8b' : '#ffe066';
-      c.fillRect(sx + 10, sy + 12, 6, 6);
-      c.fillStyle = '#ffffff';
+    if (h > 0.60 && biome !== 'town') {
+      // 縮小帽風格小白花／藍花花海（移除不可燃的靜態裝飾灌木，確保地圖上所有草叢都能被燒掉）
+      const fx = sx + 4 + Math.floor(h * 10);
+      const fy = sy + 6 + Math.floor((1 - h) * 14);
+      // 淺綠草梗
+      c.fillStyle = pal.dark;
+      c.fillRect(fx, fy + 4, 2, 4);
+      c.fillRect(fx + 5, fy + 2, 2, 5);
+      c.fillRect(fx + 9, fy + 5, 2, 3);
+      // 花瓣與花蕊
+      if (h > 0.80) {
+        c.fillStyle = h > 0.90 ? '#fffbe6' : '#dff5ff';
+        c.fillRect(fx - 1, fy + 1, 5, 5);
+        c.fillRect(fx + 8, fy + 2, 4, 4);
+        c.fillStyle = h > 0.90 ? '#ffd84d' : '#5cb8ff';
+        c.fillRect(fx + 1, fy + 3, 2, 2);
+        c.fillRect(fx + 9, fy + 3, 2, 2);
+      } else {
+        c.fillStyle = pal.spec;
+        c.fillRect(fx + 1, fy + 2, 2, 2);
+        c.fillRect(fx + 6, fy, 2, 2);
+      }
+    } else {
+      // 輕微雙葉草紋理
+      c.fillStyle = pal.dark;
+      c.fillRect(sx + 10, sy + 16, 2, 4);
+      c.fillRect(sx + 12, sy + 14, 2, 6);
+      c.fillStyle = pal.light;
       c.fillRect(sx + 12, sy + 14, 2, 2);
     }
-  } else if (biome === 'volcano' && h > 0.78) {
-    c.fillStyle = '#2b1410'; c.fillRect(sx + 4, sy + 12, 20, 6);
-    c.fillStyle = '#ff6e3b'; c.fillRect(sx + 6, sy + 13, 16, 4);
-    c.fillStyle = '#ffd166'; c.fillRect(sx + 10, sy + 14, 8, 2);
-  } else if (biome === 'snow' && h > 0.65) {
-    c.fillStyle = '#ffffff'; c.fillRect(sx + 6, sy + 8, 8, 3);
-    c.fillStyle = '#a8cce0'; c.fillRect(sx + 8, sy + 11, 6, 2);
-  } else if (biome === 'desert' && h > 0.6) {
-    c.fillStyle = pal.dark; c.fillRect(sx + 4, sy + 14, 16, 2);
-    c.fillStyle = pal.light; c.fillRect(sx + 6, sy + 12, 12, 2);
-  } else if (biome === 'steam' && h > 0.72) {
-    c.fillStyle = '#5c4b3b'; c.fillRect(sx + 2, sy + 2, 28, 28);
-    c.fillStyle = '#8f7860'; c.fillRect(sx + 4, sy + 4, 24, 24);
-    c.fillStyle = '#d9b273';
-    c.fillRect(sx + 6, sy + 6, 2, 2); c.fillRect(sx + 24, sy + 6, 2, 2);
-    c.fillRect(sx + 6, sy + 24, 2, 2); c.fillRect(sx + 24, sy + 24, 2, 2);
-  } else if (biome === 'ruins' && h > 0.72) {
-    c.fillStyle = '#a8b09c'; c.fillRect(sx + 3, sy + 3, 26, 26);
-    c.fillStyle = '#7c8570'; c.fillRect(sx + 5, sy + 5, 22, 22);
-    c.fillStyle = '#52594a'; c.fillRect(sx + 12, sy + 5, 2, 14);
-  } else if (biome === 'void' && h > 0.8) {
-    c.fillStyle = '#7e42d4'; c.fillRect(sx + 12, sy + 12, 6, 6);
-    c.fillStyle = '#e5ccff'; c.fillRect(sx + 14, sy + 14, 2, 2);
+  } else if (biome === 'volcano') {
+    c.fillStyle = '#29120e';
+    c.fillRect(sx + 4, sy + 14, 18, 4);
+    if (h > 0.72) {
+      c.fillStyle = '#c42e1b'; c.fillRect(sx + 5, sy + 13, 16, 5);
+      c.fillStyle = '#ff6e3b'; c.fillRect(sx + 7, sy + 14, 12, 3);
+      c.fillStyle = '#ffe066'; c.fillRect(sx + 10, sy + 14, 6, 2);
+    } else {
+      c.fillStyle = '#40211b'; c.fillRect(sx + 18, sy + 6, 8, 5);
+      c.fillStyle = '#6b3d33'; c.fillRect(sx + 18, sy + 6, 6, 2);
+    }
+  } else if (biome === 'snow') {
+    if (h > 0.55) {
+      c.fillStyle = '#9cc0d6'; c.fillRect(sx + 6, sy + 12, 16, 4);
+      c.fillStyle = '#e8f7ff'; c.fillRect(sx + 5, sy + 10, 15, 3);
+      c.fillStyle = '#ffffff'; c.fillRect(sx + 6, sy + 9, 10, 2);
+    }
+    if (h > 0.85) {
+      c.fillStyle = '#ffffff';
+      c.fillRect(sx + 22, sy + 6, 2, 6);
+      c.fillRect(sx + 20, sy + 8, 6, 2);
+    }
+  } else if (biome === 'desert') {
+    if (h > 0.45) {
+      c.fillStyle = pal.dark; c.fillRect(sx + 3, sy + 15, 22, 3);
+      c.fillStyle = pal.light; c.fillRect(sx + 5, sy + 12, 18, 3);
+      c.fillStyle = pal.spec; c.fillRect(sx + 7, sy + 12, 10, 1);
+    }
+    if (h > 0.86) {
+      c.fillStyle = '#9c6f33'; c.fillRect(sx + 20, sy + 22, 4, 3);
+      c.fillStyle = '#d9ad66'; c.fillRect(sx + 20, sy + 21, 3, 2);
+    }
+  } else if (biome === 'steam') {
+    // 低彩度無黑邊蒸氣金屬地板，柔和融入背景
+    c.fillStyle = h > 0.65 ? '#8f8478' : '#857a6f';
+    c.fillRect(sx, sy, WM_TILE, WM_TILE);
+    // 淡柔接縫與微弱高光
+    c.fillStyle = '#9c9286'; c.fillRect(sx + 1, sy + 1, WM_TILE - 2, 1); c.fillRect(sx + 1, sy + 1, 1, WM_TILE - 2);
+    c.fillStyle = '#756b61'; c.fillRect(sx, sy + WM_TILE - 1, WM_TILE, 1); c.fillRect(sx + WM_TILE - 1, sy, 1, WM_TILE);
+    // 柔和低對比四角鉚釘
+    const rivets = [[5, 5], [25, 5], [5, 25], [25, 25]];
+    for (const [rx, ry] of rivets) {
+      c.fillStyle = '#b5a898'; c.fillRect(sx + rx, sy + ry, 2, 2);
+    }
+  } else if (biome === 'ruins') {
+    if (h > 0.50) {
+      // 低彩度無黑邊風化石磚，避免干擾前景角色與柱體辨識
+      c.fillStyle = '#8b9484'; c.fillRect(sx + 2, sy + 2, 28, 28);
+      c.fillStyle = '#9aa392'; c.fillRect(sx + 2, sy + 2, 28, 2); c.fillRect(sx + 2, sy + 2, 2, 28);
+      c.fillStyle = '#7d8776'; c.fillRect(sx + 3, sy + 28, 27, 2); c.fillRect(sx + 28, sy + 3, 2, 27);
+      // 淡色細裂縫與柔綠苔蘚
+      c.fillStyle = '#727a6b'; c.fillRect(sx + 13, sy + 6, 1, 10); c.fillRect(sx + 14, sy + 14, 4, 1);
+      c.fillStyle = '#6f8f66'; c.fillRect(sx + 3, sy + 22, 5, 4);
+      c.fillStyle = '#80a175'; c.fillRect(sx + 4, sy + 22, 3, 2);
+    }
+  } else if (biome === 'void') {
+    if (h > 0.72) {
+      c.fillStyle = '#1b0d30'; c.fillRect(sx + 10, sy + 10, 12, 12);
+      c.fillStyle = '#8a42f5'; c.fillRect(sx + 12, sy + 12, 8, 8);
+      c.fillStyle = '#dcb5ff'; c.fillRect(sx + 14, sy + 14, 4, 4);
+      c.fillStyle = '#ffffff'; c.fillRect(sx + 15, sy + 15, 2, 2);
+    }
   }
 }
 
 function drawDetailedTreeOrProp(c, lx, ly, biome) {
   const x = Math.round(lx), y = Math.round(ly);
-  c.fillStyle = 'rgba(0,0,0,0.28)';
-  c.beginPath(); c.ellipse(x, y + 6, 16, 6, 0, 0, Math.PI * 2); c.fill();
+
+  // 統一向右下投射的柔和地面接觸陰影
+  c.fillStyle = 'rgba(20, 14, 36, 0.34)';
+  c.beginPath(); c.ellipse(x + 2, y + 6, 17, 7, 0, 0, Math.PI * 2); c.fill();
 
   if (biome === 'snow') {
-    c.fillStyle = '#4a311f'; c.fillRect(x - 4, y - 4, 8, 10);
-    c.fillStyle = '#1f4540'; c.fillRect(x - 16, y - 16, 32, 14);
-    c.fillStyle = '#2f6960'; c.fillRect(x - 14, y - 28, 28, 14);
-    c.fillStyle = '#468a7f'; c.fillRect(x - 10, y - 38, 20, 12);
-    c.fillStyle = '#edf7ff';
-    c.fillRect(x - 12, y - 28, 24, 5);
-    c.fillRect(x - 8, y - 40, 16, 6);
-    c.fillRect(x - 4, y - 44, 8, 4);
+    // 雪松：深色描邊＋多層針葉＋厚實立體積雪帽與藍灰背光
+    c.fillStyle = '#241812'; c.fillRect(x - 5, y - 5, 10, 12);
+    c.fillStyle = '#5c3b23'; c.fillRect(x - 4, y - 4, 8, 10);
+    c.fillStyle = '#855836'; c.fillRect(x - 3, y - 4, 3, 9);
+    // 底層樹冠
+    c.fillStyle = '#182436';
+    c.fillRect(x - 19, y - 16, 38, 16);
+    c.fillRect(x - 15, y - 30, 30, 16);
+    c.fillRect(x - 11, y - 42, 22, 14);
+    c.fillRect(x - 6, y - 48, 12, 8);
+    // 深松綠內層
+    c.fillStyle = '#1f524a';
+    c.fillRect(x - 17, y - 14, 34, 12);
+    c.fillRect(x - 13, y - 28, 26, 13);
+    c.fillRect(x - 9, y - 40, 18, 11);
+    // 亮松綠受光
+    c.fillStyle = '#387d71';
+    c.fillRect(x - 15, y - 14, 18, 8);
+    c.fillRect(x - 11, y - 28, 14, 9);
+    c.fillRect(x - 7, y - 40, 10, 7);
+    // 積雪陰影與亮白雪頂
+    c.fillStyle = '#a8cce0';
+    c.fillRect(x - 16, y - 15, 32, 6);
+    c.fillRect(x - 12, y - 29, 24, 6);
+    c.fillRect(x - 8, y - 41, 16, 6);
+    c.fillStyle = '#f2faff';
+    c.fillRect(x - 15, y - 17, 30, 5);
+    c.fillRect(x - 11, y - 31, 22, 5);
+    c.fillRect(x - 7, y - 42, 14, 5);
+    c.fillRect(x - 4, y - 46, 8, 4);
   } else if (biome === 'desert') {
-    c.fillStyle = '#204d23'; c.fillRect(x - 6, y - 30, 12, 34);
-    c.fillStyle = '#3b823f'; c.fillRect(x - 4, y - 28, 8, 30);
-    c.fillStyle = '#62b366'; c.fillRect(x - 2, y - 26, 3, 24);
-    c.fillStyle = '#3b823f'; c.fillRect(x - 14, y - 22, 8, 5); c.fillRect(x - 14, y - 30, 5, 10);
-    c.fillStyle = '#3b823f'; c.fillRect(x + 6, y - 16, 8, 5); c.fillRect(x + 9, y - 24, 5, 10);
+    // 立體仙人掌：深描邊、縱向稜紋高光、雙彎臂與小花苞
+    c.fillStyle = '#182b17';
+    c.fillRect(x - 7, y - 33, 14, 39);
+    c.fillRect(x - 16, y - 23, 10, 7); c.fillRect(x - 16, y - 32, 7, 13);
+    c.fillRect(x + 6, y - 18, 10, 7); c.fillRect(x + 9, y - 27, 7, 13);
+    c.fillStyle = '#286930';
+    c.fillRect(x - 5, y - 31, 10, 35);
+    c.fillRect(x - 14, y - 21, 9, 4); c.fillRect(x - 14, y - 30, 4, 10);
+    c.fillRect(x + 5, y - 16, 9, 4); c.fillRect(x + 10, y - 25, 4, 10);
+    c.fillStyle = '#48a84a';
+    c.fillRect(x - 4, y - 30, 5, 32);
+    c.fillRect(x - 13, y - 29, 2, 9);
+    c.fillRect(x + 11, y - 24, 2, 8);
+    c.fillStyle = '#8be06e';
+    c.fillRect(x - 3, y - 29, 2, 26);
+    // 頂部沙漠小粉花
+    c.fillStyle = '#ff6b93'; c.fillRect(x - 2, y - 36, 5, 4);
+    c.fillStyle = '#ffe680'; c.fillRect(x, y - 35, 2, 2);
   } else if (biome === 'volcano') {
-    c.fillStyle = '#1c0f0d'; c.fillRect(x - 12, y - 22, 24, 26);
-    c.fillStyle = '#3d221d'; c.fillRect(x - 10, y - 20, 20, 22);
-    c.fillStyle = '#ff6e3b'; c.fillRect(x - 4, y - 16, 8, 8);
-    c.fillStyle = '#ffe066'; c.fillRect(x - 2, y - 14, 4, 4);
+    // 火山熔岩玄武岩柱：硬朗切面光影＋發光岩漿裂隙
+    c.fillStyle = '#170a08';
+    c.fillRect(x - 13, y - 25, 26, 30);
+    c.fillRect(x - 9, y - 33, 18, 10);
+    c.fillStyle = '#381e1a';
+    c.fillRect(x - 11, y - 23, 22, 26);
+    c.fillRect(x - 7, y - 31, 14, 9);
+    // 左上受光切面
+    c.fillStyle = '#5c332b';
+    c.fillRect(x - 10, y - 22, 9, 22);
+    c.fillRect(x - 6, y - 30, 6, 8);
+    // 熔岩裂隙
+    c.fillStyle = '#ff5722';
+    c.fillRect(x - 4, y - 21, 7, 15);
+    c.fillRect(x - 8, y - 12, 16, 4);
+    c.fillStyle = '#ffd54f';
+    c.fillRect(x - 2, y - 18, 3, 9);
+    c.fillRect(x - 5, y - 11, 10, 2);
+    c.fillStyle = '#ffffff';
+    c.fillRect(x - 1, y - 16, 2, 3);
   } else if (biome === 'void') {
-    c.fillStyle = '#1f0d36'; c.fillRect(x - 8, y - 34, 16, 36);
-    c.fillStyle = '#7e3ff2'; c.fillRect(x - 6, y - 32, 12, 32);
-    c.fillStyle = '#d1a3ff'; c.fillRect(x - 4, y - 30, 5, 18);
-    c.fillStyle = '#ffffff'; c.fillRect(x - 2, y - 28, 2, 8);
+    // 虛空奧術水晶：多面體切面高光與浮動碎晶
+    c.fillStyle = '#170929';
+    c.fillRect(x - 9, y - 36, 18, 40);
+    c.fillRect(x - 6, y - 42, 12, 8);
+    c.fillStyle = '#5e24bf';
+    c.fillRect(x - 7, y - 34, 14, 36);
+    c.fillStyle = '#8b46ff';
+    c.fillRect(x - 7, y - 34, 8, 34);
+    c.fillRect(x - 4, y - 40, 8, 8);
+    c.fillStyle = '#d3a8ff';
+    c.fillRect(x - 6, y - 33, 4, 24);
+    c.fillRect(x - 3, y - 39, 3, 6);
+    c.fillStyle = '#ffffff';
+    c.fillRect(x - 5, y - 32, 2, 10);
+    // 周邊懸浮微晶
+    c.fillStyle = '#cc91ff';
+    c.fillRect(x + 11, y - 26, 3, 5);
+    c.fillRect(x - 14, y - 18, 3, 4);
   } else if (biome === 'beach') {
-    c.fillStyle = '#6e4520'; c.fillRect(x - 4, y - 24, 8, 28);
-    c.fillStyle = '#9c6836'; c.fillRect(x - 2, y - 22, 4, 24);
-    c.fillStyle = '#246e31'; c.fillRect(x - 20, y - 34, 40, 10);
-    c.fillStyle = '#3ca34c'; c.fillRect(x - 16, y - 38, 32, 8);
-    c.fillStyle = '#74d67c'; c.fillRect(x - 10, y - 40, 20, 4);
+    // 海濱椰子樹：環紋彎曲樹幹＋放射狀受光棕櫚葉＋椰子
+    c.fillStyle = '#331d0c';
+    c.fillRect(x - 5, y - 26, 10, 32);
+    c.fillStyle = '#825229';
+    c.fillRect(x - 3, y - 24, 6, 28);
+    c.fillStyle = '#b87b44';
+    for (let k = -22; k < 2; k += 6) c.fillRect(x - 3, y + k, 4, 3);
+    // 棕櫚葉暗邊與亮綠葉片
+    c.fillStyle = '#142e1b';
+    c.fillRect(x - 23, y - 35, 46, 11);
+    c.fillRect(x - 17, y - 42, 34, 9);
+    c.fillStyle = '#247330';
+    c.fillRect(x - 21, y - 33, 42, 8);
+    c.fillRect(x - 15, y - 40, 30, 6);
+    c.fillStyle = '#47b849';
+    c.fillRect(x - 19, y - 34, 38, 4);
+    c.fillRect(x - 13, y - 40, 26, 4);
+    c.fillStyle = '#96f06e';
+    c.fillRect(x - 11, y - 40, 18, 2);
+    // 椰子果實
+    c.fillStyle = '#5c3416'; c.fillRect(x - 5, y - 26, 5, 5); c.fillRect(x + 1, y - 25, 5, 5);
+    c.fillStyle = '#8c552b'; c.fillRect(x - 4, y - 25, 2, 2); c.fillRect(x + 2, y - 24, 2, 2);
   } else if (biome === 'steam') {
-    c.fillStyle = '#3d291a'; c.fillRect(x - 12, y - 24, 24, 28);
-    c.fillStyle = '#9c6c38'; c.fillRect(x - 10, y - 22, 20, 24);
-    c.fillStyle = '#f0c473'; c.fillRect(x - 6, y - 18, 12, 10);
-    c.fillStyle = '#5c3a1e'; c.fillRect(x - 3, y - 15, 6, 4);
+    // 蒸氣黃銅機械柱：深棕描邊、斜角頂蓋、齒輪凸緣與發光琥珀儀表
+    c.fillStyle = '#26180f';
+    c.fillRect(x - 13, y - 29, 26, 34);
+    c.fillRect(x - 15, y - 33, 30, 7);
+    c.fillRect(x - 15, y - 1, 30, 6);
+    // 底座與柱身銅色
+    c.fillStyle = '#6e4926';
+    c.fillRect(x - 11, y - 27, 22, 30);
+    c.fillStyle = '#a8763e';
+    c.fillRect(x - 10, y - 26, 12, 28);
+    c.fillStyle = '#d9a459';
+    c.fillRect(x - 9, y - 25, 5, 26);
+    // 頂蓋高光
+    c.fillStyle = '#e8c174';
+    c.fillRect(x - 13, y - 31, 26, 3);
+    // 中央發光壓力儀表
+    c.fillStyle = '#24170f'; c.fillRect(x - 6, y - 20, 12, 12);
+    c.fillStyle = '#ff9d2e'; c.fillRect(x - 4, y - 18, 8, 8);
+    c.fillStyle = '#fff0a3'; c.fillRect(x - 3, y - 17, 4, 4);
+    // 黃銅橫帶與鉚釘
+    c.fillStyle = '#52341b'; c.fillRect(x - 11, y - 6, 22, 2);
+    c.fillStyle = '#ffe299'; c.fillRect(x - 9, y - 3, 2, 2); c.fillRect(x + 7, y - 3, 2, 2);
   } else if (biome === 'ruins' || biome === 'mountain') {
-    c.fillStyle = '#47433d'; c.fillRect(x - 10, y - 28, 20, 32);
-    c.fillStyle = '#a39d93'; c.fillRect(x - 8, y - 26, 16, 28);
-    c.fillStyle = '#d4cec4'; c.fillRect(x - 6, y - 24, 6, 22);
+    // 遺跡／山岳凹槽石柱（縮小帽高對比立體光影、柱頭斜角、裂紋與苔蘚）
+    c.fillStyle = '#231e24';
+    // 柱頭、柱身、柱基外框
+    c.fillRect(x - 13, y - 34, 26, 8);
+    c.fillRect(x - 10, y - 27, 20, 27);
+    c.fillRect(x - 13, y - 2, 26, 7);
+    // 柱體底灰
+    c.fillStyle = '#736d68';
+    c.fillRect(x - 11, y - 32, 22, 5);
+    c.fillRect(x - 8, y - 26, 16, 25);
+    c.fillRect(x - 11, y - 1, 22, 4);
+    // 凹槽縱向明暗（模擬希臘石柱立體圓柱感）
+    c.fillStyle = '#9e978e';
+    c.fillRect(x - 8, y - 26, 11, 25);
+    c.fillStyle = '#d4cdc3';
+    c.fillRect(x - 7, y - 26, 4, 25);
+    c.fillRect(x - 10, y - 32, 16, 2);
+    c.fillStyle = '#4d4843';
+    c.fillRect(x - 2, y - 25, 2, 23);
+    c.fillRect(x + 4, y - 25, 2, 23);
+    // 石塊水平接縫與風化裂紋
+    c.fillStyle = '#3b3633';
+    c.fillRect(x - 8, y - 16, 16, 2);
+    c.fillRect(x - 6, y - 14, 3, 2);
+    // 柱頂亮邊高光
+    c.fillStyle = '#f0ebe1';
+    c.fillRect(x - 11, y - 32, 14, 2);
+    c.fillRect(x - 10, y - 1, 10, 2);
+    // 柱基與邊角青苔
+    c.fillStyle = '#367532';
+    c.fillRect(x - 10, y - 4, 7, 5);
+    c.fillRect(x + 5, y - 32, 5, 4);
+    c.fillStyle = '#6ec248';
+    c.fillRect(x - 9, y - 4, 5, 2);
+    c.fillRect(x + 6, y - 32, 3, 2);
   } else {
-    const deep = (biome === 'swamp' || biome === 'forest') ? '#153b22' : '#1b4f26';
-    const mid  = (biome === 'swamp' || biome === 'forest') ? '#266338' : '#32823c';
-    const hi   = (biome === 'swamp' || biome === 'forest') ? '#449458' : '#5cb856';
-    const top  = (biome === 'swamp' || biome === 'forest') ? '#74c485' : '#96e37d';
-    c.fillStyle = '#4f3018'; c.fillRect(x - 5, y - 8, 10, 14);
-    c.fillStyle = '#734926'; c.fillRect(x - 3, y - 8, 4, 12);
-    c.fillStyle = deep; c.fillRect(x - 20, y - 34, 40, 28); c.fillRect(x - 16, y - 42, 32, 38);
-    c.fillStyle = mid;  c.fillRect(x - 18, y - 34, 36, 24); c.fillRect(x - 14, y - 40, 28, 32);
-    c.fillStyle = hi;   c.fillRect(x - 14, y - 36, 28, 16); c.fillRect(x - 10, y - 40, 20, 18);
-    c.fillStyle = top;  c.fillRect(x - 10, y - 38, 14, 8);  c.fillRect(x - 6,  y - 40, 10, 4);
+    // 薩爾達縮小帽標誌性圓潤大樹（深靛藍外框、紋理樹幹、4層葉簇球面光影）
+    const isDark = (biome === 'swamp' || biome === 'forest');
+    const outline = '#1b1430';
+    const deep = isDark ? '#144028' : '#1b592c';
+    const mid  = isDark ? '#246e3c' : '#329636';
+    const hi   = isDark ? '#469e4f' : '#64cc3e';
+    const top  = isDark ? '#82d672' : '#abfa66';
+
+    // 樹幹（深描邊＋根部暗影＋垂直樹皮亮紋）
+    c.fillStyle = outline;
+    c.fillRect(x - 7, y - 10, 14, 17);
+    c.fillStyle = '#4f2f16';
+    c.fillRect(x - 5, y - 9, 10, 14);
+    c.fillStyle = '#784a24';
+    c.fillRect(x - 4, y - 9, 5, 13);
+    c.fillStyle = '#a66d38';
+    c.fillRect(x - 3, y - 8, 2, 10);
+
+    // 外層深靛藍圓潤樹冠輪廓
+    c.fillStyle = outline;
+    c.fillRect(x - 21, y - 36, 42, 26);
+    c.fillRect(x - 17, y - 44, 34, 39);
+    c.fillRect(x - 11, y - 47, 22, 43);
+
+    // 層 1：背光深綠底部弧影
+    c.fillStyle = deep;
+    c.fillRect(x - 19, y - 34, 38, 22);
+    c.fillRect(x - 15, y - 42, 30, 35);
+    c.fillRect(x - 10, y - 45, 20, 39);
+
+    // 層 2：主體森林綠（微向左上方偏移以呈現立體球面）
+    c.fillStyle = mid;
+    c.fillRect(x - 18, y - 35, 34, 18);
+    c.fillRect(x - 14, y - 42, 26, 29);
+    c.fillRect(x - 9,  y - 44, 18, 32);
+
+    // 層 3：受光亮翠綠葉簇（分群繪製營造蓬鬆樹葉感）
+    c.fillStyle = hi;
+    c.fillRect(x - 15, y - 37, 22, 12);
+    c.fillRect(x - 11, y - 42, 18, 16);
+    c.fillRect(x + 2,  y - 31, 11, 8);
+    c.fillRect(x - 14, y - 24, 10, 6);
+
+    // 層 4：左上頂點鮮明高光＋葉尖光斑
+    c.fillStyle = top;
+    c.fillRect(x - 11, y - 40, 12, 6);
+    c.fillRect(x - 7,  y - 42, 8, 4);
+    c.fillRect(x - 14, y - 33, 5, 3);
+    c.fillRect(x + 3,  y - 30, 4, 2);
   }
 }
 
@@ -548,31 +830,71 @@ function bakeSectorCanvas(sec) {
         drawHoennWaterTile(c, sx, sy, tx, ty, info, sec);
       } else if (info.type === 'bridge') {
         drawHoennWaterTile(c, sx, sy, tx, ty, { type: 'water', biome: sec.biome }, sec);
-        c.fillStyle = '#8c5a2b'; c.fillRect(sx + 1, sy + 1, WM_TILE - 2, WM_TILE - 2);
-        c.fillStyle = '#ba8149';
-        for (let k = 3; k < WM_TILE - 3; k += 7) c.fillRect(sx + 2, sy + k, WM_TILE - 4, 4);
-        c.fillStyle = '#4a2b13';
-        c.fillRect(sx, sy, WM_TILE, 3);
-        c.fillRect(sx, sy + WM_TILE - 3, WM_TILE, 3);
+        c.fillStyle = 'rgba(15,24,48,0.40)'; c.fillRect(sx, sy + WM_TILE - 1, WM_TILE, 4);
+        c.fillStyle = '#3b210e'; c.fillRect(sx, sy, WM_TILE, WM_TILE);
+        c.fillStyle = '#8c5628'; c.fillRect(sx + 1, sy + 2, WM_TILE - 2, WM_TILE - 4);
+        for (let k = 3; k < WM_TILE - 3; k += 7) {
+          c.fillStyle = '#bf8549'; c.fillRect(sx + 2, sy + k, WM_TILE - 4, 4);
+          c.fillStyle = '#dbab72'; c.fillRect(sx + 3, sy + k, WM_TILE - 6, 1);
+          c.fillStyle = '#4a2912'; c.fillRect(sx + 4, sy + k + 1, 2, 2); c.fillRect(sx + WM_TILE - 6, sy + k + 1, 2, 2);
+        }
+        c.fillStyle = '#4a2811';
+        c.fillRect(sx, sy, WM_TILE, 4);
+        c.fillRect(sx, sy + WM_TILE - 4, WM_TILE, 4);
+        c.fillStyle = '#a86b36';
+        c.fillRect(sx, sy + 1, WM_TILE, 2);
+        c.fillRect(sx, sy + WM_TILE - 3, WM_TILE, 2);
       } else if (info.type === 'cliff') {
+        // 縮小帽風格岩壁：上方受光草／石帽沿＋垂直岩層紋理＋深色底接觸陰影
         c.fillStyle = pal.base; c.fillRect(sx, sy, WM_TILE, WM_TILE);
-        c.fillStyle = 'rgba(0,0,0,0.28)'; c.fillRect(sx, sy + WM_TILE - 5, WM_TILE, 5);
-        c.fillStyle = pal.cliff; c.fillRect(sx, sy + 4, WM_TILE, WM_TILE - 8);
-        c.fillStyle = '#cfa078'; c.fillRect(sx, sy + 4, WM_TILE, 5);
-        c.fillStyle = '#5c361d'; c.fillRect(sx + 8, sy + 12, 3, 10); c.fillRect(sx + 22, sy + 10, 3, 12);
+        c.fillStyle = '#241812'; c.fillRect(sx, sy + 2, WM_TILE, WM_TILE - 3);
+        c.fillStyle = pal.cliff; c.fillRect(sx, sy + 5, WM_TILE, WM_TILE - 8);
+        // 垂直岩塊切面與高光
+        c.fillStyle = 'rgba(255,220,175,0.28)';
+        c.fillRect(sx + 2, sy + 6, 8, WM_TILE - 12);
+        c.fillRect(sx + 16, sy + 6, 10, WM_TILE - 13);
+        c.fillStyle = 'rgba(24,12,8,0.34)';
+        c.fillRect(sx + 12, sy + 6, 3, WM_TILE - 10);
+        c.fillRect(sx + 27, sy + 6, 3, WM_TILE - 10);
+        // 上緣鋸齒亮邊與草帽陰影
+        c.fillStyle = '#d9ac7c'; c.fillRect(sx, sy + 3, WM_TILE, 4);
+        c.fillStyle = pal.light; c.fillRect(sx, sy, WM_TILE, 3);
+        c.fillStyle = 'rgba(0,0,0,0.36)'; c.fillRect(sx, sy + WM_TILE - 4, WM_TILE, 4);
       } else if (info.type === 'stair') {
-        c.fillStyle = pal.cliff; c.fillRect(sx, sy, WM_TILE, WM_TILE);
-        for (let k = 2; k < WM_TILE; k += 8) {
-          c.fillStyle = '#e8d5b3'; c.fillRect(sx + 3, sy + k, WM_TILE - 6, 4);
+        c.fillStyle = '#2b2016'; c.fillRect(sx, sy, WM_TILE, WM_TILE);
+        for (let k = 1; k < WM_TILE - 1; k += 8) {
+          c.fillStyle = '#ebe0c3'; c.fillRect(sx + 3, sy + k, WM_TILE - 6, 4);
+          c.fillStyle = '#fff9e6'; c.fillRect(sx + 4, sy + k, WM_TILE - 8, 1);
           c.fillStyle = '#735a3c'; c.fillRect(sx + 3, sy + k + 4, WM_TILE - 6, 3);
         }
+        // 兩側石階護邊
+        c.fillStyle = '#a89f8d'; c.fillRect(sx, sy, 3, WM_TILE); c.fillRect(sx + WM_TILE - 3, sy, 3, WM_TILE);
       } else if (info.type === 'road' || info.type === 'plaza') {
+        // 暖金土路＋自動草地柔邊＋細小鵝卵石點綴
         c.fillStyle = pal.road;
         c.fillRect(sx, sy, WM_TILE, WM_TILE);
-        c.fillStyle = 'rgba(255,255,255,0.22)';
-        if (h > 0.5) c.fillRect(sx + 6, sy + 6, 6, 4);
-        c.fillStyle = 'rgba(90,65,35,0.16)';
-        if (h < 0.45) c.fillRect(sx + 18, sy + 18, 6, 4);
+        const nT = getWorldTileInfo(tx, ty - 1).type;
+        const sT = getWorldTileInfo(tx, ty + 1).type;
+        const wT = getWorldTileInfo(tx - 1, ty).type;
+        const eT = getWorldTileInfo(tx + 1, ty).type;
+        const isPath = t => t === 'road' || t === 'plaza' || t === 'bridge' || t === 'stair';
+        c.fillStyle = 'rgba(90, 60, 20, 0.28)';
+        if (!isPath(nT)) c.fillRect(sx, sy, WM_TILE, 3);
+        if (!isPath(sT)) c.fillRect(sx, sy + WM_TILE - 3, WM_TILE, 3);
+        if (!isPath(wT)) c.fillRect(sx, sy, 3, WM_TILE);
+        if (!isPath(eT)) c.fillRect(sx + WM_TILE - 3, sy, 3, WM_TILE);
+        c.fillStyle = pal.base;
+        if (!isPath(nT) && !isPath(wT)) c.fillRect(sx, sy, 4, 4);
+        if (!isPath(nT) && !isPath(eT)) c.fillRect(sx + WM_TILE - 4, sy, 4, 4);
+        if (!isPath(sT) && !isPath(wT)) c.fillRect(sx, sy + WM_TILE - 4, 4, 4);
+        if (!isPath(sT) && !isPath(eT)) c.fillRect(sx + WM_TILE - 4, sy + WM_TILE - 4, 4, 4);
+        // 路面明亮沙點與細石
+        c.fillStyle = 'rgba(255,248,215,0.38)';
+        if (h > 0.45) c.fillRect(sx + 6, sy + 7, 5, 3);
+        if (h > 0.72) c.fillRect(sx + 19, sy + 13, 4, 2);
+        c.fillStyle = 'rgba(110,72,24,0.22)';
+        if (h < 0.50) c.fillRect(sx + 17, sy + 20, 4, 3);
+        if (h < 0.28) c.fillRect(sx + 8, sy + 19, 3, 2);
       } else {
         drawDetailedGroundTile(c, sx, sy, sec.biome, h, tx, ty);
       }
@@ -586,9 +908,18 @@ function bakeSectorCanvas(sec) {
         const tx = baseTx + rx, ty = baseTy + ry;
         if (!isWorldTownWallTile(tx, ty)) continue;
         const sx = rx * WM_TILE, sy = ry * WM_TILE;
-        c.fillStyle = '#dcd7cc'; c.fillRect(sx, sy + 4, WM_TILE, WM_TILE - 8);
-        c.fillStyle = '#f0ece1'; c.fillRect(sx, sy + 4, WM_TILE, 5);
-        c.fillStyle = '#857f8c'; c.fillRect(sx, sy + WM_TILE - 6, WM_TILE, 4);
+        c.fillStyle = 'rgba(20,14,36,0.34)'; c.fillRect(sx, sy + WM_TILE - 3, WM_TILE, 5);
+        c.fillStyle = '#2d2836'; c.fillRect(sx, sy + 2, WM_TILE, WM_TILE - 4);
+        c.fillStyle = '#dbd6cb'; c.fillRect(sx + 1, sy + 4, WM_TILE - 2, WM_TILE - 8);
+        c.fillStyle = '#f5f1e6'; c.fillRect(sx + 1, sy + 4, WM_TILE - 2, 5);
+        // 磚塊縫與城垛凹凸
+        c.fillStyle = '#8d8794';
+        c.fillRect(sx + 1, sy + WM_TILE - 7, WM_TILE - 2, 4);
+        c.fillRect(sx + 15, sy + 10, 2, 8);
+        c.fillRect(sx + 1, sy + 16, WM_TILE - 2, 2);
+        c.fillStyle = '#f5f1e6';
+        c.fillRect(sx + 2, sy + 1, 8, 4);
+        c.fillRect(sx + 18, sy + 1, 8, 4);
       }
     }
   }
@@ -634,7 +965,8 @@ function buildWorldMobForDungeon(dg, slotIdx, sec) {
   if (isWorldBlocked(mx, my)) { mx = center.x; my = center.y + 68; }
 
   const playerLv = Math.max(1, (G && G.level) || 1);
-  const lv = Math.max(1, Math.min(100, playerLv + Math.floor(Math.random() * 5) - 2));
+  const lvOffset = Math.floor(Math.random() * 5) - 2;
+  const lv = Math.max(1, Math.min(100, playerLv + lvOffset));
 
   return {
     id: `wm_mob_${sec.id}_${slotIdx}_${Date.now()}_${Math.floor(Math.random() * 999)}`,
@@ -643,6 +975,7 @@ function buildWorldMobForDungeon(dg, slotIdx, sec) {
     x: mx, y: my,
     homeX: mx, homeY: my,
     dir: Math.random() * Math.PI * 2,
+    lvOffset,
     lv,
     kind,
     dpId,
@@ -659,7 +992,31 @@ function getBiomeFallbackDungeonId(biome) {
   return m[biome] || 1;
 }
 
+function ensureWorldChestDailyReset() {
+  if (!G || typeof todayStr !== 'function') return;
+  const today = todayStr();
+  if (G.worldChestDate !== today || !Array.isArray(G.worldOpenedChests)) {
+    G.worldChestDate = today;
+    G.worldOpenedChests = [];
+  }
+}
+
+function refreshWorldBushes() {
+  if (!WM || !WM.sectorRuntime) return;
+  ensureWorldChestDailyReset();
+  const openedSet = new Set((G && Array.isArray(G.worldOpenedChests)) ? G.worldOpenedChests : []);
+  Object.values(WM.sectorRuntime).forEach(rt => {
+    if (!rt || !Array.isArray(rt.collectibles)) return;
+    rt.collectibles.forEach(c => {
+      if (c.type === 'bush') c.collected = false;
+      else if (c.type === 'chest') c.collected = openedSet.has(c.id);
+    });
+  });
+}
+
 function populateSectorEntities(sec) {
+  ensureWorldChestDailyReset();
+  const openedChests = new Set((G && Array.isArray(G.worldOpenedChests)) ? G.worldOpenedChests : []);
   const dgId = sec.dgId || getBiomeFallbackDungeonId(sec.biome);
   const dg = DUNGEONS.find(d => d.id === dgId) || DUNGEONS[0];
 
@@ -670,7 +1027,7 @@ function populateSectorEntities(sec) {
   }
 
   const collectibles = [];
-  const types = ['shard', 'chest', 'pot', 'shard', 'pot'];
+  const types = ['shard', 'chest', 'pot', 'shard', 'pot', 'bush', 'bush', 'bush', 'bush', 'bush', 'bush', 'crate', 'flower'];
   const raritiesByBiome = {
     plain: 'common', beach: 'common', town: 'common',
     forest: 'fine', swamp: 'fine', bay: 'fine',
@@ -680,29 +1037,55 @@ function populateSectorEntities(sec) {
   };
   const rarKey = raritiesByBiome[sec.biome] || 'fine';
 
-  for (let i = 0; i < 5; i++) {
+  const isCollectibleClear = (x, y, strict = true) => {
+    if (isWorldBlocked(x, y, strict ? 14 : 12)) return false;
+    const tx = Math.floor(x / WM_TILE);
+    const ty = Math.floor(y / WM_TILE);
+    if (isWorldTileSolid(tx, ty)) return false;
+    // 避免被上下左右的大樹樹冠、石柱、城牆、岩壁或水域遮擋或卡住
+    if (strict) {
+      for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+        if (isWorldTileSolid(tx + dx, ty + dy)) return false;
+      }
+      // 額外檢查斜下與正下方，避免樹冠從下方蓋住寶箱／碎片
+      if (hasWorldPropAtTile(tx - 1, ty + 1) || hasWorldPropAtTile(tx + 1, ty + 1)) return false;
+    } else {
+      // 備援模式：至少確保自身與正下方無障礙物遮擋
+      if (hasWorldPropAtTile(tx, ty + 1)) return false;
+    }
+    if (Math.hypot(x - WM_TOWN_POS.x, y - WM_TOWN_POS.y) < 140) return false;
+    if (sec.dgPos && Math.hypot(x - sec.dgPos.x, y - sec.dgPos.y) < 92) return false;
+    for (const ex of collectibles) {
+      if (Math.hypot(x - ex.x, y - ex.y) < WM_TILE * 1.5) return false;
+    }
+    return true;
+  };
+
+  for (let i = 0; i < types.length; i++) {
     let placed = null;
-    for (let attempt = 0; attempt < 12; attempt++) {
-      const rx = 4 + Math.floor(wmHash(sec.gx * 19 + i * 7 + attempt * 3, sec.gy * 23 + 3) * (WM_SEC_COLS_TILES - 8));
-      const ry = 4 + Math.floor(wmHash(sec.gy * 17 + 5, sec.gx * 29 + i * 11 + attempt * 5) * (WM_SEC_ROWS_TILES - 8));
-      const x = sec.gx * WM_SEC_W + (rx + 0.5) * WM_TILE;
-      const y = sec.gy * WM_SEC_H + (ry + 0.5) * WM_TILE;
-      if (isWorldBlocked(x, y)) continue;
-      if (Math.hypot(x - WM_TOWN_POS.x, y - WM_TOWN_POS.y) < 140) continue;
-      if (sec.dgPos && Math.hypot(x - sec.dgPos.x, y - sec.dgPos.y) < 92) continue;
-      placed = { x, y };
-      break;
+    for (let pass = 0; pass < 2 && !placed; pass++) {
+      const strict = (pass === 0);
+      for (let attempt = 0; attempt < 60; attempt++) {
+        const rx = 3 + Math.floor(wmHash(sec.gx * 19 + i * 7 + attempt * 3 + pass * 101, sec.gy * 23 + 3 + attempt) * (WM_SEC_COLS_TILES - 6));
+        const ry = 3 + Math.floor(wmHash(sec.gy * 17 + 5 + attempt, sec.gx * 29 + i * 11 + attempt * 5 + pass * 73) * (WM_SEC_ROWS_TILES - 6));
+        const x = sec.gx * WM_SEC_W + (rx + 0.5) * WM_TILE;
+        const y = sec.gy * WM_SEC_H + (ry + 0.5) * WM_TILE;
+        if (!isCollectibleClear(x, y, strict)) continue;
+        placed = { x, y };
+        break;
+      }
     }
     if (!placed) continue;
+    const colId = `${sec.id}_col_${i}`;
     collectibles.push({
-      id: `${sec.id}_col_${i}`,
+      id: colId,
       type: types[i],
       rarityKey: rarKey,
       rare: (rarKey === 'legend' || rarKey === 'epic'),
       advanced: (rarKey === 'rare'),
       x: placed.x,
       y: placed.y,
-      collected: false
+      collected: (types[i] === 'chest') ? openedChests.has(colId) : false
     });
   }
   return { monsters, collectibles };
@@ -847,19 +1230,39 @@ function updateWorldMap() {
     const rt = WM.sectorRuntime[sec.id];
     if (!rt) continue;
     for (const m of rt.monsters) {
-      m.moveTimer--;
-      if (m.moveTimer <= 0) {
-        m.dir = Math.random() * Math.PI * 2;
-        m.moveTimer = 50 + Math.floor(Math.random() * 80);
-      }
-      const nx = m.x + Math.cos(m.dir) * 0.55;
-      const ny = m.y + Math.sin(m.dir) * 0.55;
-      if (Math.hypot(nx - m.homeX, ny - m.homeY) < 110 && !isWorldBlocked(nx, ny, 11)) {
-        m.x = nx; m.y = ny;
+      const distToPlayer = Math.hypot(WM.player.x - m.x, WM.player.y - m.y);
+      const distFromHome = Math.hypot(m.x - m.homeX, m.y - m.homeY);
+      const canAggro = (WM.encounterCooldown <= 0) && distToPlayer < 155 && distFromHome < 280;
+
+      if (canAggro) {
+        // 偵測到玩家進入警戒範圍，主動高速追擊（仍低於玩家步行速度 2.7，可閃避或逃離）
+        m.chasing = true;
+        const ang = Math.atan2(WM.player.y - m.y, WM.player.x - m.x);
+        m.dir = ang;
+        const chaseSpd = 1.95;
+        const sx = Math.cos(ang) * chaseSpd;
+        const sy = Math.sin(ang) * chaseSpd;
+        if (!isWorldBlocked(m.x + sx, m.y, 11)) m.x += sx;
+        if (!isWorldBlocked(m.x, m.y + sy, 11)) m.y += sy;
       } else {
-        // 撞到樹、水體或障礙物時立刻反向轉向，避免貼牆抖動
-        m.dir += Math.PI * (0.7 + Math.random() * 0.6);
-        m.moveTimer = 30;
+        m.chasing = false;
+        m.moveTimer--;
+        if (m.moveTimer <= 0) {
+          // 若離出生點太遠則優先往家方向遊蕩
+          m.dir = distFromHome > 110
+            ? Math.atan2(m.homeY - m.y, m.homeX - m.x)
+            : Math.random() * Math.PI * 2;
+          m.moveTimer = 50 + Math.floor(Math.random() * 80);
+        }
+        const nx = m.x + Math.cos(m.dir) * 0.65;
+        const ny = m.y + Math.sin(m.dir) * 0.65;
+        if ((distFromHome > 110 || Math.hypot(nx - m.homeX, ny - m.homeY) < 120) && !isWorldBlocked(nx, ny, 11)) {
+          m.x = nx; m.y = ny;
+        } else {
+          // 撞到樹、水體或障礙物時立刻反向轉向，避免貼牆抖動
+          m.dir += Math.PI * (0.7 + Math.random() * 0.6);
+          m.moveTimer = 30;
+        }
       }
       if (WM.encounterCooldown <= 0 && Math.hypot(WM.player.x - m.x, WM.player.y - m.y) < 26) {
         WM.encounterCooldown = 90;
@@ -889,8 +1292,15 @@ function updateWorldMap() {
       for (const c of rt.collectibles) {
         if (c.collected) continue;
         if (Math.hypot(WM.player.x - c.x, WM.player.y - c.y) < 36) {
-          const icon = c.type === 'shard' ? '💎 拾取結晶碎片 (E)' : c.type === 'chest' ? '📦 開啟寶箱 (E)' : '🏺 打破陶罐 (E)';
-          WM.nearbyInteract = { type: 'collect', target: c, label: icon };
+          const labelMap = {
+            shard:  '💎 拾取結晶碎片 (E)',
+            chest:  '📦 開啟寶箱 (E)',
+            pot:    '🏺 打破陶罐 (E)',
+            bush:   '🔥 焚燒草叢 (E)',
+            crate:  '🪓 砸開木箱 (E)',
+            flower: '🌿 採集魔力花 (E)'
+          };
+          WM.nearbyInteract = { type: 'collect', target: c, label: labelMap[c.type] || '✨ 互動 (E)' };
           break;
         }
       }
@@ -942,6 +1352,8 @@ function triggerWorldInteract() {
       const rName = (typeof rarityByName === 'function') ? rarityByName(col.rarityKey).name : '結晶';
       showToast(`💎 拾獲「武器碎片 ×${amt}」與「${rName}碎片 ×1」！`);
     } else if (col.type === 'chest') {
+      ensureWorldChestDailyReset();
+      if (!G.worldOpenedChests.includes(col.id)) G.worldOpenedChests.push(col.id);
       AudioSys.sfxChest();
       const goldAdd = 45 + G.level * 8 + Math.floor(Math.random() * 40);
       G.gold += goldAdd;
@@ -952,6 +1364,80 @@ function triggerWorldInteract() {
         G.items.hpPot = (G.items.hpPot || 0) + 1;
         showToast(`📦 打開野外寶箱！獲得 💰${goldAdd} 金幣與 回復藥水 ×1`);
       }
+    } else if (col.type === 'bush') {
+      // 焚燒草叢：噴出橘紅火焰與煙灰粒子
+      AudioSys.sfxHit();
+      const fireCols = ['#ff4d1a', '#ff9021', '#ffe066', '#4a4340'];
+      for (let k = 0; k < 16; k++) {
+        const ang = (Math.PI * 2 * k) / 16 + Math.random() * 0.3;
+        const isSmoke = k % 4 === 0;
+        WM.potParticles.push({
+          x: col.x + (Math.random() - 0.5) * 8,
+          y: col.y + (Math.random() - 0.5) * 6,
+          vx: Math.cos(ang) * (isSmoke ? 0.6 : 1.1 + Math.random() * 0.9),
+          vy: isSmoke ? (-1.8 - Math.random() * 1.2) : (-2.0 - Math.random() * 1.6),
+          sz: isSmoke ? 4 : 3,
+          col: fireCols[k % fireCols.length],
+          life: 22 + Math.floor(Math.random() * 14)
+        });
+      }
+      const roll = Math.random();
+      if (roll < 0.45) {
+        const gAdd = 25 + G.level * 3;
+        G.gold += gAdd;
+        showToast(`🔥 燒掉草叢後發現了 💰${gAdd} 金幣！`);
+      } else if (roll < 0.80) {
+        G.items.hpPot = (G.items.hpPot || 0) + 1;
+        showToast('🔥 燒掉草叢後找到 回復藥水 ×1！');
+      } else {
+        G.shards.armor = (G.shards.armor || 0) + 1;
+        showToast('🔥 燒掉草叢後發現了 裝備碎片 ×1！');
+      }
+    } else if (col.type === 'crate') {
+      // 砸開木箱：噴出木屑粒子
+      AudioSys.sfxHit();
+      const woodCols = ['#6e411f', '#9c6234', '#c98a4b', '#f2c94c'];
+      for (let k = 0; k < 12; k++) {
+        const ang = (Math.PI * 2 * k) / 12 + Math.random() * 0.4;
+        WM.potParticles.push({
+          x: col.x, y: col.y,
+          vx: Math.cos(ang) * (1.4 + Math.random() * 1.5),
+          vy: Math.sin(ang) * (1.1 + Math.random() * 1.2) - 1.6,
+          sz: 3, col: woodCols[k % woodCols.length], life: 20 + Math.floor(Math.random() * 10)
+        });
+      }
+      const roll = Math.random();
+      if (roll < 0.45) {
+        const gAdd = 35 + G.level * 4;
+        G.gold += gAdd;
+        showToast(`🪓 砸開木箱！獲得 💰${gAdd} 金幣！`);
+      } else if (roll < 0.78) {
+        G.items.mpPot = (G.items.mpPot || 0) + 1;
+        showToast('🪓 砸開木箱！獲得 魔力藥水 ×1！');
+      } else {
+        G.shards.weapon = (G.shards.weapon || 0) + 1;
+        showToast('🪓 砸開木箱！獲得 武器碎片 ×1！');
+      }
+    } else if (col.type === 'flower') {
+      // 採集魔力花：回復 20% HP & MP，噴出柔光粒子
+      if (AudioSys.sfxHeal) AudioSys.sfxHeal(); else AudioSys.sfxChest();
+      const glowCols = ['#7ef2c8', '#a8f0ff', '#fff8bd', '#52c48c'];
+      for (let k = 0; k < 12; k++) {
+        const ang = (Math.PI * 2 * k) / 12;
+        WM.potParticles.push({
+          x: col.x, y: col.y,
+          vx: Math.cos(ang) * 0.9,
+          vy: -1.4 - Math.random() * 1.1,
+          sz: 3, col: glowCols[k % glowCols.length], life: 22 + Math.floor(Math.random() * 10)
+        });
+      }
+      const mHp = maxHpForLv(G.level), mMp = maxMpForLv(G.level);
+      const hAdd = Math.max(1, Math.round(mHp * 0.2));
+      const mAdd = Math.max(1, Math.round(mMp * 0.2));
+      G.hp = Math.min(mHp, G.hp + hAdd);
+      G.mp = Math.min(mMp, G.mp + mAdd);
+      if (typeof updateTopHud === 'function') updateTopHud();
+      showToast(`🌿 採集魔力花！回復 ${hAdd} HP 與 ${mAdd} MP！`);
     } else {
       AudioSys.sfxHit();
       const cols = ['#b8623d', '#e68e63', '#7d3c22', '#f2c94c'];
@@ -983,7 +1469,18 @@ function toggleWorldRun() {
   }
 }
 
+function syncWorldMobLevel(mob) {
+  if (!mob) return 1;
+  const playerLv = Math.max(1, (G && G.level) || 1);
+  if (typeof mob.lvOffset !== 'number' || isNaN(mob.lvOffset)) {
+    mob.lvOffset = Math.max(-2, Math.min(2, (mob.lv || playerLv) - playerLv));
+  }
+  mob.lv = Math.max(1, Math.min(100, playerLv + mob.lvOffset));
+  return mob.lv;
+}
+
 function startWorldBattle(mob, sec) {
+  syncWorldMobLevel(mob);
   AudioSys.sfxEncounter();
   if ($('btnWmInteract')) $('btnWmInteract').style.display = 'none';
   if (typeof ctx !== 'undefined' && ctx && ctx.setTransform) {
@@ -1091,23 +1588,11 @@ function drawWorldTownLandmark(c, cx, cy, tick) {
 
 function drawWorldDungeonLandmark(c, cx, cy, dg, locked, cleared, isActiveRun, tick) {
   const x = Math.round(cx), y = Math.round(cy);
-  const pulse = 1 + Math.sin(tick * 0.1) * 0.12;
-
-  c.fillStyle = locked
-    ? 'rgba(30,28,45,0.45)'
-    : isActiveRun
-      ? 'rgba(255,216,89,0.52)'
-      : cleared
-        ? 'rgba(86,194,165,0.48)'
-        : 'rgba(255,75,85,0.42)';
-  c.beginPath(); c.ellipse(x, y + 14, Math.round(34 * pulse), Math.round(12 * pulse), 0, 0, Math.PI * 2); c.fill();
 
   const extKey = WORLD_EXTERNAL_ASSETS.landmarks && WORLD_EXTERNAL_ASSETS.landmarks['dg' + dg.id];
   const ext = extKey ? getWorldAsset(extKey) : null;
   if (ext && ext.ready && !ext.failed) {
-    if (locked) c.filter = 'grayscale(85%) brightness(0.75)';
     c.drawImage(ext.img, x - 44, y - 64, 88, 88);
-    if (locked) c.filter = 'none';
     return;
   }
 
@@ -1142,6 +1627,67 @@ function renderWorldMap() {
     if (sx + WM_SEC_W < 0 || sx > WM_VIEW_W || sy + WM_SEC_H < 0 || sy > WM_VIEW_H) continue;
     ctx.drawImage(cached, sx, sy);
   }
+
+  // 1b. 即時動態晃動水波紋與岸邊呼吸白浪（僅掃描可視畫面瓦片，效能極佳）
+  const minVisTx = Math.max(0, Math.floor(WM.camX / WM_TILE));
+  const maxVisTx = Math.min(WM_GRID_X * WM_SEC_COLS_TILES - 1, Math.floor((WM.camX + WM_VIEW_W) / WM_TILE));
+  const minVisTy = Math.max(0, Math.floor(WM.camY / WM_TILE));
+  const maxVisTy = Math.min(WM_GRID_Y * WM_SEC_ROWS_TILES - 1, Math.floor((WM.camY + WM_VIEW_H) / WM_TILE));
+  const tWave = animTick * 0.048;
+
+  ctx.save();
+  ctx.lineCap = 'round';
+  for (let wty = minVisTy; wty <= maxVisTy; wty++) {
+    for (let wtx = minVisTx; wtx <= maxVisTx; wtx++) {
+      const wInfo = getWorldTileInfo(wtx, wty);
+      if (wInfo.type !== 'ocean' && wInfo.type !== 'water') continue;
+
+      const wx = wtx * WM_TILE + ox;
+      const wy = wty * WM_TILE + oy;
+      const phase = tWave + wtx * 0.85 + wty * 0.65;
+      const swayX = Math.sin(phase) * 3.5;
+      const swayY = Math.cos(phase * 0.8) * 1.6;
+      const shimmer = 0.22 + 0.22 * (0.5 + 0.5 * Math.sin(phase * 1.35));
+
+      // 斜向晃動波光絲帶
+      ctx.strokeStyle = `rgba(210, 244, 255, ${shimmer.toFixed(2)})`;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(wx + 5 + swayX, wy + 13 + swayY);
+      ctx.quadraticCurveTo(wx + 13 + swayX, wy + 8 + swayY, wx + 22 + swayX, wy + 9 + swayY);
+      ctx.stroke();
+
+      // 次要細微閃光水波（錯開相位更自然）
+      if (((wtx + wty) & 1) === 0) {
+        const s2 = Math.sin(phase + 2.1);
+        if (s2 > 0.15) {
+          ctx.fillStyle = `rgba(240, 252, 255, ${(s2 * 0.48).toFixed(2)})`;
+          ctx.fillRect(Math.round(wx + 14 - swayX * 0.8), Math.round(wy + 23 + swayY * 0.6), 7, 2);
+        }
+      }
+
+      // 岸邊浪花輕微漲退晃動特效
+      const tide = 1.5 + Math.sin(tWave * 1.15 + wtx * 0.7 + wty * 0.5) * 1.8;
+      ctx.fillStyle = 'rgba(244, 252, 255, 0.55)';
+      if (!isTileWaterLike(wtx, wty - 1)) {
+        ctx.fillRect(wx + 2, wy + 2 + tide, 11, 2);
+        ctx.fillRect(wx + 18, wy + 3 + tide, 10, 2);
+      }
+      if (!isTileWaterLike(wtx, wty + 1)) {
+        ctx.fillRect(wx + 4, wy + WM_TILE - 5 - tide, 10, 2);
+        ctx.fillRect(wx + 19, wy + WM_TILE - 4 - tide, 9, 2);
+      }
+      if (!isTileWaterLike(wtx - 1, wty)) {
+        ctx.fillRect(wx + 2 + tide, wy + 4, 2, 10);
+        ctx.fillRect(wx + 3 + tide, wy + 18, 2, 9);
+      }
+      if (!isTileWaterLike(wtx + 1, wty)) {
+        ctx.fillRect(wx + WM_TILE - 4 - tide, wy + 5, 2, 9);
+        ctx.fillRect(wx + WM_TILE - 5 - tide, wy + 19, 2, 9);
+      }
+    }
+  }
+  ctx.restore();
 
   // 2. 艾瑟利亞城鎮地標（嚴格置中於道路中線）
   const tx = WM_TOWN_POS.x + ox, ty = WM_TOWN_POS.y + oy;
@@ -1185,16 +1731,140 @@ function renderWorldMap() {
       if (sx < -32 || sx > WM_VIEW_W + 32 || sy < -32 || sy > WM_VIEW_H + 32) continue;
 
       if (col.type === 'chest') {
+        const isNear = !!(WM.nearbyInteract && WM.nearbyInteract.target === col);
+        const chScale = col.collected ? 1.0 : 1.35;
+        // drawChestSprite 內部尺寸：u = scale*0.5，箱體中心在 (x + 8*scale, y + 8.75*scale)
+        const chDrawX = Math.round(sx - 8 * chScale);
+        const chDrawY = Math.round(sy - 8.75 * chScale);
+        if (!col.collected) {
+          const pulse = 0.5 + 0.5 * Math.sin(animTick * 0.1 + col.x * 0.05);
+          // 金色地面光暈嚴格對齊寶箱中心 (sx, sy + 1)
+          ctx.fillStyle = `rgba(255, 220, 96, ${(isNear ? 0.46 : 0.22 + pulse * 0.16).toFixed(2)})`;
+          ctx.beginPath(); ctx.ellipse(sx, sy + 1, isNear ? 20 : 16 + pulse * 2, isNear ? 13 : 10 + pulse, 0, 0, Math.PI * 2); ctx.fill();
+        }
         if (typeof drawChestSprite === 'function') {
-          drawChestSprite(ctx, sx - 16, sy - 16, 1.0, col.collected, col.rare, col.advanced);
+          drawChestSprite(ctx, chDrawX, chDrawY, chScale, col.collected, col.rare, col.advanced);
         } else if (!col.collected) {
-          px(ctx, sx - 8, sy - 7, 16, 13, '#8c5323');
+          ctx.fillStyle = '#1b1430'; ctx.fillRect(sx - 11, sy - 9, 22, 18);
+          px(ctx, sx - 9, sy - 7, 18, 14, '#b86823');
+          px(ctx, sx - 9, sy - 1, 18, 3, '#ffe066');
+        }
+        if (!col.collected) {
+          // 右上角閃爍星芒對齊寶箱右上緣
+          const sp = (animTick + Math.floor(col.x)) % 42;
+          if (sp < 18) {
+            const len = sp < 9 ? 4 : 3;
+            const gx = Math.round(sx + 8);
+            const gy = Math.round(sy - 7);
+            ctx.fillStyle = '#fff9d6';
+            ctx.fillRect(gx, gy - len, 2, len * 2 + 2);
+            ctx.fillRect(gx - len, gy, len * 2 + 2, 2);
+          }
+          if (isNear) {
+            ctx.strokeStyle = '#ffe066';
+            ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.arc(sx, sy, 19, 0, Math.PI * 2); ctx.stroke();
+          }
         }
       } else if (col.type === 'pot') {
+        const isNear = !!(WM.nearbyInteract && WM.nearbyInteract.target === col);
+        if (!col.collected) {
+          const pulse = 0.5 + 0.5 * Math.sin(animTick * 0.09 + col.y * 0.07);
+          // 柔和暖色底光與清晰投影，讓陶罐在草地／黃土路上都一目了然
+          ctx.fillStyle = `rgba(255, 228, 160, ${(isNear ? 0.44 : 0.16 + pulse * 0.12).toFixed(2)})`;
+          ctx.beginPath(); ctx.ellipse(sx, sy + 2, isNear ? 16 : 13, isNear ? 10 : 8, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = 'rgba(18, 12, 30, 0.42)';
+          ctx.beginPath(); ctx.ellipse(sx, sy + 8, 10, 4, 0, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.save();
+        ctx.translate(sx, sy);
+        if (!col.collected) ctx.scale(1.25, 1.25);
         if (typeof drawPotSprite === 'function') {
-          drawPotSprite(ctx, sx, sy, col.collected);
+          drawPotSprite(ctx, 0, 0, col.collected);
         } else if (!col.collected) {
-          px(ctx, sx - 5, sy - 6, 10, 11, '#b8623d');
+          ctx.fillStyle = '#1b1430'; ctx.fillRect(-7, -8, 14, 15);
+          px(ctx, -5, -6, 10, 11, '#c96a42');
+          px(ctx, -3, -5, 3, 5, '#f0a67d');
+        }
+        ctx.restore();
+        if (!col.collected) {
+          // 左上高光亮點＋靠近金圈
+          ctx.fillStyle = '#fff3d6';
+          ctx.fillRect(sx - 4, sy - 6, 2, 2);
+          if (isNear) {
+            ctx.strokeStyle = '#ffe066';
+            ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.arc(sx, sy, 15, 0, Math.PI * 2); ctx.stroke();
+          }
+        }
+      } else if (col.type === 'bush') {
+        const isNear = !!(WM.nearbyInteract && WM.nearbyInteract.target === col);
+        if (col.collected) {
+          // 燒焦後的淡淡灰燼痕跡
+          ctx.fillStyle = 'rgba(46, 40, 38, 0.55)';
+          ctx.beginPath(); ctx.ellipse(sx, sy + 2, 11, 6, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = 'rgba(92, 84, 80, 0.55)';
+          ctx.fillRect(sx - 5, sy, 4, 2); ctx.fillRect(sx + 2, sy + 2, 3, 2);
+        } else {
+          // 立體可燃草叢（深描邊＋3階鮮綠葉簇＋靠近金圈）
+          ctx.fillStyle = 'rgba(18, 12, 30, 0.36)';
+          ctx.beginPath(); ctx.ellipse(sx, sy + 8, 13, 5, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#1b1430';
+          ctx.fillRect(sx - 11, sy - 7, 22, 16);
+          ctx.fillRect(sx - 8, sy - 11, 16, 20);
+          ctx.fillStyle = '#1d6b2c';
+          ctx.fillRect(sx - 9, sy - 5, 18, 12);
+          ctx.fillRect(sx - 6, sy - 9, 12, 16);
+          ctx.fillStyle = '#40b336';
+          ctx.fillRect(sx - 8, sy - 6, 15, 9);
+          ctx.fillRect(sx - 5, sy - 9, 10, 11);
+          ctx.fillStyle = '#92f054';
+          ctx.fillRect(sx - 5, sy - 8, 6, 5);
+          ctx.fillRect(sx + 2, sy - 4, 4, 3);
+          if (isNear) {
+            ctx.strokeStyle = '#ff9d2e';
+            ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.arc(sx, sy - 1, 17, 0, Math.PI * 2); ctx.stroke();
+          }
+        }
+      } else if (col.type === 'crate' && !col.collected) {
+        const isNear = !!(WM.nearbyInteract && WM.nearbyInteract.target === col);
+        ctx.fillStyle = 'rgba(18, 12, 30, 0.40)';
+        ctx.beginPath(); ctx.ellipse(sx, sy + 9, 12, 4, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#24140a';
+        ctx.fillRect(sx - 10, sy - 10, 20, 19);
+        ctx.fillStyle = '#9c6234';
+        ctx.fillRect(sx - 8, sy - 8, 16, 15);
+        ctx.fillStyle = '#c98b4e';
+        ctx.fillRect(sx - 8, sy - 8, 16, 5);
+        // 木箱十字加固橫條
+        ctx.fillStyle = '#6e411f';
+        ctx.fillRect(sx - 8, sy - 1, 16, 2);
+        ctx.fillRect(sx - 1, sy - 8, 2, 15);
+        ctx.fillStyle = '#ffe08a';
+        ctx.fillRect(sx - 7, sy - 7, 2, 2); ctx.fillRect(sx + 5, sy - 7, 2, 2);
+        if (isNear) {
+          ctx.strokeStyle = '#ffe066';
+          ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(sx, sy - 1, 16, 0, Math.PI * 2); ctx.stroke();
+        }
+      } else if (col.type === 'flower' && !col.collected) {
+        const isNear = !!(WM.nearbyInteract && WM.nearbyInteract.target === col);
+        const bob = Math.sin(animTick * 0.1 + col.x) * 1.5;
+        ctx.fillStyle = 'rgba(126, 242, 200, 0.28)';
+        ctx.beginPath(); ctx.arc(sx, sy + bob, 11, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#287a46';
+        ctx.fillRect(sx - 5, sy + 1, 10, 5);
+        ctx.fillRect(sx - 1, sy - 4 + bob, 2, 7);
+        ctx.fillStyle = '#8ef0ff';
+        ctx.fillRect(sx - 5, sy - 7 + bob, 10, 6);
+        ctx.fillRect(sx - 3, sy - 9 + bob, 6, 10);
+        ctx.fillStyle = '#fff59d';
+        ctx.fillRect(sx - 2, sy - 5 + bob, 4, 4);
+        if (isNear) {
+          ctx.strokeStyle = '#7ef2c8';
+          ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(sx, sy - 1, 15, 0, Math.PI * 2); ctx.stroke();
         }
       } else if (col.type === 'shard' && !col.collected) {
         const bob = Math.round(Math.sin(animTick * 0.14 + col.x) * 2);
@@ -1214,6 +1884,7 @@ function renderWorldMap() {
     }
 
     for (const m of rt.monsters) {
+      syncWorldMobLevel(m);
       const sx = m.x + ox, sy = m.y + oy;
       if (sx < -40 || sx > WM_VIEW_W + 40 || sy < -40 || sy > WM_VIEW_H + 40) continue;
       const bob = Math.sin(animTick * 0.12 + m.homeX) * 2;
@@ -1228,8 +1899,20 @@ function renderWorldMap() {
       ctx.textAlign = 'center';
       ctx.fillStyle = 'rgba(15,10,24,0.82)';
       ctx.fillRect(sx - 20, sy - 33 + bob, 40, 12);
-      ctx.fillStyle = '#ffe08a';
+      ctx.fillStyle = m.chasing ? '#ff7b85' : '#ffe08a';
       ctx.fillText(`Lv.${m.lv}`, sx, sy - 24 + bob);
+
+      // 追擊中顯示紅色驚嘆號警戒提示
+      if (m.chasing) {
+        ctx.fillStyle = '#ff3848';
+        ctx.beginPath(); ctx.arc(sx, sy - 42 + bob, 7, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 11px sans-serif';
+        ctx.fillText('!', sx, sy - 38 + bob);
+      }
     }
   }
 

@@ -1081,16 +1081,23 @@ function renderDungeon() {
     }
   }
 
-  // Shopkeeper NPC (蜜莉亞) on Dungeon 1F (exact 1:1 crisp 36x36 blit — zero flicker!)
+  // Shopkeeper NPC (蜜莉亞) on Dungeon 1F — 共用城鎮藥師蜜莉亞模組與貼圖
   if (DG.shopNpc) {
-    const nx = Math.round(ox + DG.shopNpc.x - 16);
-    const ny = Math.round(oy + DG.shopNpc.y - 28);
-    drawShopkeeperSprite(ctx, nx, ny, 1, animTick);
-    ctx.font = 'bold 10px sans-serif';
-    ctx.fillStyle = '#000';
-    ctx.fillText('🔔 商店 蜜莉亞', nx - 12, ny - 3);
-    ctx.fillStyle = '#ffe680';
-    ctx.fillText('🔔 商店 蜜莉亞', nx - 13, ny - 4);
+    const miliaNpc = (typeof TOWN_NPCS !== 'undefined') ? TOWN_NPCS.find(n => n.id === 'npc_alchemist') : null;
+    if (miliaNpc && typeof drawTownNpc === 'function') {
+      const prevAlign = ctx.textAlign;
+      drawTownNpc(ctx, { ...miliaNpc, x: ox + DG.shopNpc.x, y: oy + DG.shopNpc.y, name: '🔔 商店 蜜莉亞' }, animTick);
+      ctx.textAlign = prevAlign;
+    } else {
+      const nx = Math.round(ox + DG.shopNpc.x - 16);
+      const ny = Math.round(oy + DG.shopNpc.y - 28);
+      drawShopkeeperSprite(ctx, nx, ny, 1, animTick);
+      ctx.font = 'bold 10px sans-serif';
+      ctx.fillStyle = '#000';
+      ctx.fillText('🔔 商店 蜜莉亞', nx - 12, ny - 3);
+      ctx.fillStyle = '#ffe680';
+      ctx.fillText('🔔 商店 蜜莉亞', nx - 13, ny - 4);
+    }
   }
 
   // Chests (Normal / Advanced Hard-Quiz Chest / Rare Boss Chest)
@@ -1098,39 +1105,150 @@ function renderDungeon() {
     drawChestSprite(ctx, ox + ch.x - 10, oy + ch.y - 10, 1.35, ch.opened, ch.rare, !!ch.advanced);
   }
 
-  // Locked Iron Gates (鎖上的鐵欄杆)
+  // Locked Iron Gates (高精細鍛造鐵柵欄／地城牢門)
   if (DG.gates) {
     for (const gt of DG.gates) {
       if (gt.opened) continue;
-      for (const [gx, gy] of gt.tiles) {
-        const sx = ox + gx * TILE, sy = oy + gy * TILE;
-        px(ctx, sx + 1, sy + 1, TILE - 2, TILE - 2, 'rgba(18, 16, 22, 0.45)');
+      const numTiles = gt.tiles.length;
+      for (let ti = 0; ti < numTiles; ti++) {
+        const [gx, gy] = gt.tiles[ti];
+        const sx = Math.round(ox + gx * TILE), sy = Math.round(oy + gy * TILE);
+        const isFirst = (ti === 0);
+        const isLast = (ti === numTiles - 1);
+
         if (gt.orientation === 'h') {
-          px(ctx, sx, sy + 4, TILE, 4, '#4b5260');
-          px(ctx, sx, sy + 22, TILE, 4, '#363b47');
+          // 1. 投射在地面上的柵欄條狀陰影（建立強烈的立體感）
+          px(ctx, sx, sy + 24, TILE, 7, 'rgba(10, 8, 16, 0.38)');
           for (let bx = 3; bx <= 27; bx += 6) {
-            px(ctx, sx + bx, sy + 1, 3, TILE - 2, '#7d8799');
-            px(ctx, sx + bx, sy + 1, 1, TILE - 2, '#b0bac9');
+            px(ctx, sx + bx + 1, sy + 2, 4, TILE - 3, 'rgba(8, 6, 14, 0.32)');
           }
-          px(ctx, sx + 2, sy + 5, 2, 2, '#e5b24c');
-          px(ctx, sx + TILE - 4, sy + 5, 2, 2, '#e5b24c');
+
+          // 2. 三道鍛鐵橫梁（頂梁／中鎖梁／底門檻，含深描邊、立體斜角高光與底陰影）
+          const drawRail = (ry) => {
+            px(ctx, sx, ry - 1, TILE, 6, '#14171f');
+            px(ctx, sx, ry, TILE, 4, '#464d5c');
+            px(ctx, sx, ry, TILE, 1, '#a9b6cc');
+            px(ctx, sx, ry + 3, TILE, 1, '#262b36');
+          };
+          drawRail(sy + 4);
+          drawRail(sy + 14);
+          drawRail(sy + 23);
+
+          // 3. 圓柱狀垂直鍛鐵柵欄桿（左亮右暗＋頂端矛尖飾頭）
+          for (let bx = 3; bx <= 27; bx += 6) {
+            const x = sx + bx;
+            // 矛尖飾頭（尖頂＋頸環）
+            px(ctx, x, sy - 1, 4, 3, '#14171f');
+            px(ctx, x + 1, sy, 2, 2, '#9aa8bf');
+            px(ctx, x + 1, sy, 1, 1, '#e1ebfa');
+            // 鐵桿主體
+            px(ctx, x - 1, sy + 2, 6, TILE - 3, '#14171f');
+            px(ctx, x, sy + 2, 4, TILE - 4, '#566073');
+            px(ctx, x, sy + 2, 1, TILE - 4, '#c2cfe3');     // 左側金屬反光
+            px(ctx, x + 1, sy + 2, 1, TILE - 4, '#7d899e');
+            px(ctx, x + 3, sy + 2, 1, TILE - 4, '#2b303d'); // 右側圓柱背光
+            // 與橫梁交界處的鍛造鉚釘
+            for (const ry of [sy + 5, sy + 15, sy + 24]) {
+              px(ctx, x + 1, ry, 2, 2, '#8b7355');
+              px(ctx, x + 1, ry, 1, 1, '#d9b87c');
+            }
+          }
+
+          // 4. 門兩端嵌入石牆的鐵扣底座
+          if (isFirst) {
+            px(ctx, sx, sy + 1, 5, TILE - 2, '#1d1a24');
+            px(ctx, sx, sy + 2, 4, TILE - 4, '#6d6978');
+            px(ctx, sx, sy + 2, 4, 2, '#a39eb0');
+            px(ctx, sx + 1, sy + 6, 2, 2, '#e5b24c');
+            px(ctx, sx + 1, sy + 22, 2, 2, '#e5b24c');
+          }
+          if (isLast) {
+            px(ctx, sx + TILE - 5, sy + 1, 5, TILE - 2, '#1d1a24');
+            px(ctx, sx + TILE - 4, sy + 2, 4, TILE - 4, '#6d6978');
+            px(ctx, sx + TILE - 4, sy + 2, 4, 2, '#a39eb0');
+            px(ctx, sx + TILE - 3, sy + 6, 2, 2, '#e5b24c');
+            px(ctx, sx + TILE - 3, sy + 22, 2, 2, '#e5b24c');
+          }
         } else {
-          px(ctx, sx + 4, sy, 4, TILE, '#4b5260');
-          px(ctx, sx + 22, sy, 4, TILE, '#363b47');
+          // 垂直向鐵柵欄門（透視側視＋地板投影＋橫桿＋嵌入式門框）
+          px(ctx, sx + 18, sy, 8, TILE, 'rgba(10, 8, 16, 0.36)');
+          const drawVRail = (rx) => {
+            px(ctx, rx - 1, sy, 6, TILE, '#14171f');
+            px(ctx, rx, sy, 4, TILE, '#464d5c');
+            px(ctx, rx, sy, 1, TILE, '#a9b6cc');
+            px(ctx, rx + 3, sy, 1, TILE, '#262b36');
+          };
+          drawVRail(sx + 5);
+          drawVRail(sx + 14);
+          drawVRail(sx + 22);
+
           for (let by = 3; by <= 27; by += 6) {
-            px(ctx, sx + 1, sy + by, TILE - 2, 3, '#7d8799');
-            px(ctx, sx + 1, sy + by, TILE - 2, 1, '#b0bac9');
+            const y = sy + by;
+            px(ctx, sx + 1, y - 1, TILE - 2, 6, '#14171f');
+            px(ctx, sx + 2, y, TILE - 4, 4, '#566073');
+            px(ctx, sx + 2, y, TILE - 4, 1, '#c2cfe3');
+            px(ctx, sx + 2, y + 1, TILE - 4, 1, '#7d899e');
+            px(ctx, sx + 2, y + 3, TILE - 4, 1, '#2b303d');
+            for (const rx of [sx + 6, sx + 15, sx + 23]) {
+              px(ctx, rx, y + 1, 2, 2, '#8b7355');
+              px(ctx, rx, y + 1, 1, 1, '#d9b87c');
+            }
           }
-          px(ctx, sx + 5, sy + 2, 2, 2, '#e5b24c');
-          px(ctx, sx + 5, sy + TILE - 4, 2, 2, '#e5b24c');
+
+          if (isFirst) {
+            px(ctx, sx + 2, sy, TILE - 4, 5, '#1d1a24');
+            px(ctx, sx + 3, sy, TILE - 6, 4, '#6d6978');
+            px(ctx, sx + 3, sy, TILE - 6, 1, '#a39eb0');
+          }
+          if (isLast) {
+            px(ctx, sx + 2, sy + TILE - 5, TILE - 4, 5, '#1d1a24');
+            px(ctx, sx + 3, sy + TILE - 4, TILE - 6, 4, '#6d6978');
+          }
         }
       }
-      const lx = Math.round(ox + gt.x), ly = Math.round(oy + gt.y);
-      px(ctx, lx - 5, ly - 9, 10, 5, '#d4af37');
-      px(ctx, lx - 3, ly - 7, 6, 3, '#1e1926');
-      px(ctx, lx - 6, ly - 4, 12, 10, '#c8922d');
-      px(ctx, lx - 5, ly - 3, 10, 8, '#f0c456');
-      px(ctx, lx - 1, ly - 1, 2, 4, '#24160e');
+
+      // 5. 中央交叉鎖鏈與立體斜角黃銅重鎖（依鐵門實際瓦片邊界精準置中）
+      let minGx = Infinity, maxGx = -Infinity, minGy = Infinity, maxGy = -Infinity;
+      for (const [gx, gy] of gt.tiles) {
+        if (gx < minGx) minGx = gx;
+        if (gx > maxGx) maxGx = gx;
+        if (gy < minGy) minGy = gy;
+        if (gy > maxGy) maxGy = gy;
+      }
+      const lx = Math.round(ox + ((minGx + maxGx + 1) * TILE) / 2);
+      const ly = Math.round(oy + ((minGy + maxGy + 1) * TILE) / 2);
+      // 鎖鏈（水平門繞左右鐵桿，垂直門繞上下鐵桿，嚴格對稱置中）
+      if (gt.orientation === 'h') {
+        px(ctx, lx - 10, ly - 2, 20, 4, '#14171f');
+        px(ctx, lx - 9, ly - 1, 4, 2, '#8f9cb0');
+        px(ctx, lx - 4, ly - 1, 4, 2, '#5c6678');
+        px(ctx, lx + 1, ly - 1, 4, 2, '#8f9cb0');
+        px(ctx, lx + 5, ly - 1, 4, 2, '#5c6678');
+      } else {
+        px(ctx, lx - 2, ly - 10, 4, 20, '#14171f');
+        px(ctx, lx - 1, ly - 9, 2, 4, '#8f9cb0');
+        px(ctx, lx - 1, ly - 4, 2, 4, '#5c6678');
+        px(ctx, lx - 1, ly + 1, 2, 4, '#8f9cb0');
+        px(ctx, lx - 1, ly + 5, 2, 4, '#5c6678');
+      }
+      // 鎖鉤 U 形鋼環（對稱於 lx，鎖身置中於 ly）
+      px(ctx, lx - 5, ly - 9, 10, 6, '#181312');
+      px(ctx, lx - 4, ly - 8, 8, 5, '#b8c4d9');
+      px(ctx, lx - 3, ly - 8, 3, 2, '#f0f6ff');
+      px(ctx, lx - 2, ly - 6, 4, 3, '#181312');
+      // 黃銅厚鎖本體（14×12 嚴格置中於 (lx, ly)）
+      px(ctx, lx - 7, ly - 4, 14, 12, '#1e140c');
+      px(ctx, lx - 6, ly - 3, 12, 10, '#b57e22');
+      px(ctx, lx - 5, ly - 2, 10, 8, '#e8b948');
+      px(ctx, lx - 5, ly - 2, 10, 2, '#ffeb99');
+      px(ctx, lx - 5, ly + 4, 10, 2, '#9c6817');
+      // 四角微鉚釘與正中央鎖孔
+      px(ctx, lx - 4, ly - 1, 1, 1, '#fff6cc');
+      px(ctx, lx + 3, ly - 1, 1, 1, '#fff6cc');
+      px(ctx, lx - 4, ly + 3, 1, 1, '#7a4f10');
+      px(ctx, lx + 3, ly + 3, 1, 1, '#7a4f10');
+      px(ctx, lx - 1, ly, 2, 2, '#1e140c');
+      px(ctx, lx - 1, ly + 2, 2, 2, '#1e140c');
     }
   }
 

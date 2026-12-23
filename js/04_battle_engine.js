@@ -101,7 +101,10 @@ function renderBattleTransition() {
 }
 
 function startBattle(enemyEntity) {
-  const baseLv = Math.max(1, DG.dungeon.minLv + (DG.floor - 1));
+  const hasExplicitLv = enemyEntity && typeof enemyEntity.lv === 'number' && !isNaN(enemyEntity.lv) && enemyEntity.lv > 0;
+  const baseLv = hasExplicitLv
+    ? Math.max(1, Math.min(100, Math.round(enemyEntity.lv)))
+    : Math.max(1, DG.dungeon.minLv + (DG.floor - 1));
   const isBig = enemyEntity.isBigBoss;
   const isMid = enemyEntity.isMidBoss;
   const isLeader = !!enemyEntity.isLeader;
@@ -172,15 +175,19 @@ function startBattle(enemyEntity) {
   renderBattleUI();
   $('battleCmdPanel').style.display = 'flex';
   // Enemy First-Strike probability increases with Dungeon Depth (id) AND Floor Depth (floor)!
+  // 盜賊職業被動：必定先手攻擊（敵人先制率歸零）
+  const isRogueFirstStrike = (G && G.classId === 'rogue');
   const dgDepth = DG ? DG.dungeon.id : 1;
   const flDepth = DG ? DG.floor : 1;
-  const firstStrikeChance = Math.min(0.68, (dgDepth - 1) * 0.02 + (flDepth - 1) * 0.055 + (isBig ? 0.12 : isMid ? 0.06 : 0));
+  const firstStrikeChance = isRogueFirstStrike
+    ? 0
+    : Math.min(0.68, (dgDepth - 1) * 0.02 + (flDepth - 1) * 0.055 + (isBig ? 0.12 : isMid ? 0.06 : 0));
   const pat = DUNGEON_ATTACK_PATTERNS[dgDepth] || DUNGEON_ATTACK_PATTERNS[1];
   setBattleLog(`⚔️ 遭遇 ${BT.enemy.name}（Lv.${BT.enemy.lv}｜特性：${pat.name}）！`);
 
   const beginOpeningTurn = () => {
     if (!BT) return;
-    if (Math.random() < firstStrikeChance) {
+    if (!isRogueFirstStrike && Math.random() < firstStrikeChance) {
       BT.busy = true;
       renderBattleUI();
       setBattleLog(`⚡ 地下城深層警戒！${BT.enemy.name} 搶先發動先制攻擊！（先制率 ${Math.round(firstStrikeChance * 100)}%）`, 'enemy');
@@ -191,7 +198,9 @@ function startBattle(enemyEntity) {
     } else {
       BT.busy = false;
       renderBattleUI();
-      setBattleLog(`🟢 我方取得先手！請選擇行動。`);
+      setBattleLog(isRogueFirstStrike
+        ? `🗡️ 盜賊被動【疾影先制】發動！必定取得先手！請選擇行動。`
+        : `🟢 我方取得先手！請選擇行動。`);
       maybeTriggerAutoBattle();
     }
   };
@@ -586,17 +595,18 @@ function runEnemyAction() {
     }
 
     BT.enemy.charged = false;
-    // Check High-Defense Tank Companion (坦輔) Taunt Cover (40% medium chance to attract attack & cut dmg by 65%!)
-    const activeComps = G.activeCompanions.map(id => COMPANION_POOL.find(c => c.id === id)).filter(Boolean);
-    const tankComp = activeComps.find(c => c.role === '坦輔');
-    if (tankComp && Math.random() < 0.40) {
+    // 套用本回合坦克隨從「先觸發、再判定成功」的嘲諷結果
+    const tauntComp = (BT._tauntSucceeded && BT._activeTauntComp) ? BT._activeTauntComp : null;
+    BT._tauntSucceeded = false;
+    BT._activeTauntComp = null;
+    if (tauntComp) {
       const reducedDmg = Math.max(1, Math.round(totalDmg * 0.35));
       G.hp = Math.max(0, G.hp - reducedDmg);
       BT.enemyLunge = 16;
       BT.fx.push({ type: 'aura', x: 90, y: 215, color: '#7cc0ff', tick: 0, max: 20 });
       AudioSys.sfxHit();
       addFloatText(`🛡️嘲諷護衛 -${reducedDmg}`, 148, 175, '#7cc0ff');
-      setBattleLog(`🛡️ 高防禦隨從「${tankComp.name}」發動嘲諷護衛！吸引 ${BT.enemy.name} 的攻擊並替主角扛下大部分傷害（僅受 ${reducedDmg} 點餘波）！`);
+      setBattleLog(`🛡️ 坦克隨從「${tankNameSafe(tauntComp)}」嘲諷護衛成功！吸引 ${BT.enemy.name} 並替主角扛下大部分傷害（僅受 ${reducedDmg} 點餘波）！`);
       finishEnemyTurnEnd();
       return;
     }
@@ -993,7 +1003,7 @@ function executePlayerSkill(sk) {
       BT.heroLunge = 18;
       BT.fx.push({ type: 'assassinate', x: 462, y: 204, color: '#e11d48', tick: 0, max: 24 });
     } else if (isRangedAnim) {
-      const col = sk.fixedElem ? elemById(sk.fixedElem).color : (sk.cat === 'tech' ? '#5ce6ff' : elemById(wep.element).color);
+      const col = sk.noElem ? '#c8a2ff' : (sk.fixedElem ? elemById(sk.fixedElem).color : (sk.cat === 'tech' ? '#5ce6ff' : elemById(wep.element).color));
       BT.fx.push({ type: 'ranged', x1: 190, y1: 212, x2: 462, y2: 210, color: col, isTech: sk.cat === 'tech', tick: 0, max: 24 });
     } else {
       BT.heroLunge = 18;
@@ -1016,9 +1026,9 @@ function executePlayerSkill(sk) {
       const tgt = allTargets[tIdx];
       let raw = (charAtk + wep.atk + skillPow) * baseAtkBuff;
 
-      // 屬性剋制判定（魔法與帶有 fixedElem 的砲師技能皆會觸發）
+      // 屬性剋制判定（魔法非無屬性，與帶有 fixedElem 的砲師技能皆會觸發）
       let elemTag = '';
-      if (sk.cat === 'magic' || sk.fixedElem) {
+      if ((sk.cat === 'magic' && !sk.noElem) || sk.fixedElem) {
         if (useElem === tgt.weak) { raw *= 1.2; elemTag = '弱點'; }
         else if (useElem === tgt.resist) { raw *= 0.8; elemTag = '抗性'; }
       }
@@ -1096,41 +1106,90 @@ function executePlayerSkill(sk) {
   }
 }
 
+function tankNameSafe(c) {
+  return (c && c.name) ? c.name : '坦克隨從';
+}
+
 function runCompanionAndEnemyTurn() {
   if (!BT) return;
-  // Active Companions act!
+  BT._tauntSucceeded = false;
+  BT._activeTauntComp = null;
+
   const comps = G.activeCompanions.map(id => COMPANION_POOL.find(c => c.id === id)).filter(Boolean);
+  const basePlayerAtk = getBaseStatForLv(G.level);
+  const maxHp = maxHpForLv(G.level);
+  const maxMp = maxMpForLv(G.level);
   let compMsg = '';
+  let didAttack = false;
+
   for (const c of comps) {
     if (areAllEnemiesDefeated()) break;
-    let cDmg = Math.max(2, Math.round((c.atk + G.level * 0.9) * (BT.buffs.rally > 0 ? 1.35 : 1)));
-    let tag = '';
-    if (c.role === '科技') { cDmg = Math.round(cDmg * 1.2); tag = '（穿甲）'; }
-    else if ((c.role === '爆發' || c.role === '近戰' || c.role === '傳說') && Math.random() < 0.25) {
-      cDmg = Math.round(cDmg * 1.5); tag = '（爆擊!）';
-    }
-    const cTgt = getActiveEnemyTarget();
-    cTgt.hp = Math.max(0, cTgt.hp - cDmg);
-    addFloatText(`-${cDmg}`, 470, 175, '#a8e6cf');
-    compMsg += `${c.name}攻擊造成 ${cDmg}${tag} 傷害！`;
+    let specialTriggered = false;
 
+    // 1. 坦克類隨從：先判定是否觸發嘲諷（50%），若觸發再依稀有度判定嘲諷是否成功（N:20% / R:30% / SSR:50%）
+    if (c.role === '坦輔' && !BT._tauntSucceeded && Math.random() < 0.50) {
+      specialTriggered = true;
+      const successRate = (typeof getCompanionTauntSuccessRate === 'function')
+        ? getCompanionTauntSuccessRate(c)
+        : 0.20;
+      if (Math.random() < successRate) {
+        BT._tauntSucceeded = true;
+        BT._activeTauntComp = c;
+        addFloatText('🛡️嘲諷成功!', 155, 170, '#7cc0ff');
+        compMsg += `${c.name}發動嘲諷成功（機率 ${Math.round(successRate * 100)}%）！`;
+      } else {
+        addFloatText('嘲諷失敗', 155, 170, '#b8b2cc');
+        compMsg += `${c.name}嘗試嘲諷但失敗了！`;
+      }
+    }
+
+    // 2. 回復類／具備回復能力隨從（未觸發嘲諷時）：回復量 N:20% / R:30% / SSR:40% 最大 HP
     const healChance = (c.role === '回復' || c.role === '神話') ? 0.65 : 0.45;
     const healThresh = (c.role === '回復' || c.role === '神話') ? 0.92 : 0.85;
-    if (c.heal > 0 && G.hp < maxHpForLv(G.level) * healThresh && Math.random() < healChance) {
-      const ch = Math.round(maxHpForLv(G.level) * c.heal);
-      G.hp = Math.min(maxHpForLv(G.level), G.hp + ch);
+    if (!specialTriggered && c.heal > 0 && G.hp < maxHp * healThresh && Math.random() < healChance) {
+      specialTriggered = true;
+      const healPct = (typeof getCompanionHealPctByRarity === 'function')
+        ? getCompanionHealPctByRarity(c)
+        : c.heal;
+      const ch = Math.max(1, Math.round(maxHp * healPct));
+      G.hp = Math.min(maxHp, G.hp + ch);
       addFloatText(`+${ch} HP`, 165, 185, '#68f2b8');
-      compMsg += `並回復 ${ch} HP！`;
+      compMsg += `${c.name}施放回復，恢復 ${ch} HP（${Math.round(healPct * 100)}%）！`;
     }
-    if ((c.role === '輔助' || c.role === '神話') && G.mp < maxMpForLv(G.level) && Math.random() < 0.35) {
-      const cm = Math.max(2, Math.round(maxMpForLv(G.level) * 0.06));
-      G.mp = Math.min(maxMpForLv(G.level), G.mp + cm);
+
+    // 3. 輔助／神話類隨從（未觸發其他特殊技能時）：機率回復 6% MP
+    if (!specialTriggered && (c.role === '輔助' || c.role === '神話') && G.mp < maxMp && Math.random() < 0.35) {
+      specialTriggered = true;
+      const cm = Math.max(2, Math.round(maxMp * 0.06));
+      G.mp = Math.min(maxMp, G.mp + cm);
       addFloatText(`+${cm} MP`, 165, 198, '#7cc0ff');
-      compMsg += `支援回魔 +${cm} MP！`;
+      compMsg += `${c.name}支援回魔 +${cm} MP！`;
+    }
+
+    // 4. 只有在「沒有觸發特殊技能」時才會協助攻擊
+    //    攻擊型（小狗、蜥蜴、蛇、貓咪、惡魔）：主角基礎攻 × 0.5
+    //    輔助／回復／坦克類：主角基礎攻 × 0.2
+    if (!specialTriggered) {
+      const isAtk = (typeof isAttackTypeCompanion === 'function')
+        ? isAttackTypeCompanion(c)
+        : ['近戰', '爆發', '遠程', '均衡', '科技', '傳說'].includes(c.role);
+      const ratio = isAtk ? 0.5 : 0.2;
+      let cDmg = Math.max(1, Math.round(basePlayerAtk * ratio * (BT.buffs.rally > 0 ? 1.35 : 1)));
+      let tag = '';
+      if (c.role === '科技') { cDmg = Math.round(cDmg * 1.2); tag = '（穿甲）'; }
+      else if ((c.role === '爆發' || c.role === '近戰' || c.role === '傳說') && Math.random() < 0.25) {
+        cDmg = Math.round(cDmg * 1.5); tag = '（爆擊!）';
+      }
+      const cTgt = getActiveEnemyTarget();
+      cTgt.hp = Math.max(0, cTgt.hp - cDmg);
+      addFloatText(`-${cDmg}`, 470, 175, '#a8e6cf');
+      compMsg += `${c.name}協助攻擊造成 ${cDmg}${tag} 傷害！`;
+      didAttack = true;
     }
   }
   if (compMsg) {
-    AudioSys.sfxHit();
+    if (didAttack) AudioSys.sfxHit();
+    else if (AudioSys.sfxHeal) AudioSys.sfxHeal();
     setBattleLog(`🐾 ${compMsg}`);
     renderBattleUI();
   }

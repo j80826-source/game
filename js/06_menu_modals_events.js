@@ -775,7 +775,9 @@ function openJobChangerModal() { openCharModal(); }
 function openCharModal() {
   const cls = getClass();
   const wep = getWeapon();
-  const canJobChange = G.level >= 30 && !G.hasJobChanged;
+  const freeJobChange = G.level >= 30 && !G.hasJobChanged;
+  const jobItemCnt = (G.items && G.items.jobChanger) || 0;
+  const canJobChange = freeJobChange || jobItemCnt > 0;
   openModal(`
     <div class="modal-header">
       <h2>🎒 冒險者狀態、裝備與轉職</h2>
@@ -813,12 +815,12 @@ function openCharModal() {
       </div>
     </div>
     <div class="card-item">
-      <strong>🌟 職業與轉職系統 ${G.hasJobChanged ? '<span style="color:#ffd885">(✅ 已完成 Lv.30 唯一轉職，無法再次更改)</span>' : (canJobChange ? '<span style="color:#7ef2c8">(🎉 已達 Lv.30！擁有一次轉職機會，請謹慎選擇)</span>' : '<span style="color:var(--muted)">(選定職業後不可切換，達 Lv.30 時可轉職一次)</span>')}</strong>
+      <strong>🌟 職業與轉職系統 ${freeJobChange ? '<span style="color:#7ef2c8">(🎉 已達 Lv.30！擁有 1 次免費轉職機會)</span>' : (jobItemCnt > 0 ? `<span style="color:#7ef2c8">(📜 持有轉職憑證 ×${jobItemCnt}，可隨意更換職業)</span>` : '<span style="color:var(--muted)">(達 Lv.30 免費轉職 1 次，或至「公會」購買轉職憑證 8000💰 隨意更換)</span>')}</strong>
       <div class="grid-3" style="margin-top:6px;">
         ${Object.values(CLASSES).map(c => {
           const isCur = c.id === G.classId;
           const locked = isCur || !canJobChange;
-          const btnTxt = isCur ? '目前職業' : (G.hasJobChanged ? '已用完轉職' : (!canJobChange ? 'Lv.30 解鎖轉職' : '選擇轉職(限1次)'));
+          const btnTxt = isCur ? '目前職業' : (freeJobChange ? '免費轉職(Lv.30)' : (jobItemCnt > 0 ? '使用憑證轉職' : '需轉職憑證'));
           return `<div class="card-item ${isCur?'selected':''}" style="opacity:${(!isCur && !canJobChange)?0.52:1}">
             <div style="font-weight:700">${c.name} ${c.tier===2?'(進階)':''}</div>
             <div style="font-size:10px;color:var(--muted);margin:3px 0;">${c.desc}</div>
@@ -842,11 +844,16 @@ function openCharModal() {
     G.equippedWeaponId = b.dataset.id; persist(); openCharModal();
   });
   document.querySelectorAll('.chg-cls-btn').forEach(b => b.onclick = () => {
-    if (!canJobChange) return showToast('僅限角色達 Lv.30 時可進行一次轉職！');
+    const useFree = G.level >= 30 && !G.hasJobChanged;
+    const useItem = !useFree && ((G.items && G.items.jobChanger) || 0) > 0;
+    if (!useFree && !useItem) return showToast('需要達 Lv.30 或持有「轉職憑證」（可於公會以 8000💰 購買）！');
     const targetCls = CLASSES[b.dataset.id];
+    const costText = useFree
+      ? '本次使用 <strong>Lv.30 免費轉職機會</strong>（之後仍可於公會購買「轉職憑證」隨意轉職）。'
+      : `本次將消耗 <strong>1 張轉職憑證</strong>（目前持有 ×${G.items.jobChanger}，使用後剩餘 ×${G.items.jobChanger - 1}）。`;
     openModal(`
-      <div class="modal-header"><h2>🌟 確認 Lv.30 唯一轉職</h2><button class="close-btn" id="mClose">✕</button></div>
-      <p style="font-size:13px;line-height:1.5;">轉職機會<strong>僅有一次</strong>，選定後無法再更改職業！<br>確定要將職業轉職為 <strong style="color:var(--accent);font-size:15px;">「${targetCls.name}」</strong> 嗎？</p>
+      <div class="modal-header"><h2>🌟 確認轉職</h2><button class="close-btn" id="mClose">✕</button></div>
+      <p style="font-size:13px;line-height:1.5;">${costText}<br>確定要將職業轉換為 <strong style="color:var(--accent);font-size:15px;">「${targetCls.name}」</strong> 嗎？</p>
       <div class="card-item" style="margin-bottom:12px;font-size:12px;color:var(--muted);">${targetCls.desc}</div>
       <div style="display:flex;justify-content:flex-end;gap:8px;">
         <button class="btn" id="btnCancelJob">再考慮一下</button>
@@ -855,12 +862,16 @@ function openCharModal() {
     `);
     $('mClose').onclick = $('btnCancelJob').onclick = () => openCharModal();
     $('btnConfirmJob').onclick = () => {
+      if (useFree) {
+        G.hasJobChanged = true;
+      } else {
+        G.items.jobChanger = Math.max(0, (G.items.jobChanger || 0) - 1);
+      }
       G.classId = targetCls.id;
-      G.hasJobChanged = true;
       if (!canClassEquipWeapon(G.classId, getWeapon())) {
         let compat = G.weapons.find(w => canClassEquipWeapon(G.classId, w));
         if (!compat) {
-          const fallbackStyle = ['mage','cleric','gunner'].includes(G.classId) ? (G.classId==='gunner'?'cannon':'staff') : 'sword';
+          const fallbackStyle = (G.classId === 'gunner') ? 'cannon' : ((G.classId === 'mage' || G.classId === 'cleric') ? 'staff' : 'sword');
           compat = { id:'w_job_'+Date.now(), name: fallbackStyle==='cannon'?'見習魔導砲':fallbackStyle==='staff'?'見習木杖':'見習鐵劍', rarity:'普通', level:G.level, upgLv:0, atk:Math.round(8+G.level*2), element:'water', style:fallbackStyle, effect:'none' };
           G.weapons.push(compat);
         }
@@ -943,7 +954,7 @@ function openBagModal(activeTab = 'items') {
         </div>
       </div>
       <div class="card-item" style="margin-top:8px;font-size:12px;">
-        <strong>🧪 戰鬥強化道具：</strong>⚔️ 攻擊強化 ×${G.items.atkElixir||0}｜🛡️ 防禦強化 ×${G.items.defElixir||0}（於戰鬥「道具」中使用）<br><span style="color:#ffe49e;display:inline-block;margin-top:4px;">🔑 <strong>迷宮小鑰匙 ×${G.items.smallKey||0}</strong>（用於開啟迷宮中鎖上的鐵欄杆）</span>
+        <strong>🧪 戰鬥強化道具：</strong>⚔️ 攻擊強化 ×${G.items.atkElixir||0}｜🛡️ 防禦強化 ×${G.items.defElixir||0}（於戰鬥「道具」中使用）<br><span style="color:#ffe49e;display:inline-block;margin-top:4px;">🔑 <strong>迷宮小鑰匙 ×${G.items.smallKey||0}</strong>（用於開啟迷宮中鎖上的鐵欄杆）｜📜 <strong>轉職憑證 ×${G.items.jobChanger||0}</strong>（可於角色轉職隨意更換職業）</span>
       </div>
       <div class="card-item" style="margin-top:8px;">
         <strong>✨ 各稀有度結晶碎片（可於商店兌換裝備）</strong>
@@ -1536,24 +1547,56 @@ function openShopModal(tab = 'hub') {
       { id:'atkElixir', name:'⚔️ 攻擊強化道具', reqLv:30, price:200, desc:'戰鬥中攻擊力 +30% 三回合（不可疊加）。' },
       { id:'defElixir', name:'🛡️ 防禦強化道具', reqLv:30, price:200, desc:'戰鬥中防禦力 +30% 三回合（不可疊加）。' },
     ];
-    body.innerHTML = `<div class="grid-2">${shopItems.map(it => {
+    body.innerHTML = `<div style="font-size:11px;color:var(--muted);margin-bottom:6px;">💡 可自行輸入購買數量（<strong>1 ～ 99</strong>），系統會自動計算總價。</div><div class="grid-2">${shopItems.map(it => {
       const locked = G.level < it.reqLv;
       return `<div class="card-item" style="opacity:${locked?0.52:1};display:flex;gap:8px;align-items:flex-start;">
         ${equipIconHtml({ id: it.id, rarity: it.reqLv>=30?'稀有':'普通' }, 'potion', 38)}
         <div style="flex:1;min-width:0;">
           <strong>${it.name}（${G.items[it.id] || 0}）${it.reqLv>1 ? `<span class="badge">Lv.${it.reqLv}</span>` : ''}</strong>
-          <div style="font-size:11px;color:var(--muted);margin:3px 0;">${it.desc}</div>
-          <button class="btn btn-primary buy-pot-btn" style="padding:5px 9px;font-size:12px;" data-id="${it.id}" data-price="${it.price}" ${(locked || G.gold < it.price)?'disabled':''}><svg viewBox="0 0 16 16" width="15" height="15" style="vertical-align:-2px;image-rendering:pixelated;flex-shrink:0;" aria-hidden="true"><rect x="5" y="1" width="6" height="1" fill="#2a1e36"/><rect x="3" y="2" width="2" height="1" fill="#2a1e36"/><rect x="11" y="2" width="2" height="1" fill="#2a1e36"/><rect x="2" y="3" width="1" height="2" fill="#2a1e36"/><rect x="13" y="3" width="1" height="2" fill="#2a1e36"/><rect x="1" y="5" width="1" height="6" fill="#2a1e36"/><rect x="14" y="5" width="1" height="6" fill="#2a1e36"/><rect x="2" y="11" width="1" height="2" fill="#2a1e36"/><rect x="13" y="11" width="1" height="2" fill="#2a1e36"/><rect x="3" y="13" width="2" height="1" fill="#2a1e36"/><rect x="11" y="13" width="2" height="1" fill="#2a1e36"/><rect x="5" y="14" width="6" height="1" fill="#2a1e36"/><rect x="5" y="2" width="6" height="12" fill="#f2b824"/><rect x="3" y="3" width="10" height="10" fill="#f2b824"/><rect x="2" y="5" width="12" height="6" fill="#f2b824"/><rect x="5" y="2" width="5" height="2" fill="#fff3a1"/><rect x="3" y="3" width="3" height="3" fill="#fff3a1"/><rect x="2" y="5" width="2" height="3" fill="#ffe066"/><rect x="5" y="12" width="6" height="2" fill="#b87314"/><rect x="11" y="10" width="2" height="3" fill="#b87314"/><rect x="12" y="6" width="2" height="5" fill="#d48c1c"/><rect x="6" y="4" width="4" height="8" fill="#ffe878"/><rect x="7" y="5" width="2" height="6" fill="#c97d12"/><rect x="7" y="5" width="1" height="4" fill="#fff7c2"/></svg> ${it.price} 金幣購買</button>
+          <div style="font-size:11px;color:var(--muted);margin:3px 0;">${it.desc}（單價 ${it.price}💰）</div>
+          <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-top:4px;">
+            <input type="number" min="1" max="99" value="1" class="pot-qty-input" data-id="${it.id}" data-price="${it.price}" aria-label="${it.name} 購買數量" ${locked?'disabled':''}
+              style="width:54px;padding:4px 5px;font-size:14px;text-align:center;background:#21150e;color:#f7ebd8;border:1.5px solid #96682b;border-radius:6px;">
+            <button class="btn btn-primary buy-pot-btn" style="padding:5px 9px;font-size:12px;" data-id="${it.id}" data-name="${it.name}" data-price="${it.price}" ${(locked || G.gold < it.price)?'disabled':''}>購買 ×1（${it.price}💰）</button>
+          </div>
         </div>
       </div>`;
     }).join('')}</div>`;
+    const clampShopQty = raw => {
+      const n = Math.floor(Number(raw));
+      if (!Number.isFinite(n) || n < 1) return 1;
+      return Math.min(99, n);
+    };
+    body.querySelectorAll('.pot-qty-input').forEach(inp => {
+      const syncBtn = () => {
+        const id = inp.dataset.id;
+        const price = Number(inp.dataset.price);
+        const qty = inp.value === '' ? 1 : clampShopQty(inp.value);
+        if (inp.value !== '' && Number(inp.value) !== qty) inp.value = String(qty);
+        const btn = body.querySelector(`.buy-pot-btn[data-id="${id}"]`);
+        if (!btn) return;
+        const total = price * qty;
+        btn.textContent = `購買 ×${qty}（${total}💰）`;
+        const itemDef = shopItems.find(x => x.id === id);
+        const locked = itemDef ? G.level < itemDef.reqLv : false;
+        btn.disabled = locked || G.gold < total;
+      };
+      inp.oninput = syncBtn;
+      inp.onchange = syncBtn;
+    });
     body.querySelectorAll('.buy-pot-btn').forEach(b => b.onclick = () => {
-      const id = b.dataset.id, price = Number(b.dataset.price);
-      if (G.gold >= price) {
-        G.gold -= price;
-        G.items[id] = (G.items[id] || 0) + 1;
-        AudioSys.sfxChest(); persist(); openShopModal('potions');
-      }
+      const id = b.dataset.id, price = Number(b.dataset.price), name = b.dataset.name || id;
+      const inp = body.querySelector(`.pot-qty-input[data-id="${id}"]`);
+      const qty = clampShopQty(inp ? inp.value : 1);
+      const total = price * qty;
+      if (G.gold < total) return showToast(`💰 金幣不足！需要 ${total} 金幣（目前 ${G.gold}）。`);
+      G.gold -= total;
+      G.items[id] = (G.items[id] || 0) + qty;
+      AudioSys.sfxChest();
+      persist();
+      if (typeof updateTopHud === 'function') updateTopHud();
+      showToast(`🛒 已購買 ${name} ×${qty}（花費 ${total}💰）`);
+      openShopModal('potions');
     });
   } else if (tab === 'weapons') {
     body.innerHTML = `<div class="grid-2">${SHOP_WEAPONS.map(w => {
@@ -1656,7 +1699,7 @@ function openCompModal(filter = 'owned') {
           <div style="flex:1;min-width:0;">
             <div style="font-weight:800;color:${col};font-size:12px;">${c.code} ${c.name} <span class="badge">${c.rarity}・${c.role}</span></div>
             <div style="font-size:10px;color:var(--muted);margin:2px 0;">${c.desc}</div>
-            <div style="font-size:10px;color:#8be8cb;margin-bottom:4px;">${getCompanionRoleSkillText(c.role)}</div>
+            <div style="font-size:10px;color:#8be8cb;margin-bottom:4px;">${getCompanionRoleSkillText(c.role, c)}</div>
             <button class="dg-btn comp-toggle" data-id="${c.id}" ${owned?'':'disabled'}>${!owned?'尚未獲得':active?'✅ 出戰中(取消)':'派駐出戰'}</button>
           </div>
         </div>`;
@@ -2312,6 +2355,7 @@ window.addEventListener('keydown', e => {
 window.addEventListener('keyup', e => { INPUT.keys[e.code] = false; });
 
 function setMode(m) {
+  const prevMode = MODE;
   MODE = m;
   if (document.body) document.body.dataset.mode = m;
   if ($('worldMapImg')) $('worldMapImg').style.display = m === 'world' ? 'block' : 'none';
@@ -2321,7 +2365,12 @@ function setMode(m) {
   if ($('dungeonUI')) $('dungeonUI').style.display = m === 'dungeon' ? 'block' : 'none';
   if ($('battleUI')) $('battleUI').style.display = m === 'battle' ? 'flex' : 'none';
   if (m === 'battle' && typeof closeMenu === 'function') closeMenu();
-  if (m === 'world') populateDungeonChips();
+  if (m === 'world') {
+    if ((prevMode === 'town' || prevMode === 'dungeon') && typeof refreshWorldBushes === 'function') {
+      refreshWorldBushes();
+    }
+    populateDungeonChips();
+  }
   updateTopHud();
 }
 

@@ -43,7 +43,8 @@ const TOWN_NPCS = [
   {
     id: 'npc_alchemist', name: '藥師・蜜莉亞', role: '煉金藥店', icon: '🧪',
     x: 122, y: 154, shirt: '#34a883', hair: '#f0c45a',
-    spriteFile: 'npc_alchemist_milia.png', frames: 1, drawSize: 38,
+    spriteFile: 'npc_alchemist_milia.png', frames: 1, drawSize: 36,
+    crop: { sx: 564, sy: 387, sw: 885, sh: 1357 },
     greeting: '進地城前一定要把紅藍藥水補滿喔！',
     buildingId: 'potion_shop', questIds: []
   },
@@ -51,20 +52,23 @@ const TOWN_NPCS = [
     id: 'npc_smith', name: '鐵匠・布隆', role: '蒸氣打鐵舖', icon: '⚒️',
     x: 518, y: 154, shirt: '#b84a32', hair: '#4a3528',
     spriteFile: 'npc_blacksmith_bron.png', frames: 1, drawSize: 38,
+    crop: { sx: 469, sy: 256, sw: 1195, sh: 1622 },
     greeting: '好武器是活著走出地下城的關鍵！要強化裝備、鍛造抽卡還是接委託？',
     buildingId: 'blacksmith', questIds: ['q_smith_kill_1', 'q_smith_kill_2']
   },
   {
     id: 'npc_guild', name: '接待員・艾莉', role: '冒險者公會', icon: '📜',
     x: 124, y: 320, shirt: '#466db8', hair: '#d97b93',
-    spriteFile: 'npc_guild_ellie.png', frames: 1, drawSize: 38,
+    spriteFile: 'npc_guild_ellie.png', frames: 1, drawSize: 36,
+    crop: { sx: 600, sy: 386, sw: 848, sh: 1358 },
     greeting: '歡迎回到艾瑟利亞公會！這裡可以領取懸賞委託、招募隨從或免費休憩。',
     buildingId: 'guild', questIds: ['q_guild_quiz_1', 'q_guild_quiz_2', 'q_guild_minigame_1']
   },
   {
     id: 'npc_jester', name: '機關師・奇奇', role: '科學遊樂場', icon: '🎯',
     x: 518, y: 320, shirt: '#8e4cb0', hair: '#5ce1e6',
-    spriteFile: 'npc_jester_kiki.png', frames: 1, drawSize: 38,
+    spriteFile: 'npc_jester_kiki.png', frames: 1, drawSize: 36,
+    crop: { sx: 511, sy: 192, sw: 1025, sh: 1699 },
     greeting: '來挑戰 60 秒極速自然科搶答吧！連對越多獎金翻倍！',
     buildingId: 'minigame', questIds: []
   }
@@ -344,20 +348,21 @@ function drawTownNpc(c, npc, tick) {
 
   if (rec && rec.ready && !rec.failed && rec.img.naturalWidth > 0) {
     const frames = npc.frames || 1;
-    const fw = rec.img.naturalWidth / frames;
-    const fh = rec.img.naturalHeight;
-    // 3 幀圖條固定取第 0 幀（正面待機），單張圖取整張
-    const sx = 0;
-    const targetH = npc.drawSize || 38;
+    // 若有預先量測的透明邊裁切範圍（crop），直接取角色可見區域繪製，讓視覺大小與主角一致
+    const sx = npc.crop ? npc.crop.sx : 0;
+    const sy = npc.crop ? npc.crop.sy : 0;
+    const fw = npc.crop ? npc.crop.sw : (rec.img.naturalWidth / frames);
+    const fh = npc.crop ? npc.crop.sh : rec.img.naturalHeight;
+    const targetH = npc.drawSize || 36;
     const targetW = Math.round(targetH * (fw / fh));
     const dx = Math.round(x - targetW / 2);
-    const dy = Math.round(y + 8 - targetH + bob);
+    const dy = Math.round(y + 6 - targetH + bob);
 
     const prevSmooth = c.imageSmoothingEnabled;
     c.imageSmoothingEnabled = false;
-    c.drawImage(rec.img, sx, 0, fw, fh, dx, dy, targetW, targetH);
+    c.drawImage(rec.img, sx, sy, fw, fh, dx, dy, targetW, targetH);
     c.imageSmoothingEnabled = prevSmooth;
-    labelTopY = dy - 12;
+    labelTopY = dy - 15;
   } else {
     // 載入中或尚未放圖片時的像素備援
     px(c, x - 6, y - 10 + bob, 12, 13, npc.shirt);
@@ -569,30 +574,56 @@ function openPotionShopModal(npc) {
   const rows = catalog.map(it => {
     const owned = (G.items && G.items[it.key]) || 0;
     return `
-      <div style="display:flex;justify-content:space-between;align-items:center;padding:8px;background:rgba(255,255,255,0.05);border:1px solid #78552a;border-radius:8px;margin-bottom:6px;">
-        <div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:8px;background:rgba(255,255,255,0.05);border:1px solid #78552a;border-radius:8px;margin-bottom:6px;">
+        <div style="flex:1;min-width:140px;">
           <strong>${it.name}</strong> <span style="font-size:11px;color:#a8e6cf;">(持有: ${owned})</span>
-          <div style="font-size:11px;color:#cbbba0;">${it.desc}</div>
+          <div style="font-size:11px;color:#cbbba0;">${it.desc}（單價 💰${it.price}）</div>
         </div>
-        <button type="button" class="dg-btn" onclick="buyTownPotion('${it.key}', ${it.price})">💰 ${it.price}</button>
+        <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+          <input type="number" min="1" max="99" value="1" id="townQty_${it.key}" aria-label="${it.name} 購買數量"
+            oninput="updateTownPotPrice('${it.key}', ${it.price})"
+            style="width:58px;padding:4px 6px;font-size:14px;text-align:center;background:#21150e;color:#f7ebd8;border:1.5px solid #96682b;border-radius:6px;">
+          <button type="button" class="dg-btn" id="townBuy_${it.key}" onclick="buyTownPotion('${it.key}', ${it.price}, '${it.name}')">💰 ${it.price}</button>
+        </div>
       </div>`;
   }).join('');
 
-  showTownModal(renderNpcHeader(npc, `<br>目前金幣：<strong>💰 ${G.gold || 0}</strong>`) + rows);
+  showTownModal(renderNpcHeader(npc, `<br>目前金幣：<strong>💰 ${G.gold || 0}</strong>（可輸入數量 1～99 批量購買）`) + rows);
 }
 
-function buyTownPotion(key, price) {
-  if ((G.gold || 0) < price) {
+function getClampedQty(rawVal) {
+  const n = Math.floor(Number(rawVal));
+  if (!Number.isFinite(n) || n < 1) return 1;
+  return Math.min(99, n);
+}
+
+function updateTownPotPrice(key, price) {
+  const inp = document.getElementById('townQty_' + key);
+  const btn = document.getElementById('townBuy_' + key);
+  if (!inp || !btn) return;
+  const qty = inp.value === '' ? 1 : getClampedQty(inp.value);
+  if (inp.value !== '' && Number(inp.value) !== qty) inp.value = String(qty);
+  const total = price * qty;
+  btn.textContent = `💰 ${total}`;
+  btn.disabled = (G.gold || 0) < total;
+}
+
+function buyTownPotion(key, price, label = '') {
+  const inp = document.getElementById('townQty_' + key);
+  const qty = getClampedQty(inp ? inp.value : 1);
+  const total = price * qty;
+  if ((G.gold || 0) < total) {
     if (typeof AudioSys !== 'undefined') AudioSys.sfxWrong();
-    if (typeof showToast === 'function') showToast('金幣不足！');
+    if (typeof showToast === 'function') showToast(`金幣不足！需要 💰${total}（目前 ${G.gold || 0}）`);
     return;
   }
-  G.gold -= price;
+  G.gold -= total;
   if (!G.items) G.items = {};
-  G.items[key] = (G.items[key] || 0) + 1;
+  G.items[key] = (G.items[key] || 0) + qty;
   if (typeof AudioSys !== 'undefined') AudioSys.sfxHeal();
   if (typeof persist === 'function') persist();
   if (typeof updateTopHud === 'function') updateTopHud();
+  if (typeof showToast === 'function') showToast(`🛒 已購買 ${label || key} ×${qty}（花費 💰${total}）`);
   openPotionShopModal(TOWN_NPCS.find(n => n.id === 'npc_alchemist'));
 }
 
@@ -669,9 +700,15 @@ function forgeUpgradeCurrentWeapon(cost, gain) {
 }
 
 // --- 冒險者公會 ---
+const JOB_CHANGER_PRICE = 8000;
+
 function openGuildModal(npc) {
   const compBtn = (typeof openShopModal === 'function')
     ? `<button type="button" class="dg-btn" style="background:#2b6e94;border-color:#82d0f5;" onclick="closeTownModal();openShopModal('gacha')">🐾 隨從招募抽卡</button>`
+    : '';
+  const jobCnt = (G.items && G.items.jobChanger) || 0;
+  const charBtn = (typeof openCharModal === 'function')
+    ? `<button type="button" class="dg-btn" style="background:#5c4318;border-color:#ffd885;color:#fff4cc;" onclick="closeTownModal();openCharModal()">🌟 前往轉職</button>`
     : '';
 
   showTownModal(`
@@ -680,9 +717,35 @@ function openGuildModal(npc) {
       <button type="button" class="dg-btn" style="background:#2a6e54;border-color:#7ef2c8;" onclick="townGuildRest()">🛏️ 公會免費休憩（回滿 HP/MP）</button>
       ${compBtn}
     </div>
+    <div style="background:rgba(48,32,20,0.72);border:1px solid #c9933b;border-radius:8px;padding:8px 10px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+      <div style="font-size:12px;">
+        <strong style="color:#ffe49e;">📜 轉職憑證</strong>（持有 <strong style="color:#7ef2c8;">×${jobCnt}</strong>）<br>
+        <span style="color:#cbb18e;font-size:11px;">使用 1 張可於「角色轉職」隨意更換任何職業（不限次數）</span>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button type="button" class="dg-btn" style="background:#8a621c;border-color:#ffd885;color:#fff6d6;" onclick="townBuyJobChanger()">購買憑證（${JOB_CHANGER_PRICE} 💰）</button>
+        ${charBtn}
+      </div>
+    </div>
     <h4 style="margin:6px 0;color:#ffd885;">📋 公會支線任務板</h4>
     ${renderQuestRowsForNpc('npc_guild')}
   `);
+}
+
+function townBuyJobChanger() {
+  if ((G.gold || 0) < JOB_CHANGER_PRICE) {
+    if (typeof showToast === 'function') showToast(`💰 金幣不足！需要 ${JOB_CHANGER_PRICE} 金幣（目前 ${G.gold || 0}）。`);
+    return;
+  }
+  G.gold -= JOB_CHANGER_PRICE;
+  if (!G.items) G.items = {};
+  G.items.jobChanger = (G.items.jobChanger || 0) + 1;
+  if (typeof AudioSys !== 'undefined' && AudioSys.sfxChest) AudioSys.sfxChest();
+  if (typeof persist === 'function') persist();
+  if (typeof updateTopHud === 'function') updateTopHud();
+  if (typeof showToast === 'function') showToast(`📜 購買成功！獲得「轉職憑證 ×1」（目前持有 ×${G.items.jobChanger}）`);
+  const guildNpc = (typeof TOWN_NPCS !== 'undefined') ? TOWN_NPCS.find(n => n.id === 'npc_guild') : null;
+  if (guildNpc) openGuildModal(guildNpc);
 }
 
 function townGuildRest() {

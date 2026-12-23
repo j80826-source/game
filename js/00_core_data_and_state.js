@@ -53,7 +53,7 @@ const AudioSys = {
 /* ============================================================
    2. CORE GAME DATA: CLASSES, SKILLS, ELEMENTS, COMPANIONS, 20 DUNGEONS
    ============================================================ */
-const SCHEMA_VERSION = 5;
+const SCHEMA_VERSION = 6;
 
 const RARITIES = [
   { id: 'common', name: '普通', color: '#cfd4e0', mult: 1.0, affixes: 1 },
@@ -274,42 +274,60 @@ const SHOP_WEAPONS = [
   { id:'sw_10', reqLv:56, name:'天界紅寶石法杖', rarity:'史詩', style:'staff',  element:'fire',  atk:172, effect:'mpLeech',   gold:5600, shardCost:10, spriteKey:'W02_Staff_CelestialRuby' },
   { id:'sw_11', reqLv:65, name:'白銀打刀',       rarity:'史詩', style:'sword',  element:'light', atk:205, effect:'lifesteal', gold:6500, shardCost:11, spriteKey:'W09_Katana_SilverUchigatana' },
   { id:'sw_12', reqLv:75, name:'熔岩龍鱗巨劍',   rarity:'傳說', style:'sword',  element:'fire',  atk:250, effect:'burn',      gold:7500, shardCost:13, spriteKey:'SSR_02_Sword_MagmaDragon' },
-  { id:'sw_13', reqLv:85, name:'虛空龍焰魔導砲', rarity:'傳說', style:'cannon', element:'dark',  atk:295, effect:'pen',       gold:8500, shardCost:15, spriteKey:'SSR_03_Gun_VoidDragon' }
+  { id:'sw_13', reqLv:85, name:'虛空龍焰魔導砲', rarity:'傳說', style:'cannon', element:'dark',  atk:295, effect:'pen',       gold:8500, shardCost:15, spriteKey:'SSR_03_Gun_VoidDragon' },
+  // 補充法杖（法師／牧師共用，維持 6 把可用武器）
+  { id:'sw_14', reqLv:14, name:'奧術藤蔓法杖',   rarity:'精良', style:'staff',  element:'light', atk:44,  effect:'mpLeech',   gold:1400, shardCost:6,  spriteKey:'Common_01_Staff_ForestWood' },
+  { id:'sw_15', reqLv:40, name:'冰霜琉璃法杖',   rarity:'稀有', style:'staff',  element:'water', atk:120, effect:'mpLeech',   gold:4000, shardCost:8,  spriteKey:'Rare_01_Staff_TidePearl' },
+  { id:'sw_16', reqLv:80, name:'星界銀河法杖',   rarity:'傳說', style:'staff',  element:'light', atk:272, effect:'mpLeech',   gold:8000, shardCost:14, spriteKey:'SSR_01_Staff_AstralGalaxy' },
+  // 補充槍械（砲師專用，維持 6 把可用武器）
+  { id:'sw_17', reqLv:28, name:'蒸氣連發火銃',   rarity:'稀有', style:'cannon', element:'fire',  atk:84,  effect:'pen',       gold:2800, shardCost:7,  spriteKey:'W05_Gun_BrassFlintlock' },
+  { id:'sw_18', reqLv:62, name:'蒼穹電磁魔砲',   rarity:'史詩', style:'cannon', element:'water', atk:194, effect:'pen',       gold:6200, shardCost:11, spriteKey:'W06_Gun_MithrilRevolver' },
+  { id:'sw_19', reqLv:72, name:'熾焰星辰加農砲', rarity:'傳說', style:'cannon', element:'fire',  atk:238, effect:'pen',       gold:7200, shardCost:13, spriteKey:'SSR_03_Gun_VoidDragon' }
 ];
 
 const WEAPON_GACHA_POOL = {
   common: [
     { name:'森木法杖',   style:'staff',  element:'grass', effect:'mpLeech', spriteKey:'Common_01_Staff_ForestWood' },
+    { name:'微光見習杖', style:'staff',  element:'light', effect:'mpLeech', spriteKey:'Common_01_Staff_ForestWood' },
     { name:'鐵製闊劍',   style:'sword',  element:'water', effect:'none',    spriteKey:'Common_02_Sword_IronBroad' },
     { name:'雙鐵匕首',   style:'dagger', element:'dark',  effect:'crit',    spriteKey:'Common_04_Daggers_IronTwin' },
     { name:'精鋼武士刀', style:'sword',  element:'fire',  effect:'none',    spriteKey:'Common_05_Katana_SteelBlade' },
-    { name:'黃銅燧發槍', style:'cannon', element:'fire',  effect:'pen',     spriteKey:'W05_Gun_BrassFlintlock' }
+    { name:'黃銅燧發槍', style:'cannon', element:'fire',  effect:'pen',     spriteKey:'W05_Gun_BrassFlintlock' },
+    { name:'鐵管短火銃', style:'cannon', element:'water', effect:'pen',     spriteKey:'W05_Gun_BrassFlintlock' }
   ],
   fine: [
     { name:'精鋼武士刀', style:'sword',  element:'fire',  effect:'burn',    spriteKey:'Common_05_Katana_SteelBlade' },
     { name:'黃銅燧發槍', style:'cannon', element:'fire',  effect:'pen',     spriteKey:'W05_Gun_BrassFlintlock' },
+    { name:'青銅連射銃', style:'cannon', element:'grass', effect:'pen',     spriteKey:'W05_Gun_BrassFlintlock' },
     { name:'暗影鋼雙匕', style:'dagger', element:'dark',  effect:'crit',    spriteKey:'W07_Daggers_ShadowSteel' },
     { name:'秘銀符文劍', style:'sword',  element:'light', effect:'pen',     spriteKey:'W04_Sword_MithrilRune' },
-    { name:'森木魔導杖', style:'staff',  element:'grass', effect:'mpLeech', spriteKey:'Common_01_Staff_ForestWood' }
+    { name:'森木魔導杖', style:'staff',  element:'grass', effect:'mpLeech', spriteKey:'Common_01_Staff_ForestWood' },
+    { name:'奧術藤蔓杖', style:'staff',  element:'light', effect:'mpLeech', spriteKey:'Common_01_Staff_ForestWood' }
   ],
   rare: [
     { name:'潮汐珍珠法杖', style:'staff',  element:'water', effect:'mpLeech', spriteKey:'Rare_01_Staff_TidePearl' },
+    { name:'冰霜琉璃法杖', style:'staff',  element:'light', effect:'mpLeech', spriteKey:'Rare_01_Staff_TidePearl' },
     { name:'霜紋符文劍',   style:'sword',  element:'water', effect:'crit',    spriteKey:'Rare_02_Sword_FrostRune' },
     { name:'劇毒雙牙匕',   style:'dagger', element:'grass', effect:'crit',    spriteKey:'Rare_04_Daggers_VenomFang' },
     { name:'雷紫太刀',     style:'sword',  element:'light', effect:'burn',    spriteKey:'Rare_05_Katana_ThunderViolet' },
-    { name:'秘銀左輪銃',   style:'cannon', element:'light', effect:'pen',     spriteKey:'W06_Gun_MithrilRevolver' }
+    { name:'秘銀左輪銃',   style:'cannon', element:'light', effect:'pen',     spriteKey:'W06_Gun_MithrilRevolver' },
+    { name:'蒸氣連發火銃', style:'cannon', element:'fire',  effect:'pen',     spriteKey:'W05_Gun_BrassFlintlock' }
   ],
   epic: [
     { name:'天界紅寶石法杖', style:'staff',  element:'fire',  effect:'mpLeech',   spriteKey:'W02_Staff_CelestialRuby' },
+    { name:'幽影水晶法杖',   style:'staff',  element:'dark',  effect:'mpLeech',   spriteKey:'Rare_01_Staff_TidePearl' },
     { name:'翡翠毒牙雙匕',   style:'dagger', element:'grass', effect:'crit',      spriteKey:'W08_Daggers_EmeraldFang' },
     { name:'白銀打刀',       style:'sword',  element:'light', effect:'lifesteal', spriteKey:'W09_Katana_SilverUchigatana' },
     { name:'秘銀左輪銃',     style:'cannon', element:'light', effect:'pen',       spriteKey:'W06_Gun_MithrilRevolver' },
+    { name:'蒼穹電磁魔砲',   style:'cannon', element:'water', effect:'pen',       spriteKey:'W06_Gun_MithrilRevolver' },
     { name:'霜紋符文劍',     style:'sword',  element:'water', effect:'crit',      spriteKey:'Rare_02_Sword_FrostRune' }
   ],
   legend: [
     { name:'星界銀河法杖',   style:'staff',  element:'light', effect:'mpLeech',   spriteKey:'SSR_01_Staff_AstralGalaxy' },
+    { name:'創世蒼穹聖杖',   style:'staff',  element:'water', effect:'mpLeech',   spriteKey:'W02_Staff_CelestialRuby' },
     { name:'熔岩龍鱗巨劍',   style:'sword',  element:'fire',  effect:'burn',      spriteKey:'SSR_02_Sword_MagmaDragon' },
     { name:'虛空龍焰魔導砲', style:'cannon', element:'dark',  effect:'pen',       spriteKey:'SSR_03_Gun_VoidDragon' },
+    { name:'熾焰星辰加農砲', style:'cannon', element:'fire',  effect:'pen',       spriteKey:'SSR_03_Gun_VoidDragon' },
     { name:'熾天使符文雙匕', style:'dagger', element:'light', effect:'crit',      spriteKey:'SSR_04_Daggers_SeraphRune_PixelFix' },
     { name:'日輪炎刀',       style:'sword',  element:'fire',  effect:'lifesteal', spriteKey:'SSR_05_Katana_SolarFlame' },
     { name:'紅蓮太刀',       style:'sword',  element:'fire',  effect:'lifesteal', spriteKey:'W10_Katana_CrimsonGuren' }
@@ -341,27 +359,43 @@ const SHOP_ARMORS = [
 function generateRandomAccessory(lv, forcedRarityName = null, dgMinLv = null) {
   const isStarterZone = (dgMinLv !== null ? dgMinLv <= 5 : lv <= 5);
   const rRoll = Math.random();
+  // 五個稀有度配置：普通(1詞條 1~3%)、精良(1詞條 3~5%)、稀有(2詞條可重複 3~5%)、傳說(2詞條可重複 7~10%)、史詩(3詞條可重複 8~10%)
+  const accTierCfg = {
+    common: { count: 1, min: 1, max: 3 },
+    fine:   { count: 1, min: 3, max: 5 },
+    rare:   { count: 2, min: 3, max: 5 },
+    legend: { count: 2, min: 7, max: 10 },
+    epic:   { count: 3, min: 8, max: 10 }
+  };
   let rar = isStarterZone
     ? RARITIES[0] // 初始地下城強制普通稀有度
     : (forcedRarityName ? rarityByName(forcedRarityName)
-      : (rRoll < 0.06 ? RARITIES[4] : rRoll < 0.18 ? RARITIES[3] : rRoll < 0.42 ? RARITIES[2] : rRoll < 0.72 ? RARITIES[1] : RARITIES[0]));
+      : (rRoll < 0.06 ? rarityByName('epic')
+        : rRoll < 0.18 ? rarityByName('legend')
+        : rRoll < 0.42 ? rarityByName('rare')
+        : rRoll < 0.72 ? rarityByName('fine')
+        : rarityByName('common')));
+  const cfg = accTierCfg[rar.id] || accTierCfg.common;
   const types = ['戒指','項鍊','護符','徽章','耳環','懷錶'];
   const prefixes = isStarterZone ? ['見習','木製','粗糙','旅人'] : ['星光','翡翠','熔岩','寒霜','齒輪','暗影','聖潔','風暴'];
   const t = types[Math.floor(Math.random() * types.length)];
   const p = prefixes[Math.floor(Math.random() * prefixes.length)];
-  const scale = isStarterZone ? 0.45 : 1.0;
-  const pool = [
-    { key:'atkPct',   label:'攻擊力', unit:'%', val: Math.max(1, Math.round((4 + lv * 0.16) * rar.mult * scale)) },
-    { key:'defPct',   label:'防禦力', unit:'%', val: Math.max(1, Math.round((4 + lv * 0.16) * rar.mult * scale)) },
-    { key:'hpBonus',  label:'最大HP', unit:'',  val: Math.max(3, Math.round((8 + lv * 1.0) * rar.mult * scale)) },
-    { key:'mpBonus',  label:'最大MP', unit:'',  val: Math.max(2, Math.round((6 + lv * 0.85) * rar.mult * scale)) },
-    { key:'critBonus',label:'爆擊率', unit:'%', val: Math.max(1, Math.round((3 + lv * 0.07) * rar.mult * scale)) },
-    { key:'expBonus', label:'經驗加成',unit:'%', val: Math.max(2, Math.round((6 + lv * 0.11) * rar.mult * scale)) },
-    { key:'goldBonus',label:'金幣加成',unit:'%', val: Math.max(3, Math.round((8 + lv * 0.13) * rar.mult * scale)) }
-  ].sort(() => Math.random() - 0.5);
-  const affixes = pool.slice(0, rar.affixes);
+  // 5 種詞條（每次獨立隨機抽取，允許重複詞條，同名裝飾品也能有完全不同詞條）
+  const baseAffixPool = [
+    { key: 'hpPct',     label: '最大HP', unit: '%' },
+    { key: 'mpPct',     label: '最大MP', unit: '%' },
+    { key: 'atkPct',    label: '攻擊力', unit: '%' },
+    { key: 'defPct',    label: '防禦力', unit: '%' },
+    { key: 'critBonus', label: '爆擊率', unit: '%' }
+  ];
+  const affixes = [];
+  for (let i = 0; i < cfg.count; i++) {
+    const picked = baseAffixPool[Math.floor(Math.random() * baseAffixPool.length)];
+    const val = cfg.min + Math.floor(Math.random() * (cfg.max - cfg.min + 1));
+    affixes.push({ ...picked, val });
+  }
   return {
-    id: 'acc_' + Date.now() + '_' + Math.floor(Math.random() * 9999),
+    id: 'acc_' + Date.now() + '_' + Math.floor(Math.random() * 99999),
     name: `${p}${t}`,
     rarity: rar.name,
     level: isStarterZone ? 1 : lv,
@@ -388,10 +422,10 @@ const CLASSES = {
   },
   mage: {
     id: 'mage', name: '法師', tier: 1, minLv: 1,
-    desc: '遠程型（近戰×0.7、遠程×1.3、防禦×1.0），能施放麻痺／中毒／混亂異常狀態魔法，並可使用「小幅回復」（回復 30% HP）！',
+    desc: '遠程控場型（近戰×0.7、遠程×1.3、防禦×1.0），僅限裝備法杖。精通所有異常狀態魔法與無屬性範圍技能，並可使用「小幅回復」。',
     meleeMul: 0.7, rangedMul: 1.3, defMul: 1.0, critBase: 0.05,
     color: '#4e6de8', hat: '#2c3d8f',
-    skills: ['normal','m_strike','m_smash','mag_beam','mag_strong','mag_death','mag_hyper','mag_storm','mag_nova','mag_paralyze','mag_poison','mag_confuse','mag_aoe_high','mag_aoe_paralyze','mag_aoe_poison','mag_aoe_confuse','heal_minor']
+    skills: ['normal','m_strike','m_smash','mag_beam','mag_strong','mag_death','mag_storm','mag_paralyze','mag_poison','mag_confuse','mag_aoe_mid','mag_aoe_high','mag_aoe_paralyze','mag_aoe_poison','mag_aoe_confuse','heal_minor']
   },
   warrior: {
     id: 'warrior', name: '戰士', tier: 1, minLv: 1,
@@ -402,24 +436,24 @@ const CLASSES = {
   },
   rogue: {
     id: 'rogue', name: '盜賊', tier: 2, minLv: 30,
-    desc: '爆發近戰（近戰×1.3、遠程×0.7、防禦×0.7，爆擊率 20%），精通所有近戰招式。',
+    desc: '爆發近戰（近戰×1.3、遠程×0.7、防禦×0.7，爆擊率 20%），必定先手攻擊！精通所有近戰招式。',
     meleeMul: 1.3, rangedMul: 0.7, defMul: 0.7, critBase: 0.20,
     color: '#6b4799', hat: '#2c1e40',
     skills: ['normal','m_strike','m_smash','m_pierce','m_finisher','m_whirl','m_judgment','m_assassinate','m_aoe_mid','m_aoe_high']
   },
   cleric: {
     id: 'cleric', name: '牧師', tier: 2, minLv: 30,
-    desc: '守護治癒（近戰×0.7、遠程×1.0、防禦×1.3），精通所有回復與魔法招式。',
+    desc: '守護治癒（近戰×0.7、遠程×1.0、防禦×1.3），僅限裝備法杖。精通所有回復與魔法招式。',
     meleeMul: 0.7, rangedMul: 1.0, defMul: 1.3, critBase: 0.05,
     color: '#f0e6c8', hat: '#d9a441',
     skills: ['normal','mag_beam','mag_strong','mag_death','mag_hyper','mag_storm','mag_nova','mag_aoe_high','mag_aoe_paralyze','mag_aoe_poison','mag_aoe_confuse','heal_basic','heal_mid','heal_mega','heal_meditate']
   },
   gunner: {
     id: 'gunner', name: '砲師', tier: 2, minLv: 30,
-    desc: '科技重砲（近戰×0.7、遠程×1.3、防禦×0.7），精通所有無視防禦的科技招式。',
+    desc: '高火力重砲（近戰×0.7、遠程×1.3、防禦×0.7），僅限裝備槍械類。精通單體各屬性與高火力科技重砲（無視防禦）。',
     meleeMul: 0.7, rangedMul: 1.3, defMul: 0.7, critBase: 0.05,
     color: '#d9822b', hat: '#47525e',
-    skills: ['normal','tech_beam','tech_strong','tech_death','tech_hyper','tech_orbital','tech_aoe_fire','tech_aoe_water','tech_aoe_grass','tech_aoe_light','tech_aoe_dark']
+    skills: ['normal','tech_beam','tech_strong','tech_death','tech_hyper','tech_orbital','tech_fire_blast','tech_water_blast','tech_grass_blast','tech_light_blast','tech_dark_blast']
   }
 };
 
@@ -446,37 +480,44 @@ const SKILLS = {
   // 近戰範圍（2種：消耗高比例 HP）
   m_aoe_mid:   { id:'m_aoe_mid',   cat:'melee',   name:'裂地橫掃',     power:75,  costType:'hp',   costPct:0.22, cost:5, reqLv:20, aoe:true, effect:'範圍攻擊・中威力（全體敵人）' },
   m_aoe_high:  { id:'m_aoe_high',  cat:'melee',   name:'崩天滅世斬',   power:145, costType:'hp',   costPct:0.35, cost:8, reqLv:42, aoe:true, bonusCrit:0.20, effect:'範圍攻擊・高威力・爆擊+20%（全體敵人）' },
-  // Magic Ranged (MP cost, uses Weapon Element)
-  mag_beam:    { id:'mag_beam',    cat:'magic',   name:'光束',         power:5,   costType:'mp',   cost:7,   reqLv:1,  effect:'依武器屬性' },
-  mag_strong:  { id:'mag_strong',  cat:'magic',   name:'強力光束',     power:20,  costType:'mp',   cost:22,  reqLv:6,  effect:'依武器屬性' },
-  mag_death:   { id:'mag_death',   cat:'magic',   name:'死亡射線',     power:50,  costType:'mp',   cost:44,  reqLv:16, effect:'依武器屬性' },
-  mag_hyper:   { id:'mag_hyper',   cat:'magic',   name:'破壞死光',     power:100, costType:'mp',   cost:80,  reqLv:26, effect:'高爆擊(+25%)', bonusCrit:0.25 },
-  mag_storm:   { id:'mag_storm',   cat:'magic',   name:'元素風暴',     power:75,  costType:'mp',   cost:65,  reqLv:34, effect:'降敵防20%三回合', debuffDef:true },
-  mag_nova:    { id:'mag_nova',    cat:'magic',   name:'星辰毀滅砲',   power:165, costType:'mp',   cost:130, reqLv:52, effect:'高爆擊(+30%)', bonusCrit:0.30 },
+  // Magic Ranged (MP cost: fixed 10~90, does NOT scale with level; uses Weapon Element)
+  mag_beam:    { id:'mag_beam',    cat:'magic',   name:'光束',         power:5,   costType:'mp',   cost:10,  reqLv:1,  effect:'依武器屬性' },
+  mag_strong:  { id:'mag_strong',  cat:'magic',   name:'強力光束',     power:20,  costType:'mp',   cost:17,  reqLv:6,  effect:'依武器屬性' },
+  mag_death:   { id:'mag_death',   cat:'magic',   name:'死亡射線',     power:50,  costType:'mp',   cost:31,  reqLv:16, effect:'依武器屬性' },
+  mag_hyper:   { id:'mag_hyper',   cat:'magic',   name:'破壞死光',     power:100, costType:'mp',   cost:55,  reqLv:26, effect:'高爆擊(+25%)', bonusCrit:0.25 },
+  mag_storm:   { id:'mag_storm',   cat:'magic',   name:'元素風暴',     power:75,  costType:'mp',   cost:43,  reqLv:34, effect:'降敵防20%三回合', debuffDef:true },
+  mag_nova:    { id:'mag_nova',    cat:'magic',   name:'星辰毀滅砲',   power:165, costType:'mp',   cost:85,  reqLv:52, effect:'高爆擊(+30%)', bonusCrit:0.30 },
   // Mage-Exclusive Status Ailment Magic (異常狀態技能)
-  mag_paralyze:{ id:'mag_paralyze',cat:'magic',   name:'雷霆麻痺術',   power:12,  costType:'mp',   cost:16,  reqLv:3,  effect:'使敵人麻痺1回合(無法行動・不可疊加)', applyStatus:'paralyze' },
-  mag_poison:  { id:'mag_poison',  cat:'magic',   name:'劇毒侵蝕術',   power:10,  costType:'mp',   cost:14,  reqLv:5,  effect:'使敵人中毒持續扣血3回合(可疊加)',     applyStatus:'poison' },
-  mag_confuse: { id:'mag_confuse', cat:'magic',   name:'幻影混亂術',   power:10,  costType:'mp',   cost:18,  reqLv:8,  effect:'使敵人混亂3回合(50%自傷20HP且失敗)', applyStatus:'confuse' },
-  // 遠程魔法範圍（法師、牧師共用：1 高威力 ＋ 3 異常狀態）
-  mag_aoe_high:     { id:'mag_aoe_high',     cat:'magic', name:'末日星隕',     power:140, costType:'mp', cost:125, reqLv:44, aoe:true, bonusCrit:0.20, effect:'範圍攻擊・高威力・爆擊+20%（依武器屬性）' },
-  mag_aoe_paralyze: { id:'mag_aoe_paralyze', cat:'magic', name:'雷暴麻痺網',   power:35,  costType:'mp', cost:55,  reqLv:26, aoe:true, applyStatus:'paralyze', effect:'範圍攻擊・全體陷入麻痺1回合（不可疊加）' },
-  mag_aoe_poison:   { id:'mag_aoe_poison',   cat:'magic', name:'劇毒瘴氣領域', power:30,  costType:'mp', cost:50,  reqLv:28, aoe:true, applyStatus:'poison',   effect:'範圍攻擊・全體陷入中毒3回合（可疊加）' },
-  mag_aoe_confuse:  { id:'mag_aoe_confuse',  cat:'magic', name:'群體幻影混亂', power:30,  costType:'mp', cost:60,  reqLv:30, aoe:true, applyStatus:'confuse',  effect:'範圍攻擊・全體陷入混亂3回合' },
-  // Tech Ranged (MP cost, ignores DEF & elemental weakness/resist)
-  tech_beam:   { id:'tech_beam',   cat:'tech',    name:'科技光束',     power:6,   costType:'mp',   cost:7,   reqLv:1,  effect:'無視防禦與屬性' },
-  tech_strong: { id:'tech_strong', cat:'tech',    name:'強力電漿束',   power:22,  costType:'mp',   cost:22,  reqLv:8,  effect:'無視防禦與屬性' },
-  tech_death:  { id:'tech_death',  cat:'tech',    name:'粒子死亡射線', power:54,  costType:'mp',   cost:44,  reqLv:18, effect:'無視防禦與屬性' },
-  tech_hyper:  { id:'tech_hyper',  cat:'tech',    name:'超載破壞死光', power:108, costType:'mp',   cost:80,  reqLv:30, effect:'高爆擊+無視防禦', bonusCrit:0.25 },
-  tech_orbital:{ id:'tech_orbital',cat:'tech',    name:'軌道雷射轟炸', power:175, costType:'mp',   cost:135, reqLv:50, effect:'高爆擊+無視防禦', bonusCrit:0.30 },
+  mag_paralyze:{ id:'mag_paralyze',cat:'magic',   name:'雷霆麻痺術',   power:12,  costType:'mp',   cost:13,  reqLv:3,  effect:'使敵人麻痺1回合(無法行動・不可疊加)', applyStatus:'paralyze' },
+  mag_poison:  { id:'mag_poison',  cat:'magic',   name:'劇毒侵蝕術',   power:10,  costType:'mp',   cost:12,  reqLv:5,  effect:'使敵人中毒持續扣血3回合(可疊加)',     applyStatus:'poison' },
+  mag_confuse: { id:'mag_confuse', cat:'magic',   name:'幻影混亂術',   power:10,  costType:'mp',   cost:12,  reqLv:8,  effect:'使敵人混亂3回合(50%自傷20HP且失敗)', applyStatus:'confuse' },
+  // 遠程魔法範圍（法師專屬無屬性範圍 ＋ 異常狀態範圍）
+  mag_aoe_mid:      { id:'mag_aoe_mid',      cat:'magic', name:'奧術衝擊波',   power:75,  costType:'mp', cost:43, reqLv:22, aoe:true, noElem:true, effect:'範圍攻擊・中威力（無屬性）' },
+  mag_aoe_high:     { id:'mag_aoe_high',     cat:'magic', name:'末日星隕',     power:140, costType:'mp', cost:74, reqLv:44, aoe:true, noElem:true, bonusCrit:0.20, effect:'範圍攻擊・高威力・爆擊+20%（無屬性）' },
+  mag_aoe_paralyze: { id:'mag_aoe_paralyze', cat:'magic', name:'雷暴麻痺網',   power:35,  costType:'mp', cost:24, reqLv:26, aoe:true, applyStatus:'paralyze', effect:'範圍攻擊・全體陷入麻痺1回合（不可疊加）' },
+  mag_aoe_poison:   { id:'mag_aoe_poison',   cat:'magic', name:'劇毒瘴氣領域', power:30,  costType:'mp', cost:22, reqLv:28, aoe:true, applyStatus:'poison',   effect:'範圍攻擊・全體陷入中毒3回合（可疊加）' },
+  mag_aoe_confuse:  { id:'mag_aoe_confuse',  cat:'magic', name:'群體幻影混亂', power:30,  costType:'mp', cost:22, reqLv:30, aoe:true, applyStatus:'confuse',  effect:'範圍攻擊・全體陷入混亂3回合' },
+  // Tech Ranged (MP cost: fixed 10~90, does NOT scale with level; ignores DEF & elemental weakness/resist)
+  tech_beam:   { id:'tech_beam',   cat:'tech',    name:'科技光束',     power:6,   costType:'mp',   cost:10,  reqLv:1,  effect:'無視防禦與屬性' },
+  tech_strong: { id:'tech_strong', cat:'tech',    name:'強力電漿束',   power:22,  costType:'mp',   cost:18,  reqLv:8,  effect:'無視防禦與屬性' },
+  tech_death:  { id:'tech_death',  cat:'tech',    name:'粒子死亡射線', power:54,  costType:'mp',   cost:33,  reqLv:18, effect:'無視防禦與屬性' },
+  tech_hyper:  { id:'tech_hyper',  cat:'tech',    name:'超載破壞死光', power:108, costType:'mp',   cost:58,  reqLv:30, effect:'高爆擊+無視防禦', bonusCrit:0.25 },
+  tech_orbital:{ id:'tech_orbital',cat:'tech',    name:'軌道雷射轟炸', power:175, costType:'mp',   cost:90,  reqLv:50, effect:'高爆擊+無視防禦', bonusCrit:0.30 },
+  // 砲師單體高火力屬性重砲（5 種屬性各 1 種，無視防禦並套用屬性剋制）
+  tech_fire_blast:  { id:'tech_fire_blast',  cat:'tech', name:'爆炎穿甲砲',   power:115, costType:'mp', cost:62, reqLv:36, fixedElem:'fire',  bonusCrit:0.20, effect:'單體高火力・🔥火屬性・爆擊+20%（無視防禦）' },
+  tech_water_blast: { id:'tech_water_blast', cat:'tech', name:'海嘯高壓砲',   power:115, costType:'mp', cost:62, reqLv:36, fixedElem:'water', bonusCrit:0.20, effect:'單體高火力・💧水屬性・爆擊+20%（無視防禦）' },
+  tech_grass_blast: { id:'tech_grass_blast', cat:'tech', name:'荊棘裂解砲',   power:115, costType:'mp', cost:62, reqLv:36, fixedElem:'grass', bonusCrit:0.20, effect:'單體高火力・🌿草屬性・爆擊+20%（無視防禦）' },
+  tech_light_blast: { id:'tech_light_blast', cat:'tech', name:'極光審判砲',   power:115, costType:'mp', cost:62, reqLv:36, fixedElem:'light', bonusCrit:0.20, effect:'單體高火力・✨光屬性・爆擊+20%（無視防禦）' },
+  tech_dark_blast:  { id:'tech_dark_blast',  cat:'tech', name:'黑洞崩滅砲',   power:115, costType:'mp', cost:62, reqLv:36, fixedElem:'dark',  bonusCrit:0.20, effect:'單體高火力・🌑暗屬性・爆擊+20%（無視防禦）' },
   // 砲師科技範圍（5 種屬性各 1 種，皆為中威力、無視防禦並套用對應屬性剋制）
-  tech_aoe_fire:  { id:'tech_aoe_fire',  cat:'tech', name:'烈焰集束砲',   power:82, costType:'mp', cost:78, reqLv:32, aoe:true, fixedElem:'fire',  effect:'範圍中威力・🔥火屬性（無視防禦）' },
-  tech_aoe_water: { id:'tech_aoe_water', cat:'tech', name:'高壓水柱砲',   power:82, costType:'mp', cost:78, reqLv:32, aoe:true, fixedElem:'water', effect:'範圍中威力・💧水屬性（無視防禦）' },
-  tech_aoe_grass: { id:'tech_aoe_grass', cat:'tech', name:'劇毒孢子砲',   power:82, costType:'mp', cost:78, reqLv:32, aoe:true, fixedElem:'grass', effect:'範圍中威力・🌿草屬性（無視防禦）' },
-  tech_aoe_light: { id:'tech_aoe_light', cat:'tech', name:'耀光粒子砲',   power:82, costType:'mp', cost:78, reqLv:32, aoe:true, fixedElem:'light', effect:'範圍中威力・✨光屬性（無視防禦）' },
-  tech_aoe_dark:  { id:'tech_aoe_dark',  cat:'tech', name:'虛空暗物質砲', power:82, costType:'mp', cost:78, reqLv:32, aoe:true, fixedElem:'dark',  effect:'範圍中威力・🌑暗屬性（無視防禦）' },
-  // Support (MP cost)
-  sup_atk:     { id:'sup_atk',     cat:'support', name:'攻擊強化',     power:0,   costType:'mp',   cost:7,   reqLv:1,  effect:'攻擊×1.5(3回合)', buff:'atk' },
-  sup_def:     { id:'sup_def',     cat:'support', name:'防禦強化',     power:0,   costType:'mp',   cost:7,   reqLv:1,  effect:'防禦×1.5(3回合)', buff:'def' },
+  tech_aoe_fire:  { id:'tech_aoe_fire',  cat:'tech', name:'烈焰集束砲',   power:82, costType:'mp', cost:46, reqLv:32, aoe:true, fixedElem:'fire',  effect:'範圍中威力・🔥火屬性（無視防禦）' },
+  tech_aoe_water: { id:'tech_aoe_water', cat:'tech', name:'高壓水柱砲',   power:82, costType:'mp', cost:46, reqLv:32, aoe:true, fixedElem:'water', effect:'範圍中威力・💧水屬性（無視防禦）' },
+  tech_aoe_grass: { id:'tech_aoe_grass', cat:'tech', name:'劇毒孢子砲',   power:82, costType:'mp', cost:46, reqLv:32, aoe:true, fixedElem:'grass', effect:'範圍中威力・🌿草屬性（無視防禦）' },
+  tech_aoe_light: { id:'tech_aoe_light', cat:'tech', name:'耀光粒子砲',   power:82, costType:'mp', cost:46, reqLv:32, aoe:true, fixedElem:'light', effect:'範圍中威力・✨光屬性（無視防禦）' },
+  tech_aoe_dark:  { id:'tech_aoe_dark',  cat:'tech', name:'虛空暗物質砲', power:82, costType:'mp', cost:46, reqLv:32, aoe:true, fixedElem:'dark',  effect:'範圍中威力・🌑暗屬性（無視防禦）' },
+  // Support (MP cost: fixed, minimum 10)
+  sup_atk:     { id:'sup_atk',     cat:'support', name:'攻擊強化',     power:0,   costType:'mp',   cost:10,  reqLv:1,  effect:'攻擊×1.5(3回合)', buff:'atk' },
+  sup_def:     { id:'sup_def',     cat:'support', name:'防禦強化',     power:0,   costType:'mp',   cost:10,  reqLv:1,  effect:'防禦×1.5(3回合)', buff:'def' },
   sup_crit:    { id:'sup_crit',    cat:'support', name:'爆擊增強',     power:0,   costType:'mp',   cost:15,  reqLv:10, effect:'爆擊率+20%(3回合)', buff:'crit' },
   sup_rally:   { id:'sup_rally',   cat:'support', name:'全軍激勵',     power:0,   costType:'mp',   cost:28,  reqLv:28, effect:'全體攻防×1.35(3回合)', buff:'rally' },
   sup_aegis:   { id:'sup_aegis',   cat:'support', name:'絕對護盾',     power:0,   costType:'mp',   cost:35,  reqLv:40, effect:'減傷40%(3回合)', buff:'aegis' },
@@ -1895,11 +1936,11 @@ const COMPANION_POOL = (() => {
     if (rarCode === 'SSR' && item.species === 'spirit') role = '神話';
     if (rarCode === 'SSR' && item.species === 'demon') role = '傳說';
     const atk = Math.max(6, Math.round(meta.base_stats.atk * 0.25));
-    const heal = (role === '回復' || role === '神話')
-      ? (rarCode === 'SSR' ? 0.24 : rarCode === 'R' ? 0.17 : 0.13)
-      : (role === '坦輔' || role === '輔助' || role === '傳說' || role === '均衡')
-        ? (rarCode === 'SSR' ? 0.15 : rarCode === 'R' ? 0.10 : 0.06)
-        : 0;
+    // 隨從回復量依稀有度固定為主角最大 HP 比例：N=20%、R=30%、SSR=40%
+    const rarHealPct = rarCode === 'SSR' ? 0.40 : rarCode === 'R' ? 0.30 : 0.20;
+    const heal = (role === '回復' || role === '神話' || role === '坦輔' || role === '輔助')
+      ? rarHealPct
+      : 0;
     const elLabel = eng.ELEMENT_PALETTES[item.element].label;
     const spName = (eng.SPECIES_LIST.find(s => s.id === item.species) || {}).name || item.species;
     return {
@@ -2500,8 +2541,14 @@ function getAccBonus(key) {
   }
   return sum;
 }
-function maxHpForLv(lv) { return 20 + (Math.min(100, Math.max(1, lv)) - 1) * 2 + getAccBonus('hpBonus'); }
-function maxMpForLv(lv) { return 20 + (Math.min(100, Math.max(1, lv)) - 1) * 2 + getAccBonus('mpBonus'); }
+function maxHpForLv(lv) {
+  const base = 20 + (Math.min(100, Math.max(1, lv)) - 1) * 2 + getAccBonus('hpBonus');
+  return Math.round(base * (1 + getAccBonus('hpPct') / 100));
+}
+function maxMpForLv(lv) {
+  const base = 20 + (Math.min(100, Math.max(1, lv)) - 1) * 2 + getAccBonus('mpBonus');
+  return Math.round(base * (1 + getAccBonus('mpPct') / 100));
+}
 function expToNextLv(lv) { return Math.round(35 + lv * 22 + lv * lv * 1.4); }
 
 function generateWeapon(lv, rarity = '精良') {
@@ -2579,8 +2626,9 @@ function generateArmor(lv, rarity = '稀有') {
 }
 function canClassEquipWeapon(classId, w) {
   if (!w) return true;
-  if (['mage', 'cleric', 'gunner'].includes(classId)) return !isMeleeWeapon(w); // 法師/牧師/砲師不能使用近戰武器
-  if (['rogue', 'warrior'].includes(classId)) return !isRangedWeapon(w);         // 盜賊/戰士不能使用遠程武器
+  if (classId === 'mage' || classId === 'cleric') return w.style === 'staff';  // 法師／牧師只能使用法杖
+  if (classId === 'gunner') return w.style === 'cannon';                        // 砲師只能使用槍械類
+  if (['rogue', 'warrior'].includes(classId)) return !isRangedWeapon(w);        // 盜賊／戰士不能使用遠程武器
   return true; // 探險家可使用所有武器（傷害 ×0.9）
 }
 function getWeaponEquipBlockReason(w, classId = (G ? G.classId : 'explorer'), playerLv = (G ? G.level : 1)) {
@@ -2589,18 +2637,48 @@ function getWeaponEquipBlockReason(w, classId = (G ? G.classId : 'explorer'), pl
   if ((w.level || 1) > playerLv) return `需 Lv.${w.level}`;
   return null;
 }
-function getCompanionRoleSkillText(role) {
+function getCompanionHealPctByRarity(comp) {
+  if (!comp) return 0.20;
+  const r = String(comp.rarity || comp.rarityKey || '').toUpperCase();
+  if (r === 'SSR' || r === '超級稀有' || r === 'LEGEND' || r === '傳說' || r === '神話') return 0.40;
+  if (r === 'R' || r === 'RARE' || r === '稀有') return 0.30;
+  return 0.20;
+}
+
+function getCompanionTauntSuccessRate(comp) {
+  if (!comp) return 0.20;
+  const r = String(comp.rarity || comp.rarityKey || '').toUpperCase();
+  if (r === 'SSR' || r === '超級稀有' || r === 'LEGEND' || r === '傳說' || r === '神話') return 0.50;
+  if (r === 'R' || r === 'RARE' || r === '稀有') return 0.30;
+  return 0.20;
+}
+
+function isAttackTypeCompanion(comp) {
+  if (!comp) return false;
+  if (comp.species && ['dog', 'lizard', 'snake', 'cat', 'demon'].includes(comp.species)) return true;
+  return ['近戰', '爆發', '遠程', '均衡', '科技', '傳說'].includes(comp.role);
+}
+
+function getCompanionRoleSkillText(role, comp = null) {
+  const healPct = comp ? Math.round(getCompanionHealPctByRarity(comp) * 100) : null;
+  const tauntPct = comp ? Math.round(getCompanionTauntSuccessRate(comp) * 100) : null;
   const map = {
-    '坦輔': '🛡️ 嘲諷護衛：40% 機率吸引敵人攻擊並減傷 65%',
-    '回復': '💚 專精治癒：65% 高機率主動為主角回血',
-    '輔助': '💙 魔力支援：35% 機率幫主角回復 6% MP',
-    '科技': '⚡ 穿甲光束：攻擊穿透防禦，傷害 +20%',
-    '爆發': '💥 致命突襲：25% 機率觸發 1.5× 爆擊',
-    '近戰': '⚔️ 猛烈連爪：25% 機率觸發 1.5× 爆擊',
-    '遠程': '🏹 精準射擊：穩定遠程火力支援',
-    '均衡': '✨ 均衡支援：攻擊與輔助並重',
-    '傳說': '🌟 傳說威壓：高輸出＋25% 爆擊＋主動治癒',
-    '神話': '👑 神話庇佑：高輸出＋主動治癒＋魔力支援'
+    '坦輔': tauntPct !== null
+      ? `🛡️ 嘲諷護衛：觸發後 ${tauntPct}% 成功吸引攻擊並減傷 65%；未發動技能才協助攻擊（基礎攻×0.2）`
+      : '🛡️ 嘲諷護衛：觸發後判定成功，吸引攻擊並減傷 65%；未發動技能才協助攻擊（基礎攻×0.2）',
+    '回復': healPct !== null
+      ? `💚 專精治癒：機率主動回復 ${healPct}% 最大 HP；未發動技能才協助攻擊（基礎攻×0.2）`
+      : '💚 專精治癒：機率主動為主角回血；未發動技能才協助攻擊（基礎攻×0.2）',
+    '輔助': healPct !== null
+      ? `💙 魔力支援：機率回復 6% MP 或 ${healPct}% 最大 HP；未發動技能才協助攻擊（基礎攻×0.2）`
+      : '💙 魔力支援：機率回復 6% MP 或回血；未發動技能才協助攻擊（基礎攻×0.2）',
+    '科技': '⚡ 穿甲光束：攻擊力＝主角基礎攻×0.5（穿透防禦 +20%）',
+    '爆發': '💥 致命突襲：攻擊力＝主角基礎攻×0.5（25% 機率 1.5× 爆擊）',
+    '近戰': '⚔️ 猛烈連爪：攻擊力＝主角基礎攻×0.5（25% 機率 1.5× 爆擊）',
+    '遠程': '🏹 精準射擊：攻擊力＝主角基礎攻×0.5（穩定遠程支援）',
+    '均衡': '✨ 均衡支援：攻擊力＝主角基礎攻×0.5（協助攻擊為主）',
+    '傳說': '🌟 傳說威壓：攻擊力＝主角基礎攻×0.5（25% 機率 1.5× 爆擊）',
+    '神話': '👑 神話庇佑：機率回復 40% 最大 HP 或 6% MP；未發動技能才協助攻擊（基礎攻×0.2）'
   };
   return map[role] || '✨ 協助主角並肩作戰';
 }
@@ -2648,6 +2726,8 @@ function createDefaultSave(username = '冒險者', pin = '1234', gender = 'male'
     stamina: 2,
     maxStamina: 2,
     staminaDate: todayStr(),
+    worldChestDate: todayStr(),
+    worldOpenedChests: [],
     daily: { dayCount: 0, lastClaimDate: '' },
     gacha: { lastFreeDate: '', tenPullCycleCount: 0, tenPullCycleSsr: 0 },
     quizSem,
@@ -2697,6 +2777,11 @@ function migrateSave(raw) {
   if (!merged.armors.find(a => a.id === merged.equippedArmorId)) merged.equippedArmorId = merged.armors[0].id;
   if (!Array.isArray(merged.accessories)) merged.accessories = [];
   if (!Array.isArray(merged.equippedAccessories) || merged.equippedAccessories.length !== 3) merged.equippedAccessories = [null, null, null];
+  if ((raw.schemaVersion || 0) < 6) {
+    // 清除所有舊版存檔中的舊裝飾品，改用新版 5 稀有度百分比詞條系統
+    merged.accessories = [];
+    merged.equippedAccessories = [null, null, null];
+  }
   const validCompIds = new Set(COMPANION_POOL.map(c => c.id));
   if ((raw.schemaVersion || 0) < 5) {
     merged.companions = [];
@@ -2711,14 +2796,16 @@ function migrateSave(raw) {
   if (typeof raw.hasJobChanged !== 'boolean') {
     merged.hasJobChanged = (CLASSES[merged.classId] && CLASSES[merged.classId].tier === 2);
   }
-  if (merged.items && (merged.items.jobChanger || 0) > 0) {
-    merged.gold = (merged.gold || 0) + merged.items.jobChanger * 5000;
-    merged.items.jobChanger = 0;
-  }
+  if (!merged.items) merged.items = {};
+  if (typeof merged.items.jobChanger !== 'number' || isNaN(merged.items.jobChanger)) merged.items.jobChanger = 0;
   const today = todayStr();
   if (merged.staminaDate !== today) {
     merged.stamina = Math.max(merged.stamina, merged.maxStamina || 2);
     merged.staminaDate = today;
+  }
+  if (merged.worldChestDate !== today || !Array.isArray(merged.worldOpenedChests)) {
+    merged.worldOpenedChests = [];
+    merged.worldChestDate = today;
   }
   restoreCustomQuestionBanks(merged);
   restoreCustomPlugins(merged);
@@ -2812,6 +2899,7 @@ function getArmor() {
 function getClass() { return CLASSES[G.classId] || CLASSES.explorer; }
 function getSkillCost(sk) {
   if (sk.costType === 'hp' && sk.costPct) return Math.floor(maxHpForLv(G.level) * sk.costPct);
+  // MP cost is always fixed (10~90 for paid skills, 0 for restoreMp) and never scales with level
   return sk.cost || 0;
 }
 function getBaseStatForLv(lv) { return 10 + (Math.min(100, Math.max(1, lv)) - 1) * 2; } // +2 per level!
