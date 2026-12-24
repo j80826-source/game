@@ -997,7 +997,10 @@ function openBagModal(activeTab = 'items', preserveScroll = false) {
         </div>
       </div>
       <div class="card-item" style="margin-top:8px;font-size:12px;">
-        <strong>🧪 戰鬥強化道具：</strong>⚔️ 攻擊強化 ×${G.items.atkElixir||0}｜🛡️ 防禦強化 ×${G.items.defElixir||0}（於戰鬥「道具」中使用）<br><span style="color:#ffe49e;display:inline-block;margin-top:4px;">🔑 <strong>迷宮小鑰匙 ×${G.items.smallKey||0}</strong>（用於開啟迷宮中鎖上的鐵欄杆）｜📜 <strong>轉職憑證 ×${G.items.jobChanger||0}</strong>（可於角色轉職隨意更換職業）</span>
+        <strong>🧪 戰鬥強化道具：</strong>⚔️ 攻擊強化 ×${G.items.atkElixir||0}｜🛡️ 防禦強化 ×${G.items.defElixir||0}（於戰鬥「道具」中使用）<br>
+        <strong>🪄 口袋魔法（單體）：</strong>💧水×${G.items.pocketWater||0}｜🔥火×${G.items.pocketFire||0}｜🌿草×${G.items.pocketGrass||0}｜✨光×${G.items.pocketLight||0}｜🌑暗×${G.items.pocketDark||0}<br>
+        <strong>✨ 口袋魔法（全體）：</strong>💧水×${G.items.pocketAoeWater||0}｜🔥火×${G.items.pocketAoeFire||0}｜🌿草×${G.items.pocketAoeGrass||0}｜✨光×${G.items.pocketAoeLight||0}｜🌑暗×${G.items.pocketAoeDark||0}<br>
+        <span style="color:#ffe49e;display:inline-block;margin-top:4px;">🔑 <strong>迷宮小鑰匙 ×${G.items.smallKey||0}</strong>（用於開啟迷宮中鎖上的鐵欄杆）｜📜 <strong>轉職憑證 ×${G.items.jobChanger||0}</strong>（可於角色轉職隨意更換職業）</span>
       </div>
       <div class="card-item" style="margin-top:8px;">
         <strong>✨ 各稀有度結晶碎片（可於商店兌換裝備）</strong>
@@ -1702,8 +1705,18 @@ function openShopModal(tab = 'potions', venue = 'general') {
       { id:'mpPot',     name:'💙 魔力藥水',     reqLv:1,  price:120, desc:'恢復 40% 最大 MP。' },
       { id:'hiHpPot',   name:'💖 高級回復藥水', reqLv:30, price:200, desc:'恢復 80% 最大 HP（一般版兩倍）。' },
       { id:'hiMpPot',   name:'💎 高級魔力藥水', reqLv:30, price:400, desc:'恢復 80% 最大 MP（一般版兩倍）。' },
-      { id:'atkElixir', name:'⚔️ 攻擊強化道具', reqLv:30, price:200, desc:'戰鬥中攻擊力 +30% 三回合（不可疊加）。' },
-      { id:'defElixir', name:'🛡️ 防禦強化道具', reqLv:30, price:200, desc:'戰鬥中防禦力 +30% 三回合（不可疊加）。' },
+      { id:'atkElixir',   name:'⚔️ 攻擊強化道具', reqLv:30, price:200, desc:'戰鬥中攻擊力 +30% 三回合（不可疊加）。' },
+      { id:'defElixir',   name:'🛡️ 防禦強化道具', reqLv:30, price:200, desc:'戰鬥中防禦力 +30% 三回合（不可疊加）。' },
+      { id:'pocketWater', name:'💧 水口袋魔法',   reqLv:1,  price:100, desc:'造成水屬性小幅傷害（主角攻擊力×0.2，無視防禦）。' },
+      { id:'pocketFire',  name:'🔥 火口袋魔法',   reqLv:1,  price:100, desc:'造成火屬性小幅傷害（主角攻擊力×0.2，無視防禦）。' },
+      { id:'pocketGrass', name:'🌿 草口袋魔法',   reqLv:1,  price:100, desc:'造成草屬性小幅傷害（主角攻擊力×0.2，無視防禦）。' },
+      { id:'pocketLight',    name:'✨ 光口袋魔法',     reqLv:1,  price:100, desc:'造成光屬性小幅傷害（主角攻擊力×0.2，無視防禦）。' },
+      { id:'pocketDark',     name:'🌑 暗口袋魔法',     reqLv:1,  price:100, desc:'造成暗屬性小幅傷害（主角攻擊力×0.2，無視防禦）。' },
+      { id:'pocketAoeWater', name:'💧 水全體口袋魔法', reqLv:1,  price:250, desc:'全體水屬性小幅傷害（主角攻擊力×0.2，無視防禦）。' },
+      { id:'pocketAoeFire',  name:'🔥 火全體口袋魔法', reqLv:1,  price:250, desc:'全體火屬性小幅傷害（主角攻擊力×0.2，無視防禦）。' },
+      { id:'pocketAoeGrass', name:'🌿 草全體口袋魔法', reqLv:1,  price:250, desc:'全體草屬性小幅傷害（主角攻擊力×0.2，無視防禦）。' },
+      { id:'pocketAoeLight', name:'✨ 光全體口袋魔法', reqLv:1,  price:250, desc:'全體光屬性小幅傷害（主角攻擊力×0.2，無視防禦）。' },
+      { id:'pocketAoeDark',  name:'🌑 暗全體口袋魔法', reqLv:1,  price:250, desc:'全體暗屬性小幅傷害（主角攻擊力×0.2，無視防禦）。' },
     ];
     body.innerHTML = `<div style="font-size:11px;color:var(--muted);margin-bottom:6px;">💡 可自行輸入購買數量（<strong>1 ～ 99</strong>），系統會自動計算總價。</div><div class="grid-2">${shopItems.map(it => {
       const locked = G.level < it.reqLv;
@@ -2215,56 +2228,92 @@ function openAccountModal(isFirstRun = false) {
    13. RIGHT-SIDE VIRTUAL JOYSTICK + KEYBOARD + HUD BINDINGS
    ============================================================ */
 function initJoystick() {
-  const dirVec = {
-    up:    { dx: 0,  dy: -1 },
-    down:  { dx: 0,  dy: 1  },
-    left:  { dx: -1, dy: 0  },
-    right: { dx: 1,  dy: 0  }
-  };
+  // 全域防止手機／平板長按觸發瀏覽器複製、選字、右鍵選單或圖片拖曳
+  if (!window._touchGuardInstalled) {
+    window._touchGuardInstalled = true;
+    const isTextInput = (el) => el && el.closest && el.closest('input, textarea, select');
+    document.addEventListener('contextmenu', (e) => {
+      if (!isTextInput(e.target)) e.preventDefault();
+    });
+    document.addEventListener('selectstart', (e) => {
+      if (!isTextInput(e.target)) e.preventDefault();
+    });
+    document.addEventListener('dragstart', (e) => {
+      if (!isTextInput(e.target)) e.preventDefault();
+    });
+  }
 
   ['joystickZone', 'worldJoystickZone'].forEach(zoneId => {
     const zone = $(zoneId);
     if (!zone) return;
-    const btns = Array.from(zone.querySelectorAll('.dpad-btn'));
-    if (!btns.length) return;
+    const base = zone.querySelector('.vjoy-base');
+    const knob = zone.querySelector('.vjoy-knob');
+    if (!base || !knob) return;
 
-    let activeDir = null;
+    let activePointerId = null;
 
-    const applyDir = (dir) => {
-      activeDir = dir;
-      btns.forEach(b => b.classList.toggle('active', b.dataset.dir === dir));
-      if (dir && dirVec[dir]) {
-        INPUT.dx = dirVec[dir].dx;
-        INPUT.dy = dirVec[dir].dy;
-      } else {
+    const resetStick = () => {
+      activePointerId = null;
+      base.classList.remove('dragging');
+      knob.style.transform = 'translate3d(0, 0, 0)';
+      INPUT.dx = 0;
+      INPUT.dy = 0;
+    };
+
+    const updateStick = (clientX, clientY) => {
+      const rect = base.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const maxDist = Math.max(18, rect.width * 0.34);
+      let dx = clientX - cx;
+      let dy = clientY - cy;
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxDist) {
+        dx = (dx / dist) * maxDist;
+        dy = (dy / dist) * maxDist;
+      }
+      knob.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`;
+      const normX = dx / maxDist;
+      const normY = dy / maxDist;
+      const normDist = Math.hypot(normX, normY);
+      if (normDist < 0.10) {
         INPUT.dx = 0;
         INPUT.dy = 0;
+      } else {
+        INPUT.dx = normX;
+        INPUT.dy = normY;
       }
     };
 
-    const reset = () => applyDir(null);
+    // 阻斷長按選單與原生捲動／縮放，避免拖曳時誤觸其他按鈕
+    base.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); });
+    base.addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); }, { passive: false });
+    base.addEventListener('touchmove', (e) => { e.preventDefault(); e.stopPropagation(); }, { passive: false });
 
-    btns.forEach(btn => {
-      btn.addEventListener('pointerdown', (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        try { btn.setPointerCapture(e.pointerId); } catch {}
-        applyDir(btn.dataset.dir);
-      });
-      btn.addEventListener('pointermove', (e) => {
-        if (!activeDir) return;
-        const el = document.elementFromPoint(e.clientX, e.clientY);
-        const hit = el && el.closest ? el.closest('.dpad-btn') : null;
-        if (hit && hit.dataset.dir !== activeDir) {
-          applyDir(hit.dataset.dir);
-        }
-      });
-      btn.addEventListener('pointerup', reset);
-      btn.addEventListener('pointercancel', reset);
-      btn.addEventListener('lostpointercapture', reset);
+    base.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (activePointerId !== null) return;
+      activePointerId = e.pointerId;
+      base.classList.add('dragging');
+      try { base.setPointerCapture(e.pointerId); } catch {}
+      updateStick(e.clientX, e.clientY);
     });
+    base.addEventListener('pointermove', (e) => {
+      if (activePointerId !== e.pointerId) return;
+      e.preventDefault();
+      e.stopPropagation();
+      updateStick(e.clientX, e.clientY);
+    });
+    const endStick = (e) => {
+      if (activePointerId !== null && e && e.pointerId !== undefined && e.pointerId !== activePointerId) return;
+      resetStick();
+    };
+    base.addEventListener('pointerup', endStick);
+    base.addEventListener('pointercancel', endStick);
+    base.addEventListener('lostpointercapture', endStick);
 
-    window.addEventListener('blur', reset);
+    window.addEventListener('blur', resetStick);
   });
 }
 

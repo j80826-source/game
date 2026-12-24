@@ -313,7 +313,10 @@ function triggerBattleReinforcement(onDone) {
   setBattleLog(`🚨 WARNING！${BT.enemy.name} 發出了求救信號，正在呼叫增援！`, 'enemy');
 
   setTimeout(() => {
-    if (!BT) return;
+    if (!BT) {
+      if (banner) banner.classList.remove('show');
+      return;
+    }
     for (let i = 0; i < addCount; i++) {
       BT.reinforcements.push({
         name: BT.enemy.name,
@@ -331,6 +334,7 @@ function triggerBattleReinforcement(onDone) {
         resist: BT.enemy.resist,
         weak: BT.enemy.weak,
         defDebuff: 0,
+        stunned: 0,
         reinfIdx: i + 1
       });
     }
@@ -340,6 +344,7 @@ function triggerBattleReinforcement(onDone) {
     renderBattleUI();
     setTimeout(() => {
       if (banner) banner.classList.remove('show');
+      if (!BT) return;
       if (onDone) onDone();
     }, 650);
   }, 950);
@@ -445,18 +450,25 @@ function runEnemyAction() {
       if (BT._mainEnemyRef) { BT.enemy = BT._mainEnemyRef; delete BT._mainEnemyRef; }
       BT.enemyActionQueue = [];
       renderBattleUI();
-      setTimeout(handleBattleWin, 550);
+      setTimeout(() => { if (BT) handleBattleWin(); }, 550);
       return;
     }
     finishEnemyTurnEnd();
     return;
   }
 
-  // 2. Check Enemy Paralysis (skips 1 turn!)
+  // 2. Check Enemy Paralysis / Weakness-Stun (skips 1 turn!)
   if (isMainActor && BT.eStatus.paralyze > 0) {
     BT.eStatus.paralyze = 0;
-    addFloatText('⚡麻痺無法行動', 445, 145, '#ffe066');
-    setBattleLog(`⚡ ${BT.enemy.name} 處於麻痺狀態，本回合無法行動！`);
+    addFloatText('⚡無法動彈', 445, 145, '#ffe066');
+    setBattleLog(`⚡ ${BT.enemy.name} 處於麻痺／弱點震懾狀態，本回合無法行動！`);
+    finishEnemyTurnEnd();
+    return;
+  }
+  if (!isMainActor && BT.enemy && BT.enemy.stunned > 0) {
+    BT.enemy.stunned = 0;
+    addFloatText('⚡無法動彈', 445, 145, '#ffe066');
+    setBattleLog(`⚡ ${BT.enemy.name} 處於弱點震懾狀態，本回合無法行動！`);
     finishEnemyTurnEnd();
     return;
   }
@@ -473,7 +485,7 @@ function runEnemyAction() {
         if (BT._mainEnemyRef) { BT.enemy = BT._mainEnemyRef; delete BT._mainEnemyRef; }
         BT.enemyActionQueue = [];
         renderBattleUI();
-        setTimeout(handleBattleWin, 550);
+        setTimeout(() => { if (BT) handleBattleWin(); }, 550);
         return;
       }
       finishEnemyTurnEnd();
@@ -846,10 +858,11 @@ function renderBattleUI() {
       { cls:'skl', icon:'✨', label:'技能',     sub:'查看全部招式',             disabled: BT.busy, onClick: () => { AudioSys.sfxClick(); BT.menuView = 'skills'; renderBattleUI(); } },
       { cls:'itm', icon:'🧪', label:'道具',     sub:`紅${G.items.hpPot} / 藍${G.items.mpPot}`, disabled: BT.busy, onClick: () => { AudioSys.sfxClick(); BT.menuView = 'items'; renderBattleUI(); } },
       { cls:'',    icon:'🏃', label:'逃跑',     sub: isBoss ? 'Boss戰無法逃跑' : '撤退回入口', disabled: BT.busy || isBoss, onClick: () => {
-        if (BT.busy || isBoss) return;
+        if (!BT || BT.busy || isBoss) return;
         clearTimeout(BT.autoTimer);
+        if ($('battleWarningBanner')) $('battleWarningBanner').classList.remove('show');
         showToast('成功撤退回迷宮！');
-        DG.player.x = DG.spawn.x; DG.player.y = DG.spawn.y;
+        if (DG && DG.spawn) { DG.player.x = DG.spawn.x; DG.player.y = DG.spawn.y; }
         BT = null; setMode('dungeon');
       }}
     ];
@@ -873,8 +886,18 @@ function renderBattleUI() {
       { id:'mpPot',     name:'💙 魔力藥水 (+40% MP)',       cnt:G.items.mpPot || 0 },
       { id:'hiHpPot',   name:'💖 高級回復藥水 (+80% HP)',   cnt:G.items.hiHpPot || 0 },
       { id:'hiMpPot',   name:'💎 高級魔力藥水 (+80% MP)',   cnt:G.items.hiMpPot || 0 },
-      { id:'atkElixir', name:'⚔️ 攻擊強化藥 (攻+30% 3回)', cnt:G.items.atkElixir || 0 },
-      { id:'defElixir', name:'🛡️ 防禦強化藥 (防+30% 3回)', cnt:G.items.defElixir || 0 }
+      { id:'atkElixir',   name:'⚔️ 攻擊強化藥 (攻+30% 3回)', cnt:G.items.atkElixir || 0 },
+      { id:'defElixir',   name:'🛡️ 防禦強化藥 (防+30% 3回)', cnt:G.items.defElixir || 0 },
+      { id:'pocketWater', name:'💧 水口袋魔法 (攻×0.2 無視防)', cnt:G.items.pocketWater || 0 },
+      { id:'pocketFire',  name:'🔥 火口袋魔法 (攻×0.2 無視防)', cnt:G.items.pocketFire || 0 },
+      { id:'pocketGrass', name:'🌿 草口袋魔法 (攻×0.2 無視防)', cnt:G.items.pocketGrass || 0 },
+      { id:'pocketLight',    name:'✨ 光口袋魔法 (攻×0.2 無視防)',     cnt:G.items.pocketLight || 0 },
+      { id:'pocketDark',     name:'🌑 暗口袋魔法 (攻×0.2 無視防)',     cnt:G.items.pocketDark || 0 },
+      { id:'pocketAoeWater', name:'💧 水全體口袋魔法 (全體攻×0.2)',    cnt:G.items.pocketAoeWater || 0 },
+      { id:'pocketAoeFire',  name:'🔥 火全體口袋魔法 (全體攻×0.2)',    cnt:G.items.pocketAoeFire || 0 },
+      { id:'pocketAoeGrass', name:'🌿 草全體口袋魔法 (全體攻×0.2)',    cnt:G.items.pocketAoeGrass || 0 },
+      { id:'pocketAoeLight', name:'✨ 光全體口袋魔法 (全體攻×0.2)',    cnt:G.items.pocketAoeLight || 0 },
+      { id:'pocketAoeDark',  name:'🌑 暗全體口袋魔法 (全體攻×0.2)',    cnt:G.items.pocketAoeDark || 0 }
     ];
     items.forEach(it => {
       const btn = document.createElement('button');
@@ -924,7 +947,7 @@ function maybeTriggerAutoBattle() {
 }
 
 function useBattleItem(itemId) {
-  if (BT.busy) return;
+  if (!BT || BT.busy) return;
   BT.busy = true;
   const mhp = maxHpForLv(G.level), mmp = maxMpForLv(G.level);
   if (itemId === 'hpPot' && G.items.hpPot > 0) {
@@ -967,13 +990,66 @@ function useBattleItem(itemId) {
     BT.fx.push({ type:'aura', x:162, y:218, color:'#5dade2', tick:0, max:26 });
     AudioSys.sfxHeal(); addFloatText('防禦 +30%!', 162, 178, '#7cc0ff');
     setBattleLog('🛡️ 使用了防禦強化道具！防禦力提升 30%（持續 3 回合，效果不疊加）。');
+  } else if (/^pocket(Aoe)?(Water|Fire|Grass|Light|Dark)$/.test(itemId) && (G.items[itemId] || 0) > 0) {
+    const isAoe = itemId.startsWith('pocketAoe');
+    const elemKey = itemId.replace(/^pocket(Aoe)?/, '').toLowerCase();
+    const elemMeta = {
+      water: { name: '水', icon: '💧' },
+      fire:  { name: '火', icon: '🔥' },
+      grass: { name: '草', icon: '🌿' },
+      light: { name: '光', icon: '✨' },
+      dark:  { name: '暗', icon: '🌑' }
+    }[elemKey] || { name: '水', icon: '💧' };
+    const pkName = `${elemMeta.name}${isAoe ? '全體' : ''}口袋魔法`;
+    G.items[itemId]--;
+    const targets = [];
+    if (isAoe) {
+      if (BT.enemy && BT.enemy.hp > 0) targets.push(BT.enemy);
+      if (BT.reinforcements && Array.isArray(BT.reinforcements)) {
+        BT.reinforcements.forEach(r => { if (r && r.hp > 0) targets.push(r); });
+      }
+    } else {
+      const t = getActiveEnemyTarget();
+      if (t) targets.push(t);
+    }
+    const baseAtk = Math.max(getPlayerMelee(), getPlayerRanged());
+    const col = elemById(elemKey).color;
+    BT.fx.push({ type: 'ranged', x1: 190, y1: 212, x2: 462, y2: 210, color: col, isTech: false, tick: 0, max: 24 });
+    AudioSys.sfxHit();
+    BT.shake = isAoe ? 9 : 6;
+    const notes = [];
+    targets.forEach((tgt, idx) => {
+      let dmg = baseAtk * 0.2; // 主角攻擊力 * 0.2，無視敵人防禦力
+      let tag = '';
+      if (elemKey === tgt.weak) { dmg *= 1.2; tag = '弱點'; }
+      else if (elemKey === tgt.resist) { dmg *= 0.8; tag = '抗性'; }
+      dmg = Math.max(1, Math.round(dmg));
+      tgt.hp = Math.max(0, tgt.hp - dmg);
+      let stunTag = '';
+      if (tag === '弱點' && tgt.hp > 0 && Math.random() < 0.25) {
+        if (tgt === BT.enemy) BT.eStatus.paralyze = 1;
+        else tgt.stunned = 1;
+        stunTag = '・⚡震懾!';
+        addFloatText('⚡無法動彈!', 462 - idx * 24, 134 + idx * 18, '#ffe066');
+      }
+      addFloatText(`-${dmg} ${elemMeta.icon}`, 462 - idx * 24, 158 + idx * 18, col);
+      notes.push(`${tgt.name || '敵人'}:${dmg}${tag ? '(' + tag + stunTag + ')' : ''}`);
+    });
+    setBattleLog(`${elemMeta.icon} 使用了「${pkName}」${isAoe ? '（全體）' : ''}！無視防禦造成 ${notes.join('、')} 傷害！`);
+    renderBattleUI();
+    if (areAllEnemiesDefeated()) {
+      setTimeout(() => { if (BT) handleBattleWin(); }, 650);
+    } else {
+      setTimeout(() => { if (BT) runCompanionAndEnemyTurn(); }, 650);
+    }
+    return;
   }
   renderBattleUI();
-  setTimeout(runCompanionAndEnemyTurn, 650);
+  setTimeout(() => { if (BT) runCompanionAndEnemyTurn(); }, 650);
 }
 
 function executePlayerSkill(sk) {
-  if (BT.busy) return;
+  if (!BT || BT.busy) return;
   BT.busy = true;
 
   // Check Player Paralysis (1 turn cannot act!)
@@ -982,7 +1058,7 @@ function executePlayerSkill(sk) {
     addFloatText('⚡麻痺無法行動', 162, 160, '#ffe066');
     setBattleLog('⚡ 冒險者處於麻痺狀態，本回合無法行動！', 'enemy');
     renderBattleUI();
-    setTimeout(runCompanionAndEnemyTurn, 650);
+    setTimeout(() => { if (BT) runCompanionAndEnemyTurn(); }, 650);
     return;
   }
 
@@ -997,9 +1073,9 @@ function executePlayerSkill(sk) {
       renderBattleUI();
       updateTopHud();
       if (G.hp <= 0) {
-        setTimeout(openReviveQuizModal, 500);
+        setTimeout(() => { if (BT) openReviveQuizModal(); }, 500);
       } else {
-        setTimeout(runCompanionAndEnemyTurn, 650);
+        setTimeout(() => { if (BT) runCompanionAndEnemyTurn(); }, 650);
       }
       return;
     }
@@ -1109,17 +1185,26 @@ function executePlayerSkill(sk) {
         addFloatText('💀 一擊必殺!', 455, 145, '#ff4d6d');
         setBattleLog(`🗡️ 施展「暗殺」潛入敵後——一擊必殺！瞬間解決了 ${tgt.name}${tgt.reinfIdx ? '（增援 #' + tgt.reinfIdx + '）' : ''}！`);
         renderBattleUI();
-        if (areAllEnemiesDefeated()) { setTimeout(handleBattleWin, 650); }
-        else { setTimeout(runCompanionAndEnemyTurn, 650); }
+        if (areAllEnemiesDefeated()) { setTimeout(() => { if (BT) handleBattleWin(); }, 650); }
+        else { setTimeout(() => { if (BT) runCompanionAndEnemyTurn(); }, 650); }
         return;
       }
 
       tgt.hp = Math.max(0, tgt.hp - dmg);
       totalDmgAll += dmg;
 
+      // 弱點屬性攻擊：有 25% 機率使敵人陷入無法動彈（1 回合）
+      let weakStunTag = '';
+      if (elemTag === '弱點' && tgt.hp > 0 && Math.random() < 0.25) {
+        if (tgt === BT.enemy) BT.eStatus.paralyze = 1;
+        else tgt.stunned = 1;
+        weakStunTag = '・⚡弱點震懾!';
+        addFloatText('⚡無法動彈!', 465 - tIdx * 24, 128 + tIdx * 18, '#ffe066');
+      }
+
       // 浮動傷害數字錯開顯示
       addFloatText(`${isCrit ? '💥' : ''}-${dmg}`, 465 - tIdx * 24, 150 + tIdx * 18, isCrit ? '#ffe066' : '#ff7b86');
-      hitNotes.push(`${tgt.reinfIdx ? '增援#' + tgt.reinfIdx : tgt.name}:${dmg}${elemTag ? '(' + elemTag + ')' : ''}`);
+      hitNotes.push(`${tgt.reinfIdx ? '增援#' + tgt.reinfIdx : tgt.name}:${dmg}${elemTag ? '(' + elemTag + weakStunTag + ')' : ''}`);
     }
 
     // 武器吸血 / 回魔（依總傷害計算一次）
@@ -1155,9 +1240,9 @@ function executePlayerSkill(sk) {
 
   renderBattleUI();
   if (areAllEnemiesDefeated()) {
-    setTimeout(handleBattleWin, 650);
+    setTimeout(() => { if (BT) handleBattleWin(); }, 650);
   } else {
-    setTimeout(runCompanionAndEnemyTurn, 650);
+    setTimeout(() => { if (BT) runCompanionAndEnemyTurn(); }, 650);
   }
 }
 
@@ -1249,7 +1334,7 @@ function runCompanionAndEnemyTurn() {
     renderBattleUI();
   }
   if (areAllEnemiesDefeated()) {
-    setTimeout(handleBattleWin, 600);
+    setTimeout(() => { if (BT) handleBattleWin(); }, 600);
     return;
   }
 
@@ -1259,6 +1344,22 @@ function runCompanionAndEnemyTurn() {
 
 /* Quiz Revival Modal on Battle Defeat */
 function openReviveQuizModal() {
+  if (BT && BT.autoTimer) clearTimeout(BT.autoTimer);
+  const wasWorldDeath = !!(DG && DG._isWorldBattle);
+  const returnToSafeSpot = (msg) => {
+    G.hp = maxHpForLv(G.level);
+    G.mp = maxMpForLv(G.level);
+    persist();
+    BT = null; DG = null;
+    closeModal();
+    if (wasWorldDeath && typeof enterTown === 'function') {
+      // 大地圖死亡：自動傳送至城鎮內冒險者公會門前
+      enterTown({ x: 124, y: 342, dir: 'up' });
+    } else {
+      setMode('world');
+    }
+    showToast(msg);
+  };
   openModal(`
     <div class="modal-header">
       <h2>💀 戰鬥失敗 — 答題復活試煉</h2>
@@ -1269,18 +1370,14 @@ function openReviveQuizModal() {
       <select id="reviveSemSel">${semesterOptionsHtml(G.quizSem)}</select>
     </div>
     <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;">
-      <button class="btn btn-danger" id="btnGiveUpBattle">🏳️ 放棄並返回大地圖</button>
+      <button class="btn btn-danger" id="btnGiveUpBattle">${wasWorldDeath ? '🏳️ 放棄並傳送至公會門前' : '🏳️ 放棄並返回大地圖'}</button>
       <button class="btn btn-primary" id="btnStartReviveQuiz">🧠 答題原地復活</button>
     </div>
   `);
   $('btnGiveUpBattle').onclick = () => {
-    G.hp = maxHpForLv(G.level);
-    G.mp = maxMpForLv(G.level);
-    persist();
-    BT = null; DG = null;
-    closeModal();
-    setMode('world');
-    showToast('已撤退回大地圖並回復全部狀態。');
+    returnToSafeSpot(wasWorldDeath
+      ? '已自動傳送至城鎮公會門前並回復全部狀態。'
+      : '已撤退回大地圖並回復全部狀態。');
   };
   $('btnStartReviveQuiz').onclick = () => {
     G.quizSem = $('reviveSemSel').value;
@@ -1295,18 +1392,19 @@ function openReviveQuizModal() {
         setBattleLog('✨ 答題復活成功！已恢復 60% HP 與 60% MP，繼續戰鬥！');
         showToast('✨ 奇蹟復活！繼續迎戰！');
       } else {
-        G.hp = maxHpForLv(G.level);
-        G.mp = maxMpForLv(G.level);
-        persist();
-        BT = null; DG = null;
-        setMode('world');
-        showToast('😢 答題失敗，已送回大地圖並回復全部狀態。');
+        returnToSafeSpot(wasWorldDeath
+          ? '😢 答題失敗，已自動傳送至城鎮公會門前並回復全部狀態。'
+          : '😢 答題失敗，已送回大地圖並回復全部狀態。');
       }
     }, '復活試煉');
   };
 }
 
 function handleBattleWin() {
+  if (!BT) return;
+  if (BT.autoTimer) clearTimeout(BT.autoTimer);
+  if (BT._mainEnemyRef) { BT.enemy = BT._mainEnemyRef; delete BT._mainEnemyRef; }
+  BT.enemyActionQueue = [];
   if ($('battleWarningBanner')) $('battleWarningBanner').classList.remove('show');
   AudioSys.sfxWin();
   G.stats.battlesWon++;

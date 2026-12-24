@@ -26,7 +26,19 @@
     --brown-light: #5c3d28;
     --font: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", -apple-system, BlinkMacSystemFont, sans-serif;
   }
-  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-user-drag: none;
+  }
+  input, textarea, select {
+    -webkit-user-select: text;
+    user-select: text;
+    -webkit-touch-callout: default;
+  }
   html, body {
     margin: 0; padding: 0; width: 100%; height: 100%;
     background: var(--bg); color: var(--text); font-family: var(--font);
@@ -139,11 +151,32 @@
     display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;
   }
   .map-title-box {
-    background: rgba(34, 22, 15, 0.90); border: 1.5px solid var(--border);
-    border-radius: 8px; padding: 6px 10px; font-size: 13px;
+    display: none;
+    position: absolute;
+    top: 6px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 22;
+    align-items: center;
+    gap: 5px;
+    background: rgba(28, 18, 12, 0.86);
+    border: 1px solid rgba(229, 178, 76, 0.72);
+    border-radius: 999px;
+    padding: 3px 9px;
+    font-size: 11px;
+    white-space: nowrap;
+    max-width: calc(100% - 16px);
+    overflow: hidden;
+    text-overflow: ellipsis;
     backdrop-filter: blur(4px);
+    pointer-events: none;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
   }
-  .map-title-box strong { color: var(--accent); font-size: 14px; }
+  body[data-mode="world"] .map-title-box {
+    display: inline-flex;
+  }
+  .map-title-box strong { color: var(--accent); font-size: 11px; }
+  .map-title-box #wmBiomeBadge { font-size: 10px; padding: 1px 6px; margin-left: 2px !important; }
   .map-bottom-bar {
     display: flex; align-items: center; gap: 6px; overflow-x: auto;
     background: rgba(34, 22, 15, 0.92); border: 1.5px solid var(--border);
@@ -193,13 +226,70 @@
     background: #09080f; border-radius: 4px;
   }
 
-  /* Left-Side Virtual D-Pad (十字鍵) */
-  #joystickZone {
-    position: absolute; left: 16px; bottom: 18px;
-    width: 118px; height: 118px;
+  /* Left-Side Virtual Analog Joystick (虛擬類比搖桿 — 防長按複製與誤觸) */
+  #joystickZone, #worldJoystickZone, #townJoystickZone {
+    position: absolute; left: 16px; bottom: 16px;
+    width: 120px; height: 120px;
     display: flex; align-items: center; justify-content: center;
     touch-action: none;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+    z-index: 35;
   }
+  .vjoy-base {
+    position: relative;
+    width: 100%; height: 100%;
+    border-radius: 50%;
+    background: radial-gradient(circle at 38% 35%, rgba(78, 52, 34, 0.88) 0%, rgba(28, 18, 12, 0.90) 72%, rgba(16, 10, 6, 0.94) 100%);
+    border: 2.5px solid rgba(242, 183, 73, 0.78);
+    box-shadow: 0 5px 16px rgba(0, 0, 0, 0.58), inset 0 0 18px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 232, 175, 0.25);
+    display: flex; align-items: center; justify-content: center;
+    touch-action: none;
+    cursor: grab;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  .vjoy-base.dragging {
+    cursor: grabbing;
+    border-color: #ffe899;
+    box-shadow: 0 5px 18px rgba(0, 0, 0, 0.65), 0 0 16px rgba(242, 183, 73, 0.42), inset 0 0 18px rgba(0, 0, 0, 0.55);
+  }
+  .vjoy-ring {
+    position: absolute;
+    width: 68%; height: 68%;
+    border-radius: 50%;
+    border: 1px dashed rgba(242, 183, 73, 0.28);
+    pointer-events: none;
+  }
+  .vjoy-knob {
+    position: absolute;
+    width: 44%; height: 44%;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #ffe699 0%, #c98628 52%, #6e4212 100%);
+    border: 2px solid #fff0b8;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.6), inset 0 2px 3px rgba(255, 250, 220, 0.55);
+    pointer-events: none;
+    transform: translate3d(0, 0, 0);
+    transition: transform 0.06s ease-out, box-shadow 0.08s;
+  }
+  .vjoy-base.dragging .vjoy-knob {
+    transition: none;
+    background: radial-gradient(circle at 35% 30%, #fff4c4 0%, #e09a32 52%, #875014 100%);
+    box-shadow: 0 0 14px rgba(255, 224, 102, 0.72), 0 4px 10px rgba(0, 0, 0, 0.55);
+  }
+  .vjoy-dir-dot {
+    position: absolute;
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: rgba(255, 224, 130, 0.42);
+    pointer-events: none;
+  }
+  .vjoy-dir-dot.up    { top: 7px;    left: 50%; transform: translateX(-50%); }
+  .vjoy-dir-dot.down  { bottom: 7px; left: 50%; transform: translateX(-50%); }
+  .vjoy-dir-dot.left  { left: 7px;   top: 50%;  transform: translateY(-50%); }
+  .vjoy-dir-dot.right { right: 7px;  top: 50%;  transform: translateY(-50%); }
   .dpad-grid {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
@@ -720,13 +810,15 @@
       }
       .dg-bottom-left { display: none !important; }
 
-      /* 左下角十字鍵放大至 124x124px（城鎮與地下城統一尺寸） */
-      #joystickZone, #townJoystickZone ,#worldJoystickZone {
+      /* 左下角類比搖桿放大至 132x132px（與互動鈕、奔跑鈕拉開距離防止誤觸） */
+      #joystickZone, #townJoystickZone, #worldJoystickZone {
         position: absolute !important;
-        left: 10px !important;
-        bottom: 6px !important;
-        width: 124px !important;
-        height: 124px !important;
+        left: 12px !important;
+        bottom: 10px !important;
+        width: 132px !important;
+        height: 132px !important;
+        z-index: 35 !important;
+        touch-action: none !important;
       }
       .dpad-btn {
         font-size: 18px !important;
@@ -735,9 +827,11 @@
       #btnDgRun, #btnTownRun, #btnWmRun {
         position: absolute !important;
         left: 0 !important;
-        top: -36px !important;
-        padding: 5px 10px !important;
-        font-size: 11px !important;
+        top: -42px !important;
+        padding: 6px 12px !important;
+        font-size: 12px !important;
+        z-index: 34 !important;
+        touch-action: manipulation !important;
       }
 
       /* 小地圖移至右下角上方或偏右，避免夾在手指中間 */
@@ -1240,6 +1334,10 @@ body[data-mode="battle"] #battleCmdPanel {
         <img id="worldMapImg" src="./assets/maps/world_map.jpeg" alt="異世界大地圖">
         <canvas id="gameCanvas" width="960" height="540"></canvas>
         <div id="mapLabelsLayer"></div>
+        <div class="map-title-box">
+          <strong>🗺️ 艾瑟利亞大世界</strong>
+          <span id="wmBiomeBadge" class="badge" style="background:#243d38;color:#9cf0d6;">🌍 平原區域</span>
+        </div>
       </div>
       <canvas id="battleTransitionCanvas" width="960" height="540"></canvas>
 
@@ -1253,11 +1351,7 @@ body[data-mode="battle"] #battleCmdPanel {
        <!-- World Map UI (Fixed Scrollable Exploration) -->
     <!-- World Map UI (Fixed Scrollable Exploration + Unified D-Pad) -->
         <div id="worldMapUI">
-          <div class="map-top-bar">
-            <div class="map-title-box interactive">
-              <strong>🗺️ 艾瑟利亞大世界</strong>
-              <span id="wmBiomeBadge" class="badge" style="margin-left:6px;background:#243d38;color:#9cf0d6;">🌍 平原區域</span>
-            </div>
+          <div class="map-top-bar" style="justify-content:flex-end;">
             <div class="interactive wm-top-actions" style="display:flex;gap:6px;margin-top:42px;">
               <button id="btnQuickTravel" class="hud-btn accent" type="button">🧭 快速移動</button>
               <button id="btnStaminaQuiz" class="hud-btn accent" type="button">⚡ 補體力</button>
@@ -1270,20 +1364,16 @@ body[data-mode="battle"] #battleCmdPanel {
             ✨ 互動 (E)
           </button>
 
-          <!-- 左下角大地圖虛擬十字鍵（與城鎮、地下城統一規格） -->
-          <div id="worldJoystickZone" class="interactive" aria-label="大地圖虛擬十字鍵"
-            style="position:absolute;left:16px;bottom:18px;width:118px;height:118px;display:flex;align-items:center;justify-content:center;touch-action:none;z-index:25;">
-            <button id="btnWmRun" class="interactive dg-btn" type="button" style="position:absolute;left:-6px;top:-38px;">🚶 走路</button>
-            <div class="dpad-grid">
-              <div></div>
-              <button type="button" class="dpad-btn" data-dir="up" aria-label="上">▲</button>
-              <div></div>
-              <button type="button" class="dpad-btn" data-dir="left" aria-label="左">◀</button>
-              <div class="dpad-center"></div>
-              <button type="button" class="dpad-btn" data-dir="right" aria-label="右">▶</button>
-              <div></div>
-              <button type="button" class="dpad-btn" data-dir="down" aria-label="下">▼</button>
-              <div></div>
+          <!-- 左下角大地圖虛擬類比搖桿（與城鎮、地下城統一規格） -->
+          <div id="worldJoystickZone" class="interactive" aria-label="大地圖虛擬類比搖桿">
+            <button id="btnWmRun" class="interactive dg-btn" type="button" style="position:absolute;left:-4px;top:-42px;">🚶 走路</button>
+            <div class="vjoy-base">
+              <div class="vjoy-ring"></div>
+              <span class="vjoy-dir-dot up"></span>
+              <span class="vjoy-dir-dot down"></span>
+              <span class="vjoy-dir-dot left"></span>
+              <span class="vjoy-dir-dot right"></span>
+              <div class="vjoy-knob"></div>
             </div>
           </div>
         </div>
@@ -1307,19 +1397,15 @@ body[data-mode="battle"] #battleCmdPanel {
             ✨ 對話 (E)
           </button>
 
-          <div id="townJoystickZone" class="interactive" aria-label="城鎮虛擬十字鍵"
-            style="position:absolute;left:16px;bottom:18px;width:118px;height:118px;display:flex;align-items:center;justify-content:center;touch-action:none;">
-            <button id="btnTownRun" class="interactive dg-btn" type="button" style="position:absolute;left:-6px;top:-38px;">🚶 走路</button>
-            <div class="dpad-grid">
-              <div></div>
-              <button type="button" class="dpad-btn" data-dir="up" aria-label="上">▲</button>
-              <div></div>
-              <button type="button" class="dpad-btn" data-dir="left" aria-label="左">◀</button>
-              <div class="dpad-center"></div>
-              <button type="button" class="dpad-btn" data-dir="right" aria-label="右">▶</button>
-              <div></div>
-              <button type="button" class="dpad-btn" data-dir="down" aria-label="下">▼</button>
-              <div></div>
+          <div id="townJoystickZone" class="interactive" aria-label="城鎮虛擬類比搖桿">
+            <button id="btnTownRun" class="interactive dg-btn" type="button" style="position:absolute;left:-4px;top:-42px;">🚶 走路</button>
+            <div class="vjoy-base">
+              <div class="vjoy-ring"></div>
+              <span class="vjoy-dir-dot up"></span>
+              <span class="vjoy-dir-dot down"></span>
+              <span class="vjoy-dir-dot left"></span>
+              <span class="vjoy-dir-dot right"></span>
+              <div class="vjoy-knob"></div>
             </div>
           </div>
         </div>    
@@ -1349,19 +1435,16 @@ body[data-mode="battle"] #battleCmdPanel {
           <!-- Proximity Interaction Button (Shop / Chest / Stairs) -->
           <button id="btnDgInteract" class="interactive" type="button">✨ 互動 (E)</button>
 
-          <!-- Left-Side Virtual D-Pad (十字鍵) -->
-          <div id="joystickZone" class="interactive" aria-label="虛擬十字鍵">
+          <!-- Left-Side Virtual Analog Joystick (虛擬類比搖桿) -->
+          <div id="joystickZone" class="interactive" aria-label="虛擬類比搖桿">
             <button id="btnDgRun" class="interactive" type="button" title="點擊或按空白鍵切換奔跑／走路">🚶 走路</button>
-            <div class="dpad-grid">
-              <div></div>
-              <button type="button" class="dpad-btn" data-dir="up" aria-label="上">▲</button>
-              <div></div>
-              <button type="button" class="dpad-btn" data-dir="left" aria-label="左">◀</button>
-              <div class="dpad-center"></div>
-              <button type="button" class="dpad-btn" data-dir="right" aria-label="右">▶</button>
-              <div></div>
-              <button type="button" class="dpad-btn" data-dir="down" aria-label="下">▼</button>
-              <div></div>
+            <div class="vjoy-base">
+              <div class="vjoy-ring"></div>
+              <span class="vjoy-dir-dot up"></span>
+              <span class="vjoy-dir-dot down"></span>
+              <span class="vjoy-dir-dot left"></span>
+              <span class="vjoy-dir-dot right"></span>
+              <div class="vjoy-knob"></div>
             </div>
           </div>
 

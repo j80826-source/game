@@ -1399,7 +1399,7 @@ function triggerWorldInteract() {
       }
       const roll = Math.random();
       if (roll < 0.45) {
-        const gAdd = 35 + G.level * 4;
+        const gAdd = Math.max(100, Math.min(300, Math.round(100 + G.level * 2)));
         G.gold += gAdd;
         showToast(`🪓 砸開木箱！獲得 💰${gAdd} 金幣！`);
       } else if (roll < 0.78) {

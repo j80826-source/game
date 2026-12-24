@@ -45,6 +45,11 @@
       "code": "9-3",
       "label": "高中國文：國學常識與字音字形",
       "file": "./data/questions/9-3.json"
+    },
+    {
+      "code": "h-math",
+      "label": "高中數學（平面向量內積與分點公式）",
+      "file": "./data/questions/h2-math-vec.json"
     }
   ]
 }

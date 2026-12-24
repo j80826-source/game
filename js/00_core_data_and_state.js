@@ -2744,7 +2744,13 @@ function createDefaultSave(username = '冒險者', pin = '1234', gender = 'male'
     armorLv: 1,
     shards: { weapon: 4, armor: 4 },
     shardsByRarity: { common: 4, fine: 2, rare: 0, epic: 0, legend: 0 },
-    items: { hpPot: 4, mpPot: 3, hiHpPot: 0, hiMpPot: 0, atkElixir: 0, defElixir: 0, summonTicket: 1, jobChanger: 0, smallKey: 0 },
+    items: {
+      hpPot: 4, mpPot: 3, hiHpPot: 0, hiMpPot: 0,
+      atkElixir: 0, defElixir: 0,
+      pocketWater: 0, pocketFire: 0, pocketGrass: 0, pocketLight: 0, pocketDark: 0,
+      pocketAoeWater: 0, pocketAoeFire: 0, pocketAoeGrass: 0, pocketAoeLight: 0, pocketAoeDark: 0,
+      summonTicket: 1, jobChanger: 0, smallKey: 0
+    },
     companions: [],
     activeCompanions: [],
     stats: { quizCorrect: 0, quizTotal: 0, battlesWon: 0 },

@@ -13,8 +13,30 @@ async function loadExternalQuestionBanks() {
         const r = await fetch(u.file, { cache: 'no-cache' });
         if (!r.ok) return null;
         const d = await r.json();
-        if (!d || !Array.isArray(d.qs) || d.qs.length === 0) return null;
-        return { code: d.code || u.code, label: d.label || u.label || u.code, qs: d.qs };
+        if (!d) return null;
+        // 支援標準格式 { code, label, qs: [{ q, opts, ans, exp }] }
+        // 以及擴充格式 { metadata: { title }, questions: [{ question, options, answer_index, explanation }] }
+        let normalizedQs = null;
+        if (Array.isArray(d.qs) && d.qs.length > 0) {
+          normalizedQs = d.qs;
+        } else if (Array.isArray(d.questions) && d.questions.length > 0) {
+          normalizedQs = d.questions
+            .filter(item => item && item.question && Array.isArray(item.options) && item.options.length >= 2)
+            .map(item => {
+              const ansIdx = (typeof item.answer_index === 'number')
+                ? item.answer_index
+                : (typeof item.ans === 'number' ? item.ans : Math.max(0, item.options.indexOf(item.answer_text)));
+              return {
+                q: item.question,
+                opts: item.options,
+                ans: (ansIdx >= 0 && ansIdx < item.options.length) ? ansIdx : 0,
+                exp: item.explanation || item.exp || ''
+              };
+            });
+        }
+        if (!normalizedQs || normalizedQs.length === 0) return null;
+        const label = d.label || (d.metadata && d.metadata.title) || u.label || u.code;
+        return { code: d.code || u.code, label, qs: normalizedQs };
       } catch {
         return null;
       }

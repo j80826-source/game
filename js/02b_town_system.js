@@ -347,17 +347,20 @@ function ensureQuestState() {
   if (!Array.isArray(G.quests.completed)) G.quests.completed = [];
 }
 
-function enterTown() {
+function enterTown(spawnOpts) {
   ensureQuestState();
+  const sx = (spawnOpts && typeof spawnOpts.x === 'number') ? spawnOpts.x : 320;
+  const sy = (spawnOpts && typeof spawnOpts.y === 'number') ? spawnOpts.y : 245;
+  const sdir = (spawnOpts && spawnOpts.dir) ? spawnOpts.dir : 'up';
   TW = {
-    player: { x: 320, y: 245, dir: 'up', frame: 0, moving: false, running: false },
+    player: { x: sx, y: sy, dir: sdir, frame: 0, moving: false, running: false },
     trail: [],
     target: null,
     nearNpc: null,
     nearExit: false,
     tick: 0
   };
-  for (let i = 0; i < 40; i++) TW.trail.push({ x: 320, y: 245 + i * 0.5, dir: 'up' });
+  for (let i = 0; i < 40; i++) TW.trail.push({ x: sx, y: sy + i * 0.5, dir: sdir });
   if (typeof AudioSys !== 'undefined') AudioSys.sfxClick();
   setMode('town');
   updateTownHud();
@@ -816,9 +819,29 @@ function openTownNpcModal(npcId) {
   if (npc.buildingId === 'minigame')    return openMinigameIntroModal(npc);
 }
 
-// --- 煉金藥店 ---
-function openPotionShopModal(npc) {
-  const catalog = [
+// --- 煉金藥店（兩大分類：藥水與強化 ／ 攻擊魔導具） ---
+function openPotionShopModal(npc, category = 'hub') {
+  const alchNpc = npc || TOWN_NPCS.find(n => n.id === 'npc_alchemist');
+  if (category === 'hub') {
+    showTownModal(`
+      ${renderNpcHeader(alchNpc, `<br>目前金幣：<strong>💰 ${G.gold || 0}</strong>`)}
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:6px;">
+        <button type="button" class="shop-cat-btn cat-item" onclick="openPotionShopModal(null, 'potions')" style="min-height:112px;">
+          <div style="font-size:28px;">🧪</div>
+          <div class="shop-cat-title">藥水與強化</div>
+          <div class="shop-cat-sub">回復／魔力藥水・高級藥水・攻防強化道具</div>
+        </button>
+        <button type="button" class="shop-cat-btn cat-weapon" onclick="openPotionShopModal(null, 'magic')" style="min-height:112px;">
+          <div style="font-size:28px;">🪄</div>
+          <div class="shop-cat-title">攻擊魔導具</div>
+          <div class="shop-cat-sub">單體／全體屬性口袋魔法（未來陷阱道具區）</div>
+        </button>
+      </div>
+    `);
+    return;
+  }
+
+  const potionsCatalog = [
     { key: 'hpPot',     name: '❤️ 回復藥水',     desc: '回復 40% 最大 HP',     price: 40 },
     { key: 'mpPot',     name: '💙 魔力藥水',     desc: '回復 40% 最大 MP',     price: 40 },
     { key: 'hiHpPot',   name: '💖 高級回復藥水', desc: '回復 80% 最大 HP',     price: 120 },
@@ -826,6 +849,21 @@ function openPotionShopModal(npc) {
     { key: 'atkElixir', name: '⚔️ 攻擊強化藥',   desc: '戰鬥 3 回合攻擊 +30%', price: 150 },
     { key: 'defElixir', name: '🛡️ 防禦強化藥',   desc: '戰鬥 3 回合防禦 +30%', price: 150 }
   ];
+  const magicCatalog = [
+    { key: 'pocketWater',    name: '💧 水口袋魔法',       desc: '單體水屬性小傷（攻擊力×0.2・無視防禦）', price: 100 },
+    { key: 'pocketFire',     name: '🔥 火口袋魔法',       desc: '單體火屬性小傷（攻擊力×0.2・無視防禦）', price: 100 },
+    { key: 'pocketGrass',    name: '🌿 草口袋魔法',       desc: '單體草屬性小傷（攻擊力×0.2・無視防禦）', price: 100 },
+    { key: 'pocketLight',    name: '✨ 光口袋魔法',       desc: '單體光屬性小傷（攻擊力×0.2・無視防禦）', price: 100 },
+    { key: 'pocketDark',     name: '🌑 暗口袋魔法',       desc: '單體暗屬性小傷（攻擊力×0.2・無視防禦）', price: 100 },
+    { key: 'pocketAoeWater', name: '💧 水全體口袋魔法',   desc: '全體水屬性小傷（攻擊力×0.2・無視防禦）', price: 250 },
+    { key: 'pocketAoeFire',  name: '🔥 火全體口袋魔法',   desc: '全體火屬性小傷（攻擊力×0.2・無視防禦）', price: 250 },
+    { key: 'pocketAoeGrass', name: '🌿 草全體口袋魔法',   desc: '全體草屬性小傷（攻擊力×0.2・無視防禦）', price: 250 },
+    { key: 'pocketAoeLight', name: '✨ 光全體口袋魔法',   desc: '全體光屬性小傷（攻擊力×0.2・無視防禦）', price: 250 },
+    { key: 'pocketAoeDark',  name: '🌑 暗全體口袋魔法',   desc: '全體暗屬性小傷（攻擊力×0.2・無視防禦）', price: 250 }
+  ];
+
+  const isMagic = (category === 'magic');
+  const catalog = isMagic ? magicCatalog : potionsCatalog;
   const rows = catalog.map(it => {
     const owned = (G.items && G.items[it.key]) || 0;
     return `
@@ -838,12 +876,22 @@ function openPotionShopModal(npc) {
           <input type="number" min="1" max="99" value="1" id="townQty_${it.key}" aria-label="${it.name} 購買數量"
             oninput="updateTownPotPrice('${it.key}', ${it.price})"
             style="width:58px;padding:4px 6px;font-size:14px;text-align:center;background:#21150e;color:#f7ebd8;border:1.5px solid #96682b;border-radius:6px;">
-          <button type="button" class="dg-btn" id="townBuy_${it.key}" onclick="buyTownPotion('${it.key}', ${it.price}, '${it.name}')">💰 ${it.price}</button>
+          <button type="button" class="dg-btn" id="townBuy_${it.key}" onclick="buyTownPotion('${it.key}', ${it.price}, '${it.name}', '${category}')">💰 ${it.price}</button>
         </div>
       </div>`;
   }).join('');
 
-  showTownModal(renderNpcHeader(npc, `<br>目前金幣：<strong>💰 ${G.gold || 0}</strong>（可輸入數量 1～99 批量購買）`) + rows);
+  const trapNote = isMagic
+    ? `<div style="font-size:11px;color:#cbbba0;margin-top:6px;padding:6px 8px;border:1px dashed #78552a;border-radius:6px;">🪤 <strong>陷阱道具專區</strong>：預留欄位，後續更新開放販售！</div>`
+    : '';
+  const navHtml = `
+    <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px;">
+      <button type="button" class="dg-btn" onclick="openPotionShopModal(null, 'hub')">← 返回分類</button>
+      <button type="button" class="skill-tab ${!isMagic?'active':''}" onclick="openPotionShopModal(null, 'potions')">🧪 藥水與強化</button>
+      <button type="button" class="skill-tab ${isMagic?'active':''}" onclick="openPotionShopModal(null, 'magic')">🪄 攻擊魔導具</button>
+    </div>`;
+
+  showTownModal(renderNpcHeader(alchNpc, `<br>目前金幣：<strong>💰 ${G.gold || 0}</strong>（可輸入數量 1～99 批量購買）`) + navHtml + rows + trapNote);
 }
 
 function getClampedQty(rawVal) {
@@ -863,7 +911,7 @@ function updateTownPotPrice(key, price) {
   btn.disabled = (G.gold || 0) < total;
 }
 
-function buyTownPotion(key, price, label = '') {
+function buyTownPotion(key, price, label = '', category = 'potions') {
   const inp = document.getElementById('townQty_' + key);
   const qty = getClampedQty(inp ? inp.value : 1);
   const total = price * qty;
@@ -879,7 +927,7 @@ function buyTownPotion(key, price, label = '') {
   if (typeof persist === 'function') persist();
   if (typeof updateTopHud === 'function') updateTopHud();
   if (typeof showToast === 'function') showToast(`🛒 已購買 ${label || key} ×${qty}（花費 💰${total}）`);
-  openPotionShopModal(TOWN_NPCS.find(n => n.id === 'npc_alchemist'));
+  openPotionShopModal(TOWN_NPCS.find(n => n.id === 'npc_alchemist'), category);
 }
 
 // --- 支線任務列表渲染 ---
@@ -1173,53 +1221,77 @@ if (btnExit) btnExit.onclick = (e) => { e.stopPropagation(); exitTownToWorld(); 
     if ($('btnTownInteract')) $('btnTownInteract').onclick = () => triggerTownInteract();
     if ($('btnTownRun'))      $('btnTownRun').onclick = () => { if (TW) { TW.player.running = !TW.player.running; updateTownHud(); } };
 
-// 城鎮虛擬十字鍵（統一與地下城相同的操作手感）
+// 城鎮虛擬類比搖桿（與大地圖、地下城統一規格，含防長按複製與指標鎖定防誤觸）
     const zone = $('townJoystickZone');
     if (zone) {
-      const btns = Array.from(zone.querySelectorAll('.dpad-btn'));
-      const dirVec = {
-        up:    { dx: 0,  dy: -1 },
-        down:  { dx: 0,  dy: 1  },
-        left:  { dx: -1, dy: 0  },
-        right: { dx: 1,  dy: 0  }
-      };
-      let activeDir = null;
+      const base = zone.querySelector('.vjoy-base');
+      const knob = zone.querySelector('.vjoy-knob');
+      if (base && knob) {
+        let activePointerId = null;
 
-      const applyDir = (dir) => {
-        activeDir = dir;
-        btns.forEach(b => b.classList.toggle('active', b.dataset.dir === dir));
-        if (dir && dirVec[dir]) {
-          townJoy.active = true;
-          townJoy.dx = dirVec[dir].dx;
-          townJoy.dy = dirVec[dir].dy;
-        } else {
+        const resetStick = () => {
+          activePointerId = null;
+          base.classList.remove('dragging');
+          knob.style.transform = 'translate3d(0, 0, 0)';
           townJoy.active = false;
           townJoy.dx = 0;
           townJoy.dy = 0;
-        }
-      };
-      const resetDir = () => applyDir(null);
+        };
 
-      btns.forEach(btn => {
-        btn.addEventListener('pointerdown', (e) => {
+        const updateStick = (clientX, clientY) => {
+          const rect = base.getBoundingClientRect();
+          const cx = rect.left + rect.width / 2;
+          const cy = rect.top + rect.height / 2;
+          const maxDist = Math.max(18, rect.width * 0.34);
+          let dx = clientX - cx;
+          let dy = clientY - cy;
+          const dist = Math.hypot(dx, dy);
+          if (dist > maxDist) {
+            dx = (dx / dist) * maxDist;
+            dy = (dy / dist) * maxDist;
+          }
+          knob.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`;
+          const normX = dx / maxDist;
+          const normY = dy / maxDist;
+          if (Math.hypot(normX, normY) < 0.10) {
+            townJoy.active = false;
+            townJoy.dx = 0;
+            townJoy.dy = 0;
+          } else {
+            townJoy.active = true;
+            townJoy.dx = normX;
+            townJoy.dy = normY;
+          }
+        };
+
+        base.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); });
+        base.addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); }, { passive: false });
+        base.addEventListener('touchmove', (e) => { e.preventDefault(); e.stopPropagation(); }, { passive: false });
+
+        base.addEventListener('pointerdown', (e) => {
           e.preventDefault();
           e.stopPropagation();
-          try { btn.setPointerCapture(e.pointerId); } catch {}
-          applyDir(btn.dataset.dir);
+          if (activePointerId !== null) return;
+          activePointerId = e.pointerId;
+          base.classList.add('dragging');
+          try { base.setPointerCapture(e.pointerId); } catch {}
+          updateStick(e.clientX, e.clientY);
         });
-        btn.addEventListener('pointermove', (e) => {
-          if (!activeDir) return;
-          const el = document.elementFromPoint(e.clientX, e.clientY);
-          const hit = el && el.closest ? el.closest('.dpad-btn') : null;
-          if (hit && hit.dataset.dir !== activeDir) {
-            applyDir(hit.dataset.dir);
-          }
+        base.addEventListener('pointermove', (e) => {
+          if (activePointerId !== e.pointerId) return;
+          e.preventDefault();
+          e.stopPropagation();
+          updateStick(e.clientX, e.clientY);
         });
-        btn.addEventListener('pointerup', resetDir);
-        btn.addEventListener('pointercancel', resetDir);
-        btn.addEventListener('lostpointercapture', resetDir);
-      });
-      window.addEventListener('blur', resetDir);
+        const endStick = (e) => {
+          if (activePointerId !== null && e && e.pointerId !== undefined && e.pointerId !== activePointerId) return;
+          resetStick();
+        };
+        base.addEventListener('pointerup', endStick);
+        base.addEventListener('pointercancel', endStick);
+        base.addEventListener('lostpointercapture', endStick);
+        window.addEventListener('blur', resetStick);
+      }
     }
   });
 })();
