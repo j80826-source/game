@@ -285,6 +285,26 @@
     const drawH = Math.round(32 * (scale || 1));
     const d = (dir === 'up' || dir === 'left' || dir === 'right') ? dir : 'down';
 
+    // 與主角 drawHeroSprite 完全相同的腳底影子（在貼圖繪製前畫於底層，避免被接管函式跳過）
+    // 史萊姆 4 向貼圖底部有約 19% 透明留白，影子需上移貼合史萊姆底部，避免看起來浮空
+    const drawShadow = () => {
+      const intMul = Math.max(1, Math.round(scale || 1));
+      const slimeLift = (comp.species === 'slime') ? Math.round(drawH * 0.16) : 0;
+      const footY = Math.round(y) + drawH - 2 * intMul - slimeLift;
+      ctx.save();
+      ctx.fillStyle = 'rgba(0,0,0,0.34)';
+      ctx.beginPath();
+      ctx.ellipse(
+        Math.round(x + drawW * 0.5),
+        Math.round(footY),
+        Math.round(drawW * 0.34),
+        Math.max(2, Math.round(drawH * 0.08)),
+        0, 0, Math.PI * 2
+      );
+      ctx.fill();
+      ctx.restore();
+    };
+
     // 1. 優先使用專屬 4 向地圖跟隨圖（僅限地圖移動，不影響圖鑑與戰鬥）
     const dirInfo = getOverworld4DirInfo(comp);
     if (dirInfo) {
@@ -298,6 +318,7 @@
         const fit = Math.min(drawW / cellW, drawH / cellH);
         const dw = Math.round(cellW * fit);
         const dh = Math.round(cellH * fit);
+        drawShadow();
         ctx.save();
         ctx.imageSmoothingEnabled = false;
         ctx.drawImage(
@@ -318,6 +339,7 @@
     const rec = loadImage(info.url);
     if (!rec || !rec.ready || rec.failed) return false;
 
+    drawShadow();
     ctx.save();
     ctx.imageSmoothingEnabled = false;
 

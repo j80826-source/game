@@ -355,7 +355,7 @@ function showGachaResultModal(results, title, skipCutscene = false) {
     </div>
   `);
   startSgModalSpriteAnim('.gacha-comp-cvs');
-  $('mClose').onclick = $('btnBackShop').onclick = () => openShopModal('gacha');
+  $('mClose').onclick = $('btnBackShop').onclick = () => { if (typeof openGuildGachaModal === 'function') openGuildGachaModal(); else closeModal(); };
   $('btnGoComp').onclick = () => openCompModal();
 }
 
@@ -379,7 +379,7 @@ function launchTenPullQuiz(semKey) {
       <div id="tqOpts"></div>
       <div id="tqRes" style="display:none;margin-top:8px;" class="card-item"></div>
     `);
-    $('mAbort').onclick = () => openShopModal('gacha');
+    $('mAbort').onclick = () => { if (typeof openGuildGachaModal === 'function') openGuildGachaModal(); else closeModal(); };
     q.opts.forEach((opt, oi) => {
       const b = document.createElement('button');
       b.type = 'button'; b.className = 'quiz-opt-btn';
@@ -407,7 +407,7 @@ function launchTenPullQuiz(semKey) {
             </div>
           `;
           $('tqRetry').onclick = () => launchTenPullQuiz(semKey);
-          $('tqBack').onclick = () => openShopModal('gacha');
+          $('tqBack').onclick = () => { if (typeof openGuildGachaModal === 'function') openGuildGachaModal(); else closeModal(); };
           return;
         }
 
@@ -423,7 +423,7 @@ function launchTenPullQuiz(semKey) {
             </div>
           `;
           $('tqRetry').onclick = () => launchTenPullQuiz(semKey);
-          $('tqBack').onclick = () => openShopModal('gacha');
+          $('tqBack').onclick = () => { if (typeof openGuildGachaModal === 'function') openGuildGachaModal(); else closeModal(); };
           return;
         }
 

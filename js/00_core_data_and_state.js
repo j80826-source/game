@@ -2580,6 +2580,8 @@ function generateWeapon(lv, rarity = '精良') {
   };
 }
 
+const MAX_FORGE_LV = 5;
+
 function getWeaponUpgradeCost(w) {
   const rarIdx = Math.max(0, RARITIES.findIndex(r => r.name === w.rarity || r.id === w.rarity));
   const baseByRarity = 2 * Math.pow(2, rarIdx); // 等比數列公比 2：普通2、精良4、稀有8、史詩16、傳說32
@@ -2771,7 +2773,11 @@ function migrateSave(raw) {
   merged.schemaVersion = SCHEMA_VERSION;
   merged.account.cloudUrl = DEFAULT_CLOUD_URL;
   if (!Array.isArray(merged.weapons) || merged.weapons.length === 0) merged.weapons = base.weapons;
-  merged.weapons = merged.weapons.map(w => ({ style: 'sword', effect: 'none', upgLv: 0, ...w }));
+  merged.weapons = merged.weapons.map(w => {
+    const clampedUpg = Math.min(MAX_FORGE_LV, Math.max(0, w.upgLv || 0));
+    return { style: 'sword', effect: 'none', ...w, upgLv: clampedUpg };
+  });
+  merged.armorLv = Math.min(MAX_FORGE_LV, Math.max(1, merged.armorLv || 1));
   if (merged.equippedWeaponId !== null && !merged.weapons.find(w => w.id === merged.equippedWeaponId)) merged.equippedWeaponId = merged.weapons[0].id;
   if (!Array.isArray(merged.armors) || merged.armors.length === 0) merged.armors = base.armors;
   if (!merged.armors.find(a => a.id === merged.equippedArmorId)) merged.equippedArmorId = merged.armors[0].id;

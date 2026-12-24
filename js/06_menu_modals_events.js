@@ -793,10 +793,10 @@ function openCharModal() {
       <div class="card-item">
         <strong>🛡️ 防具碎片強化</strong><br>
         武器碎片：${G.shards.weapon}｜裝備碎片：${G.shards.armor}<br>
-        目前防具等級：Lv.${G.armorLv}<br>
-        <div style="font-size:11px;color:var(--muted);margin-top:4px;">※ 武器鍛造強化請至「🎒 背包」；武器碎片抽卡請至「🏪 商店」</div>
+        目前防具等級：Lv.${Math.min(5, G.armorLv || 1)} / 5<br>
+        <div style="font-size:11px;color:var(--muted);margin-top:4px;">※ 武器鍛造強化最高 +5級；防具強化最高 Lv.5</div>
         <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap;">
-          <button class="dg-btn" id="btnUpgArm">🛡️ 強化防具(3裝備碎片)</button>
+          <button class="dg-btn" id="btnUpgArm" ${(G.armorLv || 1) >= 5 ? 'disabled' : ''}>${(G.armorLv || 1) >= 5 ? '✅ 已達上限 (Lv.5)' : '🛡️ 強化防具(3裝備碎片)'}</button>
         </div>
       </div>
     </div>
@@ -833,9 +833,12 @@ function openCharModal() {
   $('mClose').onclick = closeModal;
   if ($('btnUseJobChangerChar')) $('btnUseJobChangerChar').onclick = () => { AudioSys.sfxClick(); openJobChangerModal(); };
   $('btnUpgArm').onclick = () => {
+    const maxForgeLv = (typeof MAX_FORGE_LV !== 'undefined') ? MAX_FORGE_LV : 5;
+    if ((G.armorLv || 1) >= maxForgeLv) return showToast(`✅ 防具已達最高鍛造上限 (Lv.${maxForgeLv})！`);
     if (G.shards.armor < 3) return showToast('裝備碎片不足（需要 3 個）');
-    G.shards.armor -= 3; G.armorLv++;
-    AudioSys.sfxChest(); persist(); showToast(`🛡️ 防具強化至 Lv.${G.armorLv}！`); openCharModal();
+    G.shards.armor -= 3;
+    G.armorLv = Math.min(maxForgeLv, (G.armorLv || 1) + 1);
+    AudioSys.sfxChest(); persist(); showToast(`🛡️ 防具強化至 Lv.${G.armorLv}/${maxForgeLv}！`); openCharModal();
   };
   document.querySelectorAll('.eq-wep-btn').forEach(b => b.onclick = () => {
     const tw = G.weapons.find(x => x.id === b.dataset.id);
@@ -885,8 +888,48 @@ function openCharModal() {
   });
 }
 
+function equipCompareArrow(candidateVal, equippedVal) {
+  const diff = (Number(candidateVal) || 0) - (Number(equippedVal) || 0);
+  if (diff > 0) {
+    return `<span title="比目前裝備高 +${diff}" style="display:inline-flex;align-items:center;gap:2px;color:#4ade80;font-weight:800;margin-left:5px;font-size:11px;vertical-align:middle;"><svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true"><polygon points="6,1 11,9 8,9 8,11 4,11 4,9 1,9" fill="#4ade80"/></svg>+${diff}</span>`;
+  }
+  if (diff < 0) {
+    return `<span title="比目前裝備低 ${diff}" style="display:inline-flex;align-items:center;gap:2px;color:#f87171;font-weight:800;margin-left:5px;font-size:11px;vertical-align:middle;"><svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true"><polygon points="6,11 11,3 8,3 8,1 4,1 4,3 1,3" fill="#f87171"/></svg>${diff}</span>`;
+  }
+  return '';
+}
+
+function confirmDiscardEquip({ title, detailHtml, returnTab, onConfirm }) {
+  openModal(`
+    <div class="modal-header">
+      <h2>⚠️ ${title}</h2>
+      <button class="close-btn" id="mClose">✕</button>
+    </div>
+    <div class="card-item" style="margin-bottom:10px;font-size:13px;line-height:1.55;border-color:#ff6b78;background:#2f1720;">
+      ${detailHtml}
+    </div>
+    <div style="font-size:11px;color:var(--muted);margin-bottom:12px;">
+      ※ 丟棄後<strong>無法復原</strong>，且不會獲得金幣（若想換金幣，請改至商店「裝備售出」）。
+    </div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;">
+      <button class="btn" id="btnCancelDiscard">取消</button>
+      <button class="btn btn-danger" id="btnConfirmDiscard">🗑️ 確定丟棄</button>
+    </div>
+  `);
+  $('mClose').onclick = $('btnCancelDiscard').onclick = () => {
+    AudioSys.sfxClick();
+    openBagModal(returnTab);
+  };
+  $('btnConfirmDiscard').onclick = () => {
+    onConfirm();
+    openBagModal(returnTab);
+  };
+}
+
 /* Backpack Modal (Usable anytime in Dungeon or World: Potions, Weapons, Armors, 3 Accessory Slots) */
-function openBagModal(activeTab = 'items') {
+function openBagModal(activeTab = 'items', preserveScroll = false) {
+  const prevCardScroll = (preserveScroll && $('modalCard')) ? $('modalCard').scrollTop : 0;
+  const prevBodyScroll = (preserveScroll && $('bagContent')) ? $('bagContent').scrollTop : 0;
   const wep = getWeapon();
   const arm = getArmor();
   const mhp = maxHpForLv(G.level), mmp = maxMpForLv(G.level);
@@ -1004,20 +1047,30 @@ function openBagModal(activeTab = 'items') {
       const blockReason = getWeaponEquipBlockReason(w);
       const canEq = !blockReason;
       const isEq = w.id === wep.id;
-      return `<div class="card-item ${isEq?'selected':''}" style="display:flex;gap:8px;align-items:flex-start;opacity:${canEq?1:0.72};">
-        ${!isEq ? `<input type="checkbox" class="bag-wep-chk" data-id="${w.id}" data-rar="${w.rarity}" style="width:18px;height:18px;margin-top:10px;accent-color:#ff6b78;cursor:pointer;flex-shrink:0;">` : ''}
+      const isLocked = !!w.locked;
+      return `<div class="card-item ${isEq?'selected':''}" style="display:flex;gap:8px;align-items:flex-start;opacity:${canEq?1:0.72};${isLocked?'border-color:#f2c94c;':''}">
+        ${(!isEq && !isLocked) ? `<input type="checkbox" class="bag-wep-chk" data-id="${w.id}" data-rar="${w.rarity}" style="width:18px;height:18px;margin-top:10px;accent-color:#ff6b78;cursor:pointer;flex-shrink:0;">` : ''}
         ${equipIconHtml(w, 'weapon', 40)}
         <div style="flex:1;min-width:0;">
-          <div style="font-weight:700;color:${rCol}">${w.name}${uLv > 0 ? ` <span style="color:#ffe066;">+${uLv}</span>` : ''} <span class="badge">${weaponRangeLabel(w)}｜${w.rarity}｜Lv.${w.level}</span></div>
-          <div style="font-size:11px;color:var(--muted);margin:3px 0;">攻+${w.atk}｜${elemById(w.element).icon}${elemById(w.element).name}｜${effLabel(w.effect)}</div>
+          <div style="font-weight:700;color:${rCol}">${isLocked?'🔒 ':''}${w.name}${uLv > 0 ? ` <span style="color:#ffe066;">+${uLv}</span>` : ''} <span class="badge">${weaponRangeLabel(w)}｜${w.rarity}｜Lv.${w.level}</span></div>
+          <div style="font-size:11px;color:var(--muted);margin:3px 0;">攻+${w.atk}${!isEq ? equipCompareArrow(w.atk, wep.atk) : ''}｜${elemById(w.element).icon}${elemById(w.element).name}｜${effLabel(w.effect)}</div>
           <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:4px;">
             <button class="dg-btn bag-eq-wep" data-id="${w.id}" ${(isEq || !canEq)?'disabled':''}>${isEq?'✅ 裝備中':(!canEq?`🔒 ${blockReason}`:'裝備')}</button>
-            <button class="dg-btn bag-upg-wep" data-id="${w.id}" ${G.shards.weapon < uCost ? 'disabled' : ''} style="background:#263c52;border-color:#5dade2;color:#cfeaff;">🔨 鍛造強化 +${uGain}攻 (${uCost}碎片)</button>
-            ${!isEq ? `<button class="dg-btn bag-drop-wep" data-id="${w.id}" style="background:#4a2030;border-color:#ff6b78;color:#ffd0d5;">🗑️ 丟棄</button>` : ''}
+            <button class="dg-btn bag-upg-wep" data-id="${w.id}" ${(uLv >= 5 || G.shards.weapon < uCost) ? 'disabled' : ''} style="background:#263c52;border-color:#5dade2;color:#cfeaff;">${uLv >= 5 ? '✅ 已滿級 (+5)' : `🔨 鍛造強化 +${uGain}攻 (${uCost}碎片)`}</button>
+            <button class="dg-btn bag-lock-wep" data-id="${w.id}" style="${isLocked?'background:#5c4318;border-color:#f2c94c;color:#fff2c2;':'background:#2c2538;border-color:#8a7ab8;color:#e6e0f5;'}">${isLocked?'🔒 已鎖定':'🔓 鎖定'}</button>
+            ${!isEq ? `<button class="dg-btn bag-drop-wep" data-id="${w.id}" ${isLocked?'disabled':''} style="background:#4a2030;border-color:#ff6b78;color:#ffd0d5;">${isLocked?'🔒 已鎖定':'🗑️ 丟棄'}</button>` : ''}
           </div>
         </div>
       </div>`;
     }).join('')}</div>`;
+    body.querySelectorAll('.bag-lock-wep').forEach(b => b.onclick = () => {
+      const tw = G.weapons.find(x => x.id === b.dataset.id);
+      if (!tw) return;
+      tw.locked = !tw.locked;
+      AudioSys.sfxClick(); persist();
+      showToast(tw.locked ? `🔒 已鎖定武器「${tw.name}」（防止販賣與丟棄）` : `🔓 已解除鎖定「${tw.name}」`);
+      openBagModal('weapons', true);
+    });
     body.querySelectorAll('.bag-eq-wep').forEach(b => b.onclick = () => {
       const tw = G.weapons.find(x => x.id === b.dataset.id);
       const reason = getWeaponEquipBlockReason(tw);
@@ -1027,23 +1080,33 @@ function openBagModal(activeTab = 'items') {
     body.querySelectorAll('.bag-drop-wep').forEach(b => b.onclick = () => {
       if (b.dataset.id === G.equippedWeaponId) return showToast('無法丟棄裝備中的武器！');
       const tw = G.weapons.find(x => x.id === b.dataset.id);
-      G.weapons = G.weapons.filter(x => x.id !== b.dataset.id);
-      AudioSys.sfxClick(); persist();
-      showToast(`🗑️ 已丟棄「${tw ? tw.name : '武器'}」（欲換金幣可至商店售出）`);
-      openBagModal('weapons');
+      if (!tw) return;
+      if (tw.locked) return showToast('🔒 此武器已鎖定，請先解鎖後再丟棄！');
+      confirmDiscardEquip({
+        title: '確認丟棄武器',
+        detailHtml: `確定要丟棄武器 <strong style="color:${rarityByName(tw.rarity).color};">「${tw.name}」</strong>（${tw.rarity}｜Lv.${tw.level}｜攻+${tw.atk}）嗎？`,
+        returnTab: 'weapons',
+        onConfirm: () => {
+          G.weapons = G.weapons.filter(x => x.id !== tw.id);
+          AudioSys.sfxClick(); persist();
+          showToast(`🗑️ 已丟棄「${tw.name}」（欲換金幣可至商店售出）`);
+        }
+      });
     });
     body.querySelectorAll('.bag-upg-wep').forEach(b => b.onclick = () => {
       const target = G.weapons.find(x => x.id === b.dataset.id);
       if (!target) return;
+      const maxForgeLv = (typeof MAX_FORGE_LV !== 'undefined') ? MAX_FORGE_LV : 5;
+      if ((target.upgLv || 0) >= maxForgeLv) return showToast(`✅ 「${target.name}」已達最高鍛造上限 (+${maxForgeLv})！`);
       const cost = getWeaponUpgradeCost(target);
       if (G.shards.weapon < cost) return showToast(`武器碎片不足（需要 ${cost} 個）！`);
       const gain = getWeaponUpgradeGain(target);
       G.shards.weapon -= cost;
-      target.upgLv = (target.upgLv || 0) + 1;
+      target.upgLv = Math.min(maxForgeLv, (target.upgLv || 0) + 1);
       target.atk += gain;
       AudioSys.sfxChest(); persist();
-      showToast(`🔨 「${target.name}」強化至 +${target.upgLv}（攻擊力 +${gain}）！`);
-      openBagModal('weapons');
+      showToast(`🔨 「${target.name}」強化至 +${target.upgLv}/${maxForgeLv}（攻擊力 +${gain}）！`);
+      openBagModal('weapons', true);
     });
     const syncWepBatchBtn = () => {
       const chks = [...body.querySelectorAll('.bag-wep-chk:checked')];
@@ -1062,12 +1125,23 @@ function openBagModal(activeTab = 'items') {
       syncWepBatchBtn();
     };
     if ($('btnWepBatchDrop')) $('btnWepBatchDrop').onclick = () => {
-      const ids = [...body.querySelectorAll('.bag-wep-chk:checked')].map(c => c.dataset.id).filter(id => id !== G.equippedWeaponId);
+      const ids = [...body.querySelectorAll('.bag-wep-chk:checked')].map(c => c.dataset.id).filter(id => {
+        const w = G.weapons.find(x => x.id === id);
+        return w && id !== G.equippedWeaponId && !w.locked;
+      });
       if (!ids.length) return;
-      G.weapons = G.weapons.filter(w => !ids.includes(w.id));
-      AudioSys.sfxClick(); persist();
-      showToast(`🗑️ 已批量丟棄 ${ids.length} 把武器！`);
-      openBagModal('weapons');
+      const targets = G.weapons.filter(w => ids.includes(w.id));
+      const preview = targets.slice(0, 6).map(w => `・${w.name}（${w.rarity}）`).join('<br>') + (targets.length > 6 ? `<br>…等共 ${targets.length} 把` : '');
+      confirmDiscardEquip({
+        title: `確認批量丟棄 ${ids.length} 把武器`,
+        detailHtml: `確定要丟棄以下 <strong>${ids.length}</strong> 把武器嗎？<div style="font-size:12px;margin-top:6px;color:#ffd0d5;">${preview}</div>`,
+        returnTab: 'weapons',
+        onConfirm: () => {
+          G.weapons = G.weapons.filter(w => !ids.includes(w.id));
+          AudioSys.sfxClick(); persist();
+          showToast(`🗑️ 已批量丟棄 ${ids.length} 把武器！`);
+        }
+      });
     };
   } else if (activeTab === 'armors') {
     body.innerHTML = `
@@ -1078,19 +1152,29 @@ function openBagModal(activeTab = 'items') {
       <div class="grid-2">${G.armors.map(a => {
       const rCol = rarityByName(a.rarity).color;
       const isEq = a.id === arm.id;
-      return `<div class="card-item ${isEq?'selected':''}" style="display:flex;gap:8px;align-items:flex-start;">
-        ${!isEq ? `<input type="checkbox" class="bag-arm-chk" data-id="${a.id}" style="width:18px;height:18px;margin-top:10px;accent-color:#ff6b78;cursor:pointer;flex-shrink:0;">` : ''}
+      const isLocked = !!a.locked;
+      return `<div class="card-item ${isEq?'selected':''}" style="display:flex;gap:8px;align-items:flex-start;${isLocked?'border-color:#f2c94c;':''}">
+        ${(!isEq && !isLocked) ? `<input type="checkbox" class="bag-arm-chk" data-id="${a.id}" style="width:18px;height:18px;margin-top:10px;accent-color:#ff6b78;cursor:pointer;flex-shrink:0;">` : ''}
         ${equipIconHtml(a, 'armor', 40)}
         <div style="flex:1;min-width:0;">
-          <div style="font-weight:700;color:${rCol}">${a.name} <span class="badge">${a.rarity}</span></div>
-          <div style="font-size:11px;color:var(--muted);margin:3px 0;">防+${a.def}｜${bufLabel(a.defBuff)}</div>
+          <div style="font-weight:700;color:${rCol}">${isLocked?'🔒 ':''}${a.name} <span class="badge">${a.rarity}</span></div>
+          <div style="font-size:11px;color:var(--muted);margin:3px 0;">防+${a.def}${!isEq ? equipCompareArrow(a.def, arm.def) : ''}｜${bufLabel(a.defBuff)}</div>
           <div style="display:flex;gap:5px;flex-wrap:wrap;">
             <button class="dg-btn bag-eq-arm" data-id="${a.id}" ${isEq?'disabled':''}>${isEq?'✅ 穿著中':'換穿'}</button>
-            ${!isEq ? `<button class="dg-btn bag-drop-arm" data-id="${a.id}" style="background:#4a2030;border-color:#ff6b78;color:#ffd0d5;">🗑️ 丟棄</button>` : ''}
+            <button class="dg-btn bag-lock-arm" data-id="${a.id}" style="${isLocked?'background:#5c4318;border-color:#f2c94c;color:#fff2c2;':'background:#2c2538;border-color:#8a7ab8;color:#e6e0f5;'}">${isLocked?'🔒 已鎖定':'🔓 鎖定'}</button>
+            ${!isEq ? `<button class="dg-btn bag-drop-arm" data-id="${a.id}" ${isLocked?'disabled':''} style="background:#4a2030;border-color:#ff6b78;color:#ffd0d5;">${isLocked?'🔒 已鎖定':'🗑️ 丟棄'}</button>` : ''}
           </div>
         </div>
       </div>`;
     }).join('')}</div>`;
+    body.querySelectorAll('.bag-lock-arm').forEach(b => b.onclick = () => {
+      const ta = G.armors.find(x => x.id === b.dataset.id);
+      if (!ta) return;
+      ta.locked = !ta.locked;
+      AudioSys.sfxClick(); persist();
+      showToast(ta.locked ? `🔒 已鎖定防具「${ta.name}」（防止販賣與丟棄）` : `🔓 已解除鎖定「${ta.name}」`);
+      openBagModal('armors', true);
+    });
     const syncArmBatchBtn = () => {
       const chks = [...body.querySelectorAll('.bag-arm-chk:checked')];
       const b = $('btnArmBatchDrop');
@@ -1104,12 +1188,23 @@ function openBagModal(activeTab = 'items') {
       syncArmBatchBtn();
     };
     if ($('btnArmBatchDrop')) $('btnArmBatchDrop').onclick = () => {
-      const ids = [...body.querySelectorAll('.bag-arm-chk:checked')].map(c => c.dataset.id).filter(id => id !== G.equippedArmorId);
+      const ids = [...body.querySelectorAll('.bag-arm-chk:checked')].map(c => c.dataset.id).filter(id => {
+        const a = G.armors.find(x => x.id === id);
+        return a && id !== G.equippedArmorId && !a.locked;
+      });
       if (!ids.length) return;
-      G.armors = G.armors.filter(a => !ids.includes(a.id));
-      AudioSys.sfxClick(); persist();
-      showToast(`🗑️ 已批量丟棄 ${ids.length} 件防具！`);
-      openBagModal('armors');
+      const targets = G.armors.filter(a => ids.includes(a.id));
+      const preview = targets.slice(0, 6).map(a => `・${a.name}（${a.rarity}）`).join('<br>') + (targets.length > 6 ? `<br>…等共 ${targets.length} 件` : '');
+      confirmDiscardEquip({
+        title: `確認批量丟棄 ${ids.length} 件防具`,
+        detailHtml: `確定要丟棄以下 <strong>${ids.length}</strong> 件防具嗎？<div style="font-size:12px;margin-top:6px;color:#ffd0d5;">${preview}</div>`,
+        returnTab: 'armors',
+        onConfirm: () => {
+          G.armors = G.armors.filter(a => !ids.includes(a.id));
+          AudioSys.sfxClick(); persist();
+          showToast(`🗑️ 已批量丟棄 ${ids.length} 件防具！`);
+        }
+      });
     };
     body.querySelectorAll('.bag-eq-arm').forEach(b => b.onclick = () => {
       G.equippedArmorId = b.dataset.id; AudioSys.sfxClick(); persist(); openBagModal('armors');
@@ -1117,10 +1212,18 @@ function openBagModal(activeTab = 'items') {
     body.querySelectorAll('.bag-drop-arm').forEach(b => b.onclick = () => {
       if (b.dataset.id === G.equippedArmorId) return showToast('無法丟棄穿著中的防具！');
       const ta = G.armors.find(x => x.id === b.dataset.id);
-      G.armors = G.armors.filter(x => x.id !== b.dataset.id);
-      AudioSys.sfxClick(); persist();
-      showToast(`🗑️ 已丟棄「${ta ? ta.name : '防具'}」`);
-      openBagModal('armors');
+      if (!ta) return;
+      if (ta.locked) return showToast('🔒 此防具已鎖定，請先解鎖後再丟棄！');
+      confirmDiscardEquip({
+        title: '確認丟棄防具',
+        detailHtml: `確定要丟棄防具 <strong style="color:${rarityByName(ta.rarity).color};">「${ta.name}」</strong>（${ta.rarity}｜防+${ta.def}）嗎？`,
+        returnTab: 'armors',
+        onConfirm: () => {
+          G.armors = G.armors.filter(x => x.id !== ta.id);
+          AudioSys.sfxClick(); persist();
+          showToast(`🗑️ 已丟棄「${ta.name}」`);
+        }
+      });
     });
   } else if (activeTab === 'acc') {
     let pickedAccId = window._pickedAccId || null;
@@ -1158,20 +1261,33 @@ function openBagModal(activeTab = 'items') {
         <div class="grid-2" style="margin-top:8px;">${G.accessories.map(a => {
           const eqIdx = G.equippedAccessories.indexOf(a.id);
           const isPicked = a.id === pickedAccId;
-          return `<div class="card-item acc-pick-card ${isPicked?'selected':''}" data-id="${a.id}" style="cursor:pointer;${isPicked?'border:2px solid #56c2a5;background:#263d3a;':''}">
+          const isLocked = !!a.locked;
+          return `<div class="card-item acc-pick-card ${isPicked?'selected':''}" data-id="${a.id}" style="cursor:pointer;${isPicked?'border:2px solid #56c2a5;background:#263d3a;':(isLocked?'border-color:#f2c94c;':'')}">
             <div style="font-weight:700;color:${rarityByName(a.rarity).color};display:flex;justify-content:space-between;align-items:center;gap:6px;">
               <span style="display:flex;align-items:center;gap:5px;">
-                ${eqIdx < 0 ? `<input type="checkbox" class="bag-acc-chk" data-id="${a.id}" data-rar="${a.rarity}" style="width:17px;height:17px;accent-color:#ff6b78;cursor:pointer;flex-shrink:0;">` : ''}
-                <span>${a.name} <span class="badge">${a.rarity}</span></span>
+                ${(eqIdx < 0 && !isLocked) ? `<input type="checkbox" class="bag-acc-chk" data-id="${a.id}" data-rar="${a.rarity}" style="width:17px;height:17px;accent-color:#ff6b78;cursor:pointer;flex-shrink:0;">` : ''}
+                <span>${isLocked?'🔒 ':''}${a.name} <span class="badge">${a.rarity}</span></span>
               </span>
               ${eqIdx >= 0 ? `<span class="badge" style="background:#1f5c47;color:#a7f3dc;">格${eqIdx+1}裝備中</span>` : (isPicked ? '<span class="badge" style="background:#d99626;color:#171224;">已選取</span>' : '')}
             </div>
             <div style="font-size:11px;color:var(--muted);margin-top:4px;">${a.affixes.map(f=>`${f.label}+${f.val}${f.unit}`).join('｜')}</div>
-            ${eqIdx < 0 ? `<div style="margin-top:5px;"><button class="dg-btn bag-drop-acc" data-id="${a.id}" style="background:#4a2030;border-color:#ff6b78;color:#ffd0d5;font-size:10px;padding:3px 7px;">🗑️ 丟棄</button></div>` : ''}
+            <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:5px;">
+              <button class="dg-btn bag-lock-acc" data-id="${a.id}" style="font-size:10px;padding:3px 7px;${isLocked?'background:#5c4318;border-color:#f2c94c;color:#fff2c2;':'background:#2c2538;border-color:#8a7ab8;color:#e6e0f5;'}">${isLocked?'🔒 已鎖定':'🔓 鎖定'}</button>
+              ${eqIdx < 0 ? `<button class="dg-btn bag-drop-acc" data-id="${a.id}" ${isLocked?'disabled':''} style="background:#4a2030;border-color:#ff6b78;color:#ffd0d5;font-size:10px;padding:3px 7px;">${isLocked?'🔒 已鎖定':'🗑️ 丟棄'}</button>` : ''}
+            </div>
           </div>`;
         }).join('')}</div>`;
 
     body.innerHTML = `${hintHtml}<div class="grid-3">${slotsHtml}</div>${listHtml}`;
+    body.querySelectorAll('.bag-lock-acc').forEach(btn => btn.onclick = (e) => {
+      e.stopPropagation();
+      const ta = G.accessories.find(x => x.id === btn.dataset.id);
+      if (!ta) return;
+      ta.locked = !ta.locked;
+      AudioSys.sfxClick(); persist();
+      showToast(ta.locked ? `🔒 已鎖定裝飾品「${ta.name}」（防止販賣與丟棄）` : `🔓 已解除鎖定「${ta.name}」`);
+      openBagModal('acc', true);
+    });
 
     const syncAccBatchBtn = () => {
       const chks = [...body.querySelectorAll('.bag-acc-chk:checked')];
@@ -1193,24 +1309,44 @@ function openBagModal(activeTab = 'items') {
       syncAccBatchBtn();
     };
     if ($('btnAccBatchDrop')) $('btnAccBatchDrop').onclick = () => {
-      const ids = [...body.querySelectorAll('.bag-acc-chk:checked')].map(c => c.dataset.id).filter(id => !G.equippedAccessories.includes(id));
+      const ids = [...body.querySelectorAll('.bag-acc-chk:checked')].map(c => c.dataset.id).filter(id => {
+        const a = G.accessories.find(x => x.id === id);
+        return a && !G.equippedAccessories.includes(id) && !a.locked;
+      });
       if (!ids.length) return;
-      G.accessories = G.accessories.filter(a => !ids.includes(a.id));
-      if (ids.includes(window._pickedAccId)) window._pickedAccId = null;
-      AudioSys.sfxClick(); persist();
-      showToast(`🗑️ 已批量丟棄 ${ids.length} 件裝飾品！`);
-      openBagModal('acc');
+      const targets = G.accessories.filter(a => ids.includes(a.id));
+      const preview = targets.slice(0, 6).map(a => `・${a.name}（${a.rarity}）`).join('<br>') + (targets.length > 6 ? `<br>…等共 ${targets.length} 件` : '');
+      confirmDiscardEquip({
+        title: `確認批量丟棄 ${ids.length} 件裝飾品`,
+        detailHtml: `確定要丟棄以下 <strong>${ids.length}</strong> 件裝飾品嗎？<div style="font-size:12px;margin-top:6px;color:#ffd0d5;">${preview}</div>`,
+        returnTab: 'acc',
+        onConfirm: () => {
+          G.accessories = G.accessories.filter(a => !ids.includes(a.id));
+          if (ids.includes(window._pickedAccId)) window._pickedAccId = null;
+          AudioSys.sfxClick(); persist();
+          showToast(`🗑️ 已批量丟棄 ${ids.length} 件裝飾品！`);
+        }
+      });
     };
     body.querySelectorAll('.bag-drop-acc').forEach(btn => btn.onclick = (e) => {
       e.stopPropagation();
       const aid = btn.dataset.id;
       if (G.equippedAccessories.includes(aid)) return showToast('請先卸下裝飾品再丟棄！');
       const ta = G.accessories.find(x => x.id === aid);
-      G.accessories = G.accessories.filter(x => x.id !== aid);
-      if (window._pickedAccId === aid) window._pickedAccId = null;
-      AudioSys.sfxClick(); persist();
-      showToast(`🗑️ 已丟棄「${ta ? ta.name : '裝飾品'}」（欲換金幣可至商店售出）`);
-      openBagModal('acc');
+      if (!ta) return;
+      if (ta.locked) return showToast('🔒 此裝飾品已鎖定，請先解鎖後再丟棄！');
+      const affStr = (ta.affixes || []).map(f => `${f.label}+${f.val}${f.unit}`).join('｜');
+      confirmDiscardEquip({
+        title: '確認丟棄裝飾品',
+        detailHtml: `確定要丟棄裝飾品 <strong style="color:${rarityByName(ta.rarity).color};">「${ta.name}」</strong>（${ta.rarity}）嗎？${affStr ? `<div style="font-size:11px;margin-top:4px;color:#f5effa;">詞條：${affStr}</div>` : ''}`,
+        returnTab: 'acc',
+        onConfirm: () => {
+          G.accessories = G.accessories.filter(x => x.id !== aid);
+          if (window._pickedAccId === aid) window._pickedAccId = null;
+          AudioSys.sfxClick(); persist();
+          showToast(`🗑️ 已丟棄「${ta.name}」（欲換金幣可至商店售出）`);
+        }
+      });
     });
     body.querySelectorAll('.acc-pick-card').forEach(el => el.onclick = () => {
       window._pickedAccId = (window._pickedAccId === el.dataset.id) ? null : el.dataset.id;
@@ -1238,52 +1374,89 @@ function openBagModal(activeTab = 'items') {
       }
     });
   }
+  if (preserveScroll) {
+    if ($('bagContent')) $('bagContent').scrollTop = prevBodyScroll;
+    if ($('modalCard')) $('modalCard').scrollTop = prevCardScroll;
+  }
 }
 
 function canUseShop() {
   return MODE === 'world' || MODE === 'town' || (MODE === 'dungeon' && DG && DG.floor === 1);
 }
 
-/* Equipment & Potion Shop Modal (World Map & Dungeon 1F Only; Cute Shopkeeper NPC 蜜莉亞; MP Potion = 2x HP Potion) */
-function openShopModal(tab = 'hub') {
-  if (!canUseShop()) {
-    return showToast('🏪 商店僅限於「大地圖」或「地下城 1F」使用！');
+function openBlacksmithShopModal(tab = 'weapons') {
+  return openShopModal(tab, 'blacksmith');
+}
+
+function openGuildGachaModal() {
+  return openShopModal('gacha', 'guild');
+}
+
+/* Separated Venue Shop Engine:
+   - venue === 'general':    蜜莉亞雜貨鋪（僅藥水／道具，無隨從召喚與武器防具買賣）
+   - venue === 'blacksmith': 布隆鐵匠鋪（武器購買、武器碎片抽卡、防具購買、裝備售出）
+   - venue === 'guild':      公會隨從召喚所（獨立介面，僅負責隨從召喚） */
+function openShopModal(tab = 'potions', venue = 'general') {
+  // 確保舊呼叫不會誤導流至蜜莉亞雜貨鋪
+  if (venue === 'general') {
+    if (tab === 'gacha') return openGuildGachaModal();
+    if (tab === 'weapons' || tab === 'armors' || tab === 'wepGacha' || tab === 'sell') {
+      return openBlacksmithShopModal(tab);
+    }
+    tab = 'potions';
+  }
+  if (venue === 'general' && !canUseShop()) {
+    return showToast('🏪 雜貨鋪僅限於「大地圖」或「地下城 1F」使用！');
   }
   const effLabel = id => (WEAPON_EFFECTS.find(e => e.id === id) || WEAPON_EFFECTS[0]).label;
   const bufLabel = id => (ARMOR_BUFFS.find(b => b.id === id) || ARMOR_BUFFS[0]).label;
-  const greeting = MODE === 'dungeon'
-    ? '「呼～我在地下城一樓入口等你喔！往深層前進前記得先補滿藥水或換上新裝備！」'
-    : '「歡迎光臨蜜莉亞的蒸氣工坊雜貨鋪♪ 請選擇下方四個櫃檯挑選裝備、道具或召喚隨從！」';
-  const gearIcon = (c1 = '#f5d487') => `<svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true" style="flex-shrink:0;"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zm9.4 4.8v-2.6l-2.3-.4a7.4 7.4 0 0 0-.7-1.7l1.3-1.9-1.8-1.8-1.9 1.3a7.4 7.4 0 0 0-1.7-.7L13.3 2.6h-2.6l-.4 2.3a7.4 7.4 0 0 0-1.7.7L6.7 4.3 4.9 6.1 6.2 8a7.4 7.4 0 0 0-.7 1.7l-2.3.4v2.6l2.3.4c.2.6.4 1.2.7 1.7l-1.3 1.9 1.8 1.8 1.9-1.3c.5.3 1.1.5 1.7.7l.4 2.3h2.6l.4-2.3c.6-.2 1.2-.4 1.7-.7l1.9 1.3 1.8-1.8-1.3-1.9c.3-.5.5-1.1.7-1.7l2.3-.4z" fill="${c1}" stroke="#24160e" stroke-width="1.2"/></svg>`;
 
-  const isWepCat = (tab === 'weapons' || tab === 'wepGacha');
-  const isArmCat = (tab === 'armors');
-  const subNavHtml = tab === 'hub' ? '' : `
-    <div style="display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap;align-items:center;">
-      <button class="btn" id="sBtnBackHub" style="padding:5px 10px;font-size:12px;">← 返回商店首頁</button>
-      ${isWepCat ? `
+  let headerTitle = '⚙️ 蜜莉亞的蒸氣工坊雜貨鋪';
+  let bannerHtml = `
+    <img src="${SHOPKEEPER_IMG}" alt="商店老闆娘蜜莉亞" style="width:70px;height:70px;border-radius:10px;border:2px solid var(--accent);object-fit:cover;flex-shrink:0;">
+    <div style="font-size:12px;line-height:1.5;">
+      <div style="font-weight:700;color:#ffe08a;font-size:13px;">🔔 商店老闆娘・蜜莉亞</div>
+      <div style="color:#f5effa;margin-top:2px;">${MODE === 'dungeon' ? '「呼～我在地下城一樓入口等你喔！往深層前進前記得補滿藥水！」' : '「歡迎光臨蜜莉亞的雜貨鋪♪ 這裡專賣冒險藥水與戰鬥強化道具喔！」'}</div>
+    </div>`;
+  let subNavHtml = '';
+
+  if (venue === 'blacksmith') {
+    headerTitle = '⚒️ 蒸氣打鐵舖 — 武器・防具鍛造與收購';
+    bannerHtml = `
+      <div style="width:52px;height:52px;border-radius:10px;border:2px solid #d47a5e;background:#3b1e16;display:flex;align-items:center;justify-content:center;font-size:28px;flex-shrink:0;">⚒️</div>
+      <div style="font-size:12px;line-height:1.5;">
+        <div style="font-weight:700;color:#ffd8a8;font-size:13px;">鐵匠・布隆</div>
+        <div style="color:#f5effa;margin-top:2px;">「武器、防具的買賣、碎片抽卡與收購都在我這搞定！需要強化當前武器也可以回鐵匠鋪主頁。」</div>
+      </div>`;
+    subNavHtml = `
+      <div style="display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap;align-items:center;">
+        <button class="btn" id="sBtnBackSmith" style="padding:5px 10px;font-size:12px;">← 返回鐵匠鋪</button>
         <button class="skill-tab ${tab==='weapons'?'active':''}" id="sTabWep">⚔️ 武器購買</button>
         <button class="skill-tab ${tab==='wepGacha'?'active':''}" id="sTabWepGacha">🎲 武器碎片抽卡</button>
-        <button class="skill-tab" id="sTabSell">💰 裝備售出</button>
-      ` : isArmCat ? `
-        <button class="skill-tab active" id="sTabArm">🛡️ 防具購買</button>
-        <button class="skill-tab" id="sTabSell">💰 裝備售出</button>
-      ` : tab === 'sell' ? `
-        <button class="skill-tab active" id="sTabSell">💰 裝備售出</button>
-      ` : ''}
-    </div>`;
+        <button class="skill-tab ${tab==='armors'?'active':''}" id="sTabArm">🛡️ 防具購買</button>
+        <button class="skill-tab ${tab==='sell'?'active':''}" id="sTabSell">💰 裝備售出</button>
+      </div>`;
+  } else if (venue === 'guild') {
+    headerTitle = '🌟 冒險者公會 — 星界隨從召喚所';
+    bannerHtml = `
+      <div style="width:52px;height:52px;border-radius:10px;border:2px solid #82d0f5;background:#16293d;display:flex;align-items:center;justify-content:center;font-size:28px;flex-shrink:0;">🌟</div>
+      <div style="font-size:12px;line-height:1.5;">
+        <div style="font-weight:700;color:#a8e1ff;font-size:13px;">接待員・艾莉（公會隨從召喚所）</div>
+        <div style="color:#f5effa;margin-top:2px;">「歡迎來到公會獨立的星界召喚所！可使用每日免費額度、召喚券或金幣招募夥伴。」</div>
+      </div>`;
+    subNavHtml = `
+      <div style="display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap;align-items:center;">
+        <button class="btn" id="sBtnBackGuild" style="padding:5px 10px;font-size:12px;">← 返回公會</button>
+      </div>`;
+  }
 
   openModal(`
     <div class="modal-header">
-      <h2>⚙️ 蜜莉亞的蒸氣工坊雜貨鋪</h2>
+      <h2>${headerTitle}</h2>
       <button class="close-btn" id="mClose">✕</button>
     </div>
     <div class="card-item" style="display:flex;align-items:center;gap:12px;margin-bottom:8px;border-color:var(--accent);background:#2e1d13;">
-      <img src="${SHOPKEEPER_IMG}" alt="商店老闆娘蜜莉亞" style="width:70px;height:70px;border-radius:10px;border:2px solid var(--accent);object-fit:cover;flex-shrink:0;">
-      <div style="font-size:12px;line-height:1.5;">
-        <div style="font-weight:700;color:#ffe08a;font-size:13px;">🔔 商店老闆娘・蜜莉亞</div>
-        <div style="color:#f5effa;margin-top:2px;">${greeting}</div>
-      </div>
+      ${bannerHtml}
     </div>
     <div class="card-item" style="margin-bottom:8px;font-size:12px;">
       <svg viewBox="0 0 16 16" width="15" height="15" style="vertical-align:-2px;image-rendering:pixelated;flex-shrink:0;" aria-hidden="true"><rect x="5" y="1" width="6" height="1" fill="#2a1e36"/><rect x="3" y="2" width="2" height="1" fill="#2a1e36"/><rect x="11" y="2" width="2" height="1" fill="#2a1e36"/><rect x="2" y="3" width="1" height="2" fill="#2a1e36"/><rect x="13" y="3" width="1" height="2" fill="#2a1e36"/><rect x="1" y="5" width="1" height="6" fill="#2a1e36"/><rect x="14" y="5" width="1" height="6" fill="#2a1e36"/><rect x="2" y="11" width="1" height="2" fill="#2a1e36"/><rect x="13" y="11" width="1" height="2" fill="#2a1e36"/><rect x="3" y="13" width="2" height="1" fill="#2a1e36"/><rect x="11" y="13" width="2" height="1" fill="#2a1e36"/><rect x="5" y="14" width="6" height="1" fill="#2a1e36"/><rect x="5" y="2" width="6" height="12" fill="#f2b824"/><rect x="3" y="3" width="10" height="10" fill="#f2b824"/><rect x="2" y="5" width="12" height="6" fill="#f2b824"/><rect x="5" y="2" width="5" height="2" fill="#fff3a1"/><rect x="3" y="3" width="3" height="3" fill="#fff3a1"/><rect x="2" y="5" width="2" height="3" fill="#ffe066"/><rect x="5" y="12" width="6" height="2" fill="#b87314"/><rect x="11" y="10" width="2" height="3" fill="#b87314"/><rect x="12" y="6" width="2" height="5" fill="#d48c1c"/><rect x="6" y="4" width="4" height="8" fill="#ffe878"/><rect x="7" y="5" width="2" height="6" fill="#c97d12"/><rect x="7" y="5" width="1" height="4" fill="#fff7c2"/></svg> 金幣：<strong>${G.gold}</strong>｜${RARITIES.map(r => `<span style="color:${r.color};display:inline-flex;align-items:center;gap:2px;">${shardIconHtml(r.id, 15)}${r.name}:${G.shardsByRarity[r.id]||0}</span>`).join(' ')}
@@ -1292,49 +1465,25 @@ function openShopModal(tab = 'hub') {
     <div id="shopBody" style="max-height:260px;overflow-y:auto;"></div>
   `);
   $('mClose').onclick = closeModal;
-  if ($('sBtnBackHub')) $('sBtnBackHub').onclick = () => openShopModal('hub');
-  if ($('sTabWep')) $('sTabWep').onclick = () => openShopModal('weapons');
-  if ($('sTabWepGacha')) $('sTabWepGacha').onclick = () => openShopModal('wepGacha');
-  if ($('sTabArm')) $('sTabArm').onclick = () => openShopModal('armors');
-  if ($('sTabSell')) $('sTabSell').onclick = () => openShopModal('sell');
+  if ($('sBtnBackSmith')) $('sBtnBackSmith').onclick = () => { closeModal(); if (typeof openBlacksmithModal === 'function') openBlacksmithModal(TOWN_NPCS.find(n => n.id === 'npc_smith')); };
+  if ($('sBtnBackGuild')) $('sBtnBackGuild').onclick = () => { closeModal(); if (typeof openGuildModal === 'function') openGuildModal(TOWN_NPCS.find(n => n.id === 'npc_guild')); };
+  if ($('sTabWep')) $('sTabWep').onclick = () => openBlacksmithShopModal('weapons');
+  if ($('sTabWepGacha')) $('sTabWepGacha').onclick = () => openBlacksmithShopModal('wepGacha');
+  if ($('sTabArm')) $('sTabArm').onclick = () => openBlacksmithShopModal('armors');
+  if ($('sTabSell')) $('sTabSell').onclick = () => openBlacksmithShopModal('sell');
 
   const body = $('shopBody');
   if (tab === 'hub') {
-    body.innerHTML = `
-      <div class="shop-hub-grid">
-        <button class="shop-cat-btn cat-weapon" id="hubBtnWeapon" type="button">
-          ${gearIcon('#f5b79c')}
-          <div class="shop-cat-title">⚔️ 武器</div>
-          <div class="shop-cat-sub">購買各級神兵・武器碎片抽卡・裝備售出</div>
-        </button>
-        <button class="shop-cat-btn cat-armor" id="hubBtnArmor" type="button">
-          ${gearIcon('#9cc8f5')}
-          <div class="shop-cat-title">🛡️ 防具</div>
-          <div class="shop-cat-sub">購買職業護甲與披風・防具售出</div>
-        </button>
-        <button class="shop-cat-btn cat-item" id="hubBtnItem" type="button">
-          ${gearIcon('#9ae6bd')}
-          <div class="shop-cat-title">🧰 道具</div>
-          <div class="shop-cat-sub">回復藥水・攻防強化齒輪裝置</div>
-        </button>
-        <button class="shop-cat-btn cat-comp" id="hubBtnComp" type="button">
-          ${gearIcon('#bce8ff')}
-          <div class="shop-cat-title">🌟 隨從</div>
-          <div class="shop-cat-sub">召喚券與金幣抽取異世界夥伴</div>
-        </button>
-      </div>
-    `;
-    $('hubBtnWeapon').onclick = () => { AudioSys.sfxClick(); openShopModal('weapons'); };
-    $('hubBtnArmor').onclick = () => { AudioSys.sfxClick(); openShopModal('armors'); };
-    $('hubBtnItem').onclick = () => { AudioSys.sfxClick(); openShopModal('potions'); };
-    $('hubBtnComp').onclick = () => { AudioSys.sfxClick(); openShopModal('gacha'); };
+    return openShopModal('potions', 'general');
   } else if (tab === 'sell') {
-    const sellWeps = G.weapons.filter(w => w.id !== G.equippedWeaponId);
-    const sellArms = G.armors.filter(a => a.id !== G.equippedArmorId);
-    const sellAccs = G.accessories.filter(a => !G.equippedAccessories.includes(a.id));
+    const sellWeps = G.weapons.filter(w => w.id !== G.equippedWeaponId && !w.locked);
+    const sellArms = G.armors.filter(a => a.id !== G.equippedArmorId && !a.locked);
+    const sellAccs = G.accessories.filter(a => !G.equippedAccessories.includes(a.id) && !a.locked);
+    const lockedCount = G.weapons.filter(w => w.locked).length + G.armors.filter(a => a.locked).length + G.accessories.filter(a => a.locked).length;
     body.innerHTML = `
-      <div class="card-item" style="margin-bottom:8px;border-color:var(--accent);font-size:12px;">
-        <div>💰 <strong>蜜莉亞批量裝備收購</strong>（等差收購價：普通 20｜精良 40｜稀有 60｜史詩 80｜傳說 100 金幣）</div>
+      <div class="card-item" style="margin-bottom:8px;border-color:#d47a5e;font-size:12px;">
+        <div>💰 <strong>布隆鐵匠鋪・批量裝備收購</strong>（等差收購價：普通 20｜精良 40｜稀有 60｜史詩 80｜傳說 100 金幣）</div>
+        ${lockedCount > 0 ? `<div style="font-size:11px;color:#ffe08a;margin-top:3px;">🔒 目前有 <strong>${lockedCount}</strong> 件已鎖定裝備（已自動排除，請先至背包解鎖後才可販售）。</div>` : ''}
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;align-items:center;">
           <button class="dg-btn" id="btnSellSelAll">☑️ 全選全部</button>
           <button class="dg-btn" id="btnSellSelCommon">☑️ 全選普通</button>
@@ -1407,9 +1556,18 @@ function openShopModal(tab = 'hub') {
       let earned = 0, soldCnt = 0;
       chks.forEach(c => {
         const id = c.dataset.id, k = c.dataset.kind;
-        if (k === 'wep' && id !== G.equippedWeaponId) { wepIds.add(id); earned += Number(c.dataset.price||0); soldCnt++; }
-        if (k === 'arm' && id !== G.equippedArmorId) { armIds.add(id); earned += Number(c.dataset.price||0); soldCnt++; }
-        if (k === 'acc' && !G.equippedAccessories.includes(id)) { accIds.add(id); earned += Number(c.dataset.price||0); soldCnt++; }
+        if (k === 'wep') {
+          const w = G.weapons.find(x => x.id === id);
+          if (w && id !== G.equippedWeaponId && !w.locked) { wepIds.add(id); earned += Number(c.dataset.price||0); soldCnt++; }
+        }
+        if (k === 'arm') {
+          const a = G.armors.find(x => x.id === id);
+          if (a && id !== G.equippedArmorId && !a.locked) { armIds.add(id); earned += Number(c.dataset.price||0); soldCnt++; }
+        }
+        if (k === 'acc') {
+          const a = G.accessories.find(x => x.id === id);
+          if (a && !G.equippedAccessories.includes(id) && !a.locked) { accIds.add(id); earned += Number(c.dataset.price||0); soldCnt++; }
+        }
       });
       if (!soldCnt) return;
       G.weapons = G.weapons.filter(w => !wepIds.has(w.id));
@@ -1422,7 +1580,7 @@ function openShopModal(tab = 'hub') {
     };
     body.querySelectorAll('.sell-wep-btn').forEach(b => b.onclick = () => {
       const tw = G.weapons.find(x => x.id === b.dataset.id);
-      if (!tw || tw.id === G.equippedWeaponId) return;
+      if (!tw || tw.id === G.equippedWeaponId || tw.locked) return;
       const price = getWeaponSellPrice(tw);
       G.weapons = G.weapons.filter(x => x.id !== tw.id);
       G.gold += price;
@@ -1432,7 +1590,7 @@ function openShopModal(tab = 'hub') {
     });
     body.querySelectorAll('.sell-arm-btn').forEach(b => b.onclick = () => {
       const ta = G.armors.find(x => x.id === b.dataset.id);
-      if (!ta || ta.id === G.equippedArmorId) return;
+      if (!ta || ta.id === G.equippedArmorId || ta.locked) return;
       const price = getArmorSellPrice(ta);
       G.armors = G.armors.filter(x => x.id !== ta.id);
       G.gold += price;
@@ -1442,7 +1600,7 @@ function openShopModal(tab = 'hub') {
     });
     body.querySelectorAll('.sell-acc-btn').forEach(b => b.onclick = () => {
       const ta = G.accessories.find(x => x.id === b.dataset.id);
-      if (!ta || G.equippedAccessories.includes(ta.id)) return;
+      if (!ta || G.equippedAccessories.includes(ta.id) || ta.locked) return;
       const price = getAccSellPrice(ta);
       G.accessories = G.accessories.filter(x => x.id !== ta.id);
       G.gold += price;
@@ -1599,6 +1757,7 @@ function openShopModal(tab = 'hub') {
       openShopModal('potions');
     });
   } else if (tab === 'weapons') {
+    const curWep = getWeapon();
     body.innerHTML = `<div class="grid-2">${SHOP_WEAPONS.map(w => {
       const locked = G.level < w.reqLv;
       const rar = rarityByName(w.rarity);
@@ -1607,7 +1766,7 @@ function openShopModal(tab = 'hub') {
         ${equipIconHtml(w, 'weapon', 40)}
         <div style="flex:1;min-width:0;">
           <div style="font-weight:700;color:${rar.color}">${w.name} <span class="badge">${w.rarity}｜Lv.${w.reqLv}</span></div>
-          <div style="font-size:11px;color:var(--muted);margin:3px 0;">攻+${w.atk}｜${elemById(w.element).icon}${elemById(w.element).name}｜${effLabel(w.effect)}</div>
+          <div style="font-size:11px;color:var(--muted);margin:3px 0;">攻+${w.atk}${equipCompareArrow(w.atk, curWep.atk)}｜${elemById(w.element).icon}${elemById(w.element).name}｜${effLabel(w.effect)}</div>
           <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:4px;">
             <button class="dg-btn buy-w-gold" data-id="${w.id}" ${locked || G.gold < w.gold ? 'disabled' : ''}><svg viewBox="0 0 16 16" width="15" height="15" style="vertical-align:-2px;image-rendering:pixelated;flex-shrink:0;" aria-hidden="true"><rect x="5" y="1" width="6" height="1" fill="#2a1e36"/><rect x="3" y="2" width="2" height="1" fill="#2a1e36"/><rect x="11" y="2" width="2" height="1" fill="#2a1e36"/><rect x="2" y="3" width="1" height="2" fill="#2a1e36"/><rect x="13" y="3" width="1" height="2" fill="#2a1e36"/><rect x="1" y="5" width="1" height="6" fill="#2a1e36"/><rect x="14" y="5" width="1" height="6" fill="#2a1e36"/><rect x="2" y="11" width="1" height="2" fill="#2a1e36"/><rect x="13" y="11" width="1" height="2" fill="#2a1e36"/><rect x="3" y="13" width="2" height="1" fill="#2a1e36"/><rect x="11" y="13" width="2" height="1" fill="#2a1e36"/><rect x="5" y="14" width="6" height="1" fill="#2a1e36"/><rect x="5" y="2" width="6" height="12" fill="#f2b824"/><rect x="3" y="3" width="10" height="10" fill="#f2b824"/><rect x="2" y="5" width="12" height="6" fill="#f2b824"/><rect x="5" y="2" width="5" height="2" fill="#fff3a1"/><rect x="3" y="3" width="3" height="3" fill="#fff3a1"/><rect x="2" y="5" width="2" height="3" fill="#ffe066"/><rect x="5" y="12" width="6" height="2" fill="#b87314"/><rect x="11" y="10" width="2" height="3" fill="#b87314"/><rect x="12" y="6" width="2" height="5" fill="#d48c1c"/><rect x="6" y="4" width="4" height="8" fill="#ffe878"/><rect x="7" y="5" width="2" height="6" fill="#c97d12"/><rect x="7" y="5" width="1" height="4" fill="#fff7c2"/></svg> ${w.gold}</button>
             <button class="dg-btn buy-w-shard" data-id="${w.id}" ${locked || haveShards < w.shardCost ? 'disabled' : ''} style="display:inline-flex;align-items:center;gap:3px;">${shardIconHtml(rar.id, 14)} ${w.rarity}碎片×${w.shardCost}</button>
@@ -1622,7 +1781,7 @@ function openShopModal(tab = 'hub') {
       if (!reason) G.equippedWeaponId = nw.id;
       AudioSys.sfxWin(); persist();
       showToast(!reason ? `⚔️ 獲得並裝備了「${nw.name}」！` : `⚔️ 獲得「${nw.name}」並收入背包（${reason}）`);
-      openShopModal('hub');
+      openBlacksmithShopModal('weapons');
     };
     body.querySelectorAll('.buy-w-gold').forEach(b => b.onclick = () => {
       const it = SHOP_WEAPONS.find(x => x.id === b.dataset.id);
@@ -1634,6 +1793,7 @@ function openShopModal(tab = 'hub') {
       if (it && (G.shardsByRarity[rid] || 0) >= it.shardCost) { G.shardsByRarity[rid] -= it.shardCost; grantWep(it); }
     });
   } else if (tab === 'armors') {
+    const curArm = getArmor();
     body.innerHTML = `<div class="grid-2">${SHOP_ARMORS.map(a => {
       const locked = G.level < a.reqLv;
       const rar = rarityByName(a.rarity);
@@ -1642,7 +1802,7 @@ function openShopModal(tab = 'hub') {
         ${equipIconHtml(a, 'armor', 40)}
         <div style="flex:1;min-width:0;">
           <div style="font-weight:700;color:${rar.color}">${a.name} <span class="badge">${a.rarity}｜Lv.${a.reqLv}</span></div>
-          <div style="font-size:11px;color:var(--muted);margin:3px 0;">防+${a.def}｜${bufLabel(a.defBuff)}</div>
+          <div style="font-size:11px;color:var(--muted);margin:3px 0;">防+${a.def}${equipCompareArrow(a.def, curArm.def)}｜${bufLabel(a.defBuff)}</div>
           <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:4px;">
             <button class="dg-btn buy-a-gold" data-id="${a.id}" ${locked || G.gold < a.gold ? 'disabled' : ''}><svg viewBox="0 0 16 16" width="15" height="15" style="vertical-align:-2px;image-rendering:pixelated;flex-shrink:0;" aria-hidden="true"><rect x="5" y="1" width="6" height="1" fill="#2a1e36"/><rect x="3" y="2" width="2" height="1" fill="#2a1e36"/><rect x="11" y="2" width="2" height="1" fill="#2a1e36"/><rect x="2" y="3" width="1" height="2" fill="#2a1e36"/><rect x="13" y="3" width="1" height="2" fill="#2a1e36"/><rect x="1" y="5" width="1" height="6" fill="#2a1e36"/><rect x="14" y="5" width="1" height="6" fill="#2a1e36"/><rect x="2" y="11" width="1" height="2" fill="#2a1e36"/><rect x="13" y="11" width="1" height="2" fill="#2a1e36"/><rect x="3" y="13" width="2" height="1" fill="#2a1e36"/><rect x="11" y="13" width="2" height="1" fill="#2a1e36"/><rect x="5" y="14" width="6" height="1" fill="#2a1e36"/><rect x="5" y="2" width="6" height="12" fill="#f2b824"/><rect x="3" y="3" width="10" height="10" fill="#f2b824"/><rect x="2" y="5" width="12" height="6" fill="#f2b824"/><rect x="5" y="2" width="5" height="2" fill="#fff3a1"/><rect x="3" y="3" width="3" height="3" fill="#fff3a1"/><rect x="2" y="5" width="2" height="3" fill="#ffe066"/><rect x="5" y="12" width="6" height="2" fill="#b87314"/><rect x="11" y="10" width="2" height="3" fill="#b87314"/><rect x="12" y="6" width="2" height="5" fill="#d48c1c"/><rect x="6" y="4" width="4" height="8" fill="#ffe878"/><rect x="7" y="5" width="2" height="6" fill="#c97d12"/><rect x="7" y="5" width="1" height="4" fill="#fff7c2"/></svg> ${a.gold}</button>
             <button class="dg-btn buy-a-shard" data-id="${a.id}" ${locked || haveShards < a.shardCost ? 'disabled' : ''} style="display:inline-flex;align-items:center;gap:3px;">${shardIconHtml(rar.id, 14)} ${a.rarity}碎片×${a.shardCost}</button>
@@ -1709,7 +1869,10 @@ function openCompModal(filter = 'owned') {
   startSgModalSpriteAnim('.dex-comp-cvs');
   $('mClose').onclick = closeModal;
   document.querySelectorAll('.comp-flt').forEach(b => b.onclick = () => openCompModal(b.dataset.f));
-  $('btnGoShopGacha').onclick = () => { if (canUseShop()) openShopModal('gacha'); else showToast('🏪 請回到大地圖或地下城 1F 開啟商店召喚！'); };
+  $('btnGoShopGacha').onclick = () => {
+    if (typeof openGuildGachaModal === 'function') openGuildGachaModal();
+    else showToast('🌟 請前往城鎮「冒險者公會」開啟隨從召喚所！');
+  };
   $('btnSummonTicket').onclick = () => {
     if ((G.items.summonTicket || 0) <= 0) return;
     G.items.summonTicket--;
@@ -2167,12 +2330,10 @@ function triggerDungeonInteract() {
         showToast('🏺 打破小陶罐！獲得補給道具「❤️ 回復藥水 ×1」！');
       }
     } else if (roll < 0.90) {
-      const gAdd = 15 + Math.floor(Math.random() * 21);
+      const gAdd = Math.max(5, Math.min(120, 5 + Math.floor(Math.random() * 31)));
       G.gold += gAdd;
       persist();
       showToast(`🏺 打破小陶罐！撿到 ${gAdd} 金幣！`);
-    } else {
-      showToast('🏺 打破小陶罐！裡面空空如也……');
     }
   } else if (it.type === 'key') {
     const ky = it.target;

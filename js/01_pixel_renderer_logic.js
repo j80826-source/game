@@ -2370,9 +2370,18 @@ function drawCompanionSprite(c, x, y, scale, compOrId, tick = 0, dir = 'down') {
   const owFrame = cycle[Math.floor(tick / 12) % 4];
   const d = (dir === 'up' || dir === 'left' || dir === 'right') ? dir : 'down';
 
-  c.fillStyle = 'rgba(20, 14, 34, 0.34)';
+  // 與主角 drawHeroSprite 完全相同的腳底影子（所有隨從與所有貼圖模式統一繪製）
+  const intMul = Math.max(1, Math.round(scale));
+  const footY = y + drawH - 2 * intMul;
+  c.fillStyle = 'rgba(0,0,0,0.34)';
   c.beginPath();
-  c.ellipse(Math.round(x + drawW * 0.5), Math.round(y + drawH * 0.90), Math.round(drawW * 0.32), Math.max(2, Math.round(drawH * 0.08)), 0, 0, Math.PI * 2);
+  c.ellipse(
+    Math.round(x + drawW * 0.5),
+    Math.round(footY),
+    Math.round(drawW * 0.34),
+    Math.max(2, Math.round(drawH * 0.08)),
+    0, 0, Math.PI * 2
+  );
   c.fill();
 
   // 優先直接繪製 FRLG PNG（繞過 _compOw16Cache 舊圖鎖死）

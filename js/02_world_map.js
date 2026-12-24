@@ -924,14 +924,8 @@ function bakeSectorCanvas(sec) {
     }
   }
 
-  // 3. 分區實體大樹與障礙物（使用 hasWorldPropAtTile，視覺與碰撞 100% 同步）
-  for (let ry = 2; ry < WM_SEC_ROWS_TILES - 2; ry++) {
-    for (let rx = 2; rx < WM_SEC_COLS_TILES - 2; rx++) {
-      const tx = baseTx + rx, ty = baseTy + ry;
-      if (!hasWorldPropAtTile(tx, ty)) continue;
-      drawDetailedTreeOrProp(c, (rx + 0.5) * WM_TILE, (ry + 0.5) * WM_TILE, sec.biome);
-    }
-  }
+  // 3. 大樹、石柱與障礙物已改至專屬 Y 排序圖層即時繪製（renderWorldMap），
+  //    確保主角、隨從與怪物經過障礙物後方時可正確被遮蔽。
 
   return cvs;
 }
@@ -1382,14 +1376,8 @@ function triggerWorldInteract() {
         });
       }
       const roll = Math.random();
-      if (roll < 0.45) {
-        const gAdd = 25 + G.level * 3;
-        G.gold += gAdd;
-        showToast(`🔥 燒掉草叢後發現了 💰${gAdd} 金幣！`);
-      } else if (roll < 0.80) {
-        G.items.hpPot = (G.items.hpPot || 0) + 1;
-        showToast('🔥 燒掉草叢後找到 回復藥水 ×1！');
-      } else {
+      // 金幣掉落歸零、碎片掉落率 30%，其餘 70% 無掉落
+      if (roll < 0.30) {
         G.shards.armor = (G.shards.armor || 0) + 1;
         showToast('🔥 燒掉草叢後發現了 裝備碎片 ×1！');
       }
@@ -1451,9 +1439,18 @@ function triggerWorldInteract() {
         });
       }
       const roll = Math.random();
-      if (roll < 0.4) { G.gold += 20 + G.level * 2; showToast(`🏺 打破路邊陶罐，撿到 ${20 + G.level * 2} 金幣！`); }
-      else if (roll < 0.75) { G.shards.armor += 1; showToast('🏺 打破路邊陶罐，獲得 裝備碎片 ×1！'); }
-      else { G.items.mpPot = (G.items.mpPot || 0) + 1; showToast('🏺 打破路邊陶罐，獲得 魔力藥水 ×1！'); }
+      // 總獲得機率下修為 50%（20% 金幣、15% 裝備碎片、15% 魔力藥水、50% 空罐）
+      if (roll < 0.20) {
+        const potGold = Math.max(5, Math.min(120, Math.round(5 + G.level * 1.15)));
+        G.gold += potGold;
+        showToast(`🏺 打破路邊陶罐，撿到 ${potGold} 金幣！`);
+      } else if (roll < 0.35) {
+        G.shards.armor += 1;
+        showToast('🏺 打破路邊陶罐，獲得 裝備碎片 ×1！');
+      } else if (roll < 0.50) {
+        G.items.mpPot = (G.items.mpPot || 0) + 1;
+        showToast('🏺 打破路邊陶罐，獲得 魔力藥水 ×1！');
+      }
     }
     persist();
   }
@@ -1721,7 +1718,30 @@ function renderWorldMap() {
     ctx.fillText(`${isActiveRun ? '📍' : ''}${dg.id}.${dg.name} Lv.${dg.minLv}`, sx, sy - 64);
   }
 
-  // 4. 啟用分區內的可蒐集要素與地下城同款魔物
+  // 4. 專屬 Y 軸深度排序圖層（障礙物：樹／柱子／岩石 + 收集物 + 怪物 + 隨從 + 主角）
+  //    確保任何角色經過樹、柱子或障礙物後方時會正確被遮住，走在前方時正常顯示
+  const worldYSortLayer = [];
+
+  // 4a. 可視範圍內的大樹、石柱與生態障礙物（多掃下方 2 格避免高樹冠突然彈出）
+  const pMinTx = Math.max(0, minVisTx - 1);
+  const pMaxTx = Math.min(WM_GRID_X * WM_SEC_COLS_TILES - 1, maxVisTx + 1);
+  const pMinTy = Math.max(0, minVisTy - 1);
+  const pMaxTy = Math.min(WM_GRID_Y * WM_SEC_ROWS_TILES - 1, maxVisTy + 2);
+  for (let pty = pMinTy; pty <= pMaxTy; pty++) {
+    for (let ptx = pMinTx; ptx <= pMaxTx; ptx++) {
+      if (!hasWorldPropAtTile(ptx, pty)) continue;
+      const propWorldX = (ptx + 0.5) * WM_TILE;
+      const propWorldY = (pty + 0.5) * WM_TILE;
+      const propSec = getSectorAtWorldPos(propWorldX, propWorldY);
+      const propBiome = propSec ? propSec.biome : 'plain';
+      worldYSortLayer.push({
+        y: propWorldY + 6,
+        fn: () => drawDetailedTreeOrProp(ctx, propWorldX + ox, propWorldY + oy, propBiome)
+      });
+    }
+  }
+
+  // 4b. 啟用分區內的可蒐集要素與地下城同款魔物
   for (const sec of WM.activeSectors) {
     const rt = WM.sectorRuntime[sec.id];
     if (!rt) continue;
@@ -1729,8 +1749,10 @@ function renderWorldMap() {
     for (const col of rt.collectibles) {
       const sx = col.x + ox, sy = col.y + oy;
       if (sx < -32 || sx > WM_VIEW_W + 32 || sy < -32 || sy > WM_VIEW_H + 32) continue;
-
-      if (col.type === 'chest') {
+      worldYSortLayer.push({
+        y: col.y + 4,
+        fn: () => {
+          if (col.type === 'chest') {
         const isNear = !!(WM.nearbyInteract && WM.nearbyInteract.target === col);
         const chScale = col.collected ? 1.0 : 1.35;
         // drawChestSprite 內部尺寸：u = scale*0.5，箱體中心在 (x + 8*scale, y + 8.75*scale)
@@ -1797,35 +1819,27 @@ function renderWorldMap() {
             ctx.beginPath(); ctx.arc(sx, sy, 15, 0, Math.PI * 2); ctx.stroke();
           }
         }
-      } else if (col.type === 'bush') {
+      } else if (col.type === 'bush' && !col.collected) {
         const isNear = !!(WM.nearbyInteract && WM.nearbyInteract.target === col);
-        if (col.collected) {
-          // 燒焦後的淡淡灰燼痕跡
-          ctx.fillStyle = 'rgba(46, 40, 38, 0.55)';
-          ctx.beginPath(); ctx.ellipse(sx, sy + 2, 11, 6, 0, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = 'rgba(92, 84, 80, 0.55)';
-          ctx.fillRect(sx - 5, sy, 4, 2); ctx.fillRect(sx + 2, sy + 2, 3, 2);
-        } else {
-          // 立體可燃草叢（深描邊＋3階鮮綠葉簇＋靠近金圈）
-          ctx.fillStyle = 'rgba(18, 12, 30, 0.36)';
-          ctx.beginPath(); ctx.ellipse(sx, sy + 8, 13, 5, 0, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = '#1b1430';
-          ctx.fillRect(sx - 11, sy - 7, 22, 16);
-          ctx.fillRect(sx - 8, sy - 11, 16, 20);
-          ctx.fillStyle = '#1d6b2c';
-          ctx.fillRect(sx - 9, sy - 5, 18, 12);
-          ctx.fillRect(sx - 6, sy - 9, 12, 16);
-          ctx.fillStyle = '#40b336';
-          ctx.fillRect(sx - 8, sy - 6, 15, 9);
-          ctx.fillRect(sx - 5, sy - 9, 10, 11);
-          ctx.fillStyle = '#92f054';
-          ctx.fillRect(sx - 5, sy - 8, 6, 5);
-          ctx.fillRect(sx + 2, sy - 4, 4, 3);
-          if (isNear) {
-            ctx.strokeStyle = '#ff9d2e';
-            ctx.lineWidth = 2;
-            ctx.beginPath(); ctx.arc(sx, sy - 1, 17, 0, Math.PI * 2); ctx.stroke();
-          }
+        // 立體可燃草叢（深描邊＋3階鮮綠葉簇＋靠近金圈）；焚燒／破壞後連同影子一併完全消失
+        ctx.fillStyle = 'rgba(18, 12, 30, 0.36)';
+        ctx.beginPath(); ctx.ellipse(sx, sy + 8, 13, 5, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#1b1430';
+        ctx.fillRect(sx - 11, sy - 7, 22, 16);
+        ctx.fillRect(sx - 8, sy - 11, 16, 20);
+        ctx.fillStyle = '#1d6b2c';
+        ctx.fillRect(sx - 9, sy - 5, 18, 12);
+        ctx.fillRect(sx - 6, sy - 9, 12, 16);
+        ctx.fillStyle = '#40b336';
+        ctx.fillRect(sx - 8, sy - 6, 15, 9);
+        ctx.fillRect(sx - 5, sy - 9, 10, 11);
+        ctx.fillStyle = '#92f054';
+        ctx.fillRect(sx - 5, sy - 8, 6, 5);
+        ctx.fillRect(sx + 2, sy - 4, 4, 3);
+        if (isNear) {
+          ctx.strokeStyle = '#ff9d2e';
+          ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(sx, sy - 1, 17, 0, Math.PI * 2); ctx.stroke();
         }
       } else if (col.type === 'crate' && !col.collected) {
         const isNear = !!(WM.nearbyInteract && WM.nearbyInteract.target === col);
@@ -1881,53 +1895,71 @@ function renderWorldMap() {
           px(ctx, sx - 4, sy - 5 + bob, 8, 10, rarColor);
         }
       }
+        }
+      });
     }
 
     for (const m of rt.monsters) {
       syncWorldMobLevel(m);
       const sx = m.x + ox, sy = m.y + oy;
       if (sx < -40 || sx > WM_VIEW_W + 40 || sy < -40 || sy > WM_VIEW_H + 40) continue;
-      const bob = Math.sin(animTick * 0.12 + m.homeX) * 2;
+      worldYSortLayer.push({
+        y: m.y + 6,
+        fn: () => {
+          const bob = Math.sin(animTick * 0.12 + m.homeX) * 2;
+          if (typeof drawEnemySprite === 'function') {
+            drawEnemySprite(ctx, sx - 16, sy - 22 + bob, 1.35, m.kind, m.tint, false, null, m.dgId, m.dpId);
+          } else {
+            px(ctx, sx - 7, sy - 10 + bob, 14, 14, elemById(m.element).color);
+          }
 
-      if (typeof drawEnemySprite === 'function') {
-        drawEnemySprite(ctx, sx - 16, sy - 22 + bob, 1.35, m.kind, m.tint, false, null, m.dgId, m.dpId);
-      } else {
-        px(ctx, sx - 7, sy - 10 + bob, 14, 14, elemById(m.element).color);
-      }
+          ctx.font = 'bold 10px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = 'rgba(15,10,24,0.82)';
+          ctx.fillRect(sx - 20, sy - 33 + bob, 40, 12);
+          ctx.fillStyle = m.chasing ? '#ff7b85' : '#ffe08a';
+          ctx.fillText(`Lv.${m.lv}`, sx, sy - 24 + bob);
 
-      ctx.font = 'bold 10px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillStyle = 'rgba(15,10,24,0.82)';
-      ctx.fillRect(sx - 20, sy - 33 + bob, 40, 12);
-      ctx.fillStyle = m.chasing ? '#ff7b85' : '#ffe08a';
-      ctx.fillText(`Lv.${m.lv}`, sx, sy - 24 + bob);
-
-      // 追擊中顯示紅色驚嘆號警戒提示
-      if (m.chasing) {
-        ctx.fillStyle = '#ff3848';
-        ctx.beginPath(); ctx.arc(sx, sy - 42 + bob, 7, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 1.5;
-        ctx.stroke();
-        ctx.fillStyle = '#ffffff';
-        ctx.font = 'bold 11px sans-serif';
-        ctx.fillText('!', sx, sy - 38 + bob);
-      }
+          // 追擊中顯示紅色驚嘆號警戒提示
+          if (m.chasing) {
+            ctx.fillStyle = '#ff3848';
+            ctx.beginPath(); ctx.arc(sx, sy - 42 + bob, 7, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 11px sans-serif';
+            ctx.fillText('!', sx, sy - 38 + bob);
+          }
+        }
+      });
     }
+  }
+
+  // 4c. 跟隨隨從與主角加入同一個 Y 軸深度排序圖層
+  const activeComps = (G && Array.isArray(G.activeCompanions)) ? G.activeCompanions.slice(0, 2) : [];
+  activeComps.forEach((cid, idx) => {
+    const pt = WM.trail[Math.min(WM.trail.length - 1, (idx + 1) * 14)] || WM.player;
+    worldYSortLayer.push({
+      y: pt.y + 6,
+      fn: () => drawCompanionSprite(ctx, pt.x + ox - 14, pt.y + oy - 22, 0.9, cid, animTick + idx * 8, pt.dir)
+    });
+  });
+  worldYSortLayer.push({
+    y: WM.player.y + 6,
+    fn: () => drawHeroSprite(ctx, WM.player.x + ox - 15, WM.player.y + oy - 28, 1, G.gender, G.classId, WM.player.frame, null, null, WM.player.dir)
+  });
+
+  // 依腳底 Y 座標由遠到近繪製所有障礙物與角色
+  worldYSortLayer.sort((a, b) => a.y - b.y);
+  for (let i = 0; i < worldYSortLayer.length; i++) {
+    worldYSortLayer[i].fn();
   }
 
   // 5. 陶罐破碎粒子
   for (const pt of WM.potParticles) {
     px(ctx, pt.x + ox, pt.y + oy, pt.sz, pt.sz, pt.col);
   }
-
-  // 6. 跟隨隨從與主角
-  const activeComps = (G && Array.isArray(G.activeCompanions)) ? G.activeCompanions.slice(0, 2) : [];
-  activeComps.forEach((cid, idx) => {
-    const pt = WM.trail[Math.min(WM.trail.length - 1, (idx + 1) * 14)] || WM.player;
-    drawCompanionSprite(ctx, pt.x + ox - 14, pt.y + oy - 22, 0.9, cid, animTick + idx * 8, pt.dir);
-  });
-  drawHeroSprite(ctx, WM.player.x + ox - 15, WM.player.y + oy - 28, 1, G.gender, G.classId, WM.player.frame, null, null, WM.player.dir);
 
   // 7. 氣候粒子
   const curSec = getSectorAtWorldPos(WM.player.x, WM.player.y);

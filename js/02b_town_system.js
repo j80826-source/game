@@ -33,10 +33,15 @@ const TOWN_BUILDING_IMGS = {
 };
 
 const TOWN_BUILDINGS = [
-  { id: 'potion_shop', name: '煉金藥店',   icon: '🧪', x: 46,  y: 36,  w: 152, h: 96, roof: '#2d7a64', wall: '#d8cfb8', doorX: 122, doorY: 132, npcId: 'npc_alchemist' },
-  { id: 'blacksmith',  name: '蒸氣打鐵舖', icon: '⚒️', x: 442, y: 36,  w: 152, h: 96, roof: '#8c3b2b', wall: '#c7b8a3', doorX: 518, doorY: 132, npcId: 'npc_smith' },
-  { id: 'guild',       name: '冒險者公會', icon: '📜', x: 46,  y: 204, w: 156, h: 98, roof: '#3a578c', wall: '#dfd5c0', doorX: 124, doorY: 302, npcId: 'npc_guild' },
-  { id: 'minigame',    name: '科學遊樂場', icon: '🎯', x: 442, y: 204, w: 152, h: 98, roof: '#7a3f8c', wall: '#e2d4c8', doorX: 518, doorY: 302, npcId: 'npc_jester' }
+  // hitbox 僅涵蓋建築「下半部牆基／地基」，屋頂上方可自由走過並被建築自然遮住
+  { id: 'potion_shop', name: '煉金藥店',   icon: '🧪', x: 46,  y: 36,  w: 152, h: 96, roof: '#2d7a64', wall: '#d8cfb8', doorX: 122, doorY: 132, npcId: 'npc_alchemist',
+    baseY: 110, hitbox: { x: 76,  y: 78,  w: 90,  h: 32 } },
+  { id: 'blacksmith',  name: '蒸氣打鐵舖', icon: '⚒️', x: 442, y: 36,  w: 152, h: 96, roof: '#8c3b2b', wall: '#c7b8a3', doorX: 518, doorY: 132, npcId: 'npc_smith',
+    baseY: 113, hitbox: { x: 474, y: 80,  w: 88,  h: 33 } },
+  { id: 'guild',       name: '冒險者公會', icon: '📜', x: 46,  y: 204, w: 156, h: 98, roof: '#3a578c', wall: '#dfd5c0', doorX: 124, doorY: 302, npcId: 'npc_guild',
+    baseY: 295, hitbox: { x: 68,  y: 256, w: 112, h: 39 } },
+  { id: 'minigame',    name: '科學遊樂場', icon: '🎯', x: 442, y: 204, w: 152, h: 98, roof: '#7a3f8c', wall: '#e2d4c8', doorX: 518, doorY: 302, npcId: 'npc_jester',
+    baseY: 283, hitbox: { x: 474, y: 248, w: 87,  h: 35 } }
 ];
 
 const TOWN_NPCS = [
@@ -54,7 +59,14 @@ const TOWN_NPCS = [
     spriteFile: 'npc_blacksmith_bron.png', frames: 1, drawSize: 38,
     crop: { sx: 469, sy: 256, sw: 1195, sh: 1622 },
     greeting: '好武器是活著走出地下城的關鍵！要強化裝備、鍛造抽卡還是接委託？',
-    buildingId: 'blacksmith', questIds: ['q_smith_kill_1', 'q_smith_kill_2']
+    buildingId: 'blacksmith',
+    questIds: [
+      'q_smith_kill_1', 'q_smith_kill_2',
+      'q_smith_fine_slime', 'q_smith_fine_lizard',
+      'q_smith_rare_lizard', 'q_smith_rare_robot',
+      'q_smith_legend_slime', 'q_smith_legend_robot',
+      'q_smith_epic_slime', 'q_smith_epic_lizard', 'q_smith_epic_robot', 'q_smith_epic_elite'
+    ]
   },
   {
     id: 'npc_guild', name: '接待員・艾莉', role: '冒險者公會', icon: '📜',
@@ -88,6 +100,166 @@ const SIDE_QUESTS = {
     title: '深層魔物討伐',
     desc: '在任意地下城累計擊敗 10 隻怪物，協助打造高階武具。',
     type: 'kill', target: 10, reward: { gold: 900, exp: 380 }
+  },
+  // === 鐵匠鋪限定怪物討伐支線（固定詞條・精良以上裝飾品報酬） ===
+  q_smith_fine_slime: {
+    id: 'q_smith_fine_slime', giver: 'npc_smith',
+    title: '精良委託：史萊姆討伐',
+    desc: '討伐 8 隻「史萊姆」（僅限史萊姆種類）。',
+    type: 'kill', targetKind: 'slime', target: 8,
+    reward: {
+      gold: 250, exp: 100,
+      accessory: {
+        name: '見習守衛戒', rarity: '精良', level: 10,
+        affixes: [{ key: 'defPct', label: '防禦力', unit: '%', val: 5 }]
+      }
+    }
+  },
+  q_smith_fine_lizard: {
+    id: 'q_smith_fine_lizard', giver: 'npc_smith',
+    title: '精良委託：蜥蜴人獵殺',
+    desc: '討伐 10 隻「蜥蜴人」（僅限蜥蜴人種類）。',
+    type: 'kill', targetKind: 'lizard', target: 10,
+    reward: {
+      gold: 350, exp: 150,
+      accessory: {
+        name: '尖牙戰士護符', rarity: '精良', level: 15,
+        affixes: [{ key: 'atkPct', label: '攻擊力', unit: '%', val: 5 }]
+      }
+    }
+  },
+  q_smith_rare_lizard: {
+    id: 'q_smith_rare_lizard', giver: 'npc_smith',
+    title: '稀有委託：鱗甲蜥蜴清掃',
+    desc: '討伐 18 隻「蜥蜴人」（僅限蜥蜴人種類）。',
+    type: 'kill', targetKind: 'lizard', target: 18,
+    reward: {
+      gold: 700, exp: 300,
+      accessory: {
+        name: '蒼藍鐵壁徽章', rarity: '稀有', level: 25,
+        affixes: [
+          { key: 'defPct', label: '防禦力', unit: '%', val: 5 },
+          { key: 'hpPct',  label: '最大HP', unit: '%', val: 5 }
+        ]
+      }
+    }
+  },
+  q_smith_rare_robot: {
+    id: 'q_smith_rare_robot', giver: 'npc_smith',
+    title: '稀有委託：失控機甲拆解',
+    desc: '討伐 20 隻「機器人」（僅限機器人種類）。',
+    type: 'kill', targetKind: 'robot', target: 20,
+    reward: {
+      gold: 900, exp: 380,
+      accessory: {
+        name: '精準齒輪懷錶', rarity: '稀有', level: 30,
+        affixes: [
+          { key: 'atkPct',    label: '攻擊力', unit: '%', val: 5 },
+          { key: 'critBonus', label: '爆擊率', unit: '%', val: 5 }
+        ]
+      }
+    }
+  },
+  q_smith_legend_slime: {
+    id: 'q_smith_legend_slime', giver: 'npc_smith',
+    title: '傳說委託：王國黏液大掃除',
+    desc: '討伐 30 隻「史萊姆」（僅限史萊姆種類）。',
+    type: 'kill', targetKind: 'slime', target: 30,
+    reward: {
+      gold: 1500, exp: 650,
+      accessory: {
+        name: '翡翠湧泉項鍊', rarity: '傳說', level: 45,
+        affixes: [
+          { key: 'hpPct', label: '最大HP', unit: '%', val: 9 },
+          { key: 'mpPct', label: '最大MP', unit: '%', val: 9 }
+        ]
+      }
+    }
+  },
+  q_smith_legend_robot: {
+    id: 'q_smith_legend_robot', giver: 'npc_smith',
+    title: '傳說委託：鋼鐵核心獵人',
+    desc: '討伐 35 隻「機器人」（僅限機器人種類）。',
+    type: 'kill', targetKind: 'robot', target: 35,
+    reward: {
+      gold: 1800, exp: 780,
+      accessory: {
+        name: '熔爐破曉之戒', rarity: '傳說', level: 50,
+        affixes: [
+          { key: 'atkPct',    label: '攻擊力', unit: '%', val: 10 },
+          { key: 'critBonus', label: '爆擊率', unit: '%', val: 9 }
+        ]
+      }
+    }
+  },
+  // 史詩級裝飾品任務（4 種，各討伐 50 隻指定怪物）
+  q_smith_epic_slime: {
+    id: 'q_smith_epic_slime', giver: 'npc_smith',
+    title: '史詩委託：史萊姆終結者',
+    desc: '討伐 50 隻「史萊姆」（僅限史萊姆種類）。',
+    type: 'kill', targetKind: 'slime', target: 50,
+    reward: {
+      gold: 3000, exp: 1300,
+      accessory: {
+        name: '星界聖泉耳環', rarity: '史詩', level: 60,
+        affixes: [
+          { key: 'hpPct',  label: '最大HP', unit: '%', val: 10 },
+          { key: 'mpPct',  label: '最大MP', unit: '%', val: 10 },
+          { key: 'defPct', label: '防禦力', unit: '%', val: 9 }
+        ]
+      }
+    }
+  },
+  q_smith_epic_lizard: {
+    id: 'q_smith_epic_lizard', giver: 'npc_smith',
+    title: '史詩委託：龍鱗屠戮者',
+    desc: '討伐 50 隻「蜥蜴人」（僅限蜥蜴人種類）。',
+    type: 'kill', targetKind: 'lizard', target: 50,
+    reward: {
+      gold: 3200, exp: 1400,
+      accessory: {
+        name: '赤炎龍心項鍊', rarity: '史詩', level: 65,
+        affixes: [
+          { key: 'atkPct',    label: '攻擊力', unit: '%', val: 10 },
+          { key: 'critBonus', label: '爆擊率', unit: '%', val: 10 },
+          { key: 'hpPct',     label: '最大HP', unit: '%', val: 9 }
+        ]
+      }
+    }
+  },
+  q_smith_epic_robot: {
+    id: 'q_smith_epic_robot', giver: 'npc_smith',
+    title: '史詩委託：機甲粉碎機',
+    desc: '討伐 50 隻「機器人」（僅限機器人種類）。',
+    type: 'kill', targetKind: 'robot', target: 50,
+    reward: {
+      gold: 3500, exp: 1550,
+      accessory: {
+        name: '永動機甲懷錶', rarity: '史詩', level: 70,
+        affixes: [
+          { key: 'atkPct',    label: '攻擊力', unit: '%', val: 10 },
+          { key: 'defPct',    label: '防禦力', unit: '%', val: 10 },
+          { key: 'critBonus', label: '爆擊率', unit: '%', val: 9 }
+        ]
+      }
+    }
+  },
+  q_smith_epic_elite: {
+    id: 'q_smith_epic_elite', giver: 'npc_smith',
+    title: '史詩委託：霸主獵殺令',
+    desc: '討伐 50 隻「頭目／菁英魔物」（領主、中 Boss 或大 Boss）。',
+    type: 'kill', targetKind: 'elite', target: 50,
+    reward: {
+      gold: 4000, exp: 1800,
+      accessory: {
+        name: '王者星辰徽章', rarity: '史詩', level: 75,
+        affixes: [
+          { key: 'atkPct',    label: '攻擊力', unit: '%', val: 10 },
+          { key: 'atkPct',    label: '攻擊力', unit: '%', val: 9 },
+          { key: 'critBonus', label: '爆擊率', unit: '%', val: 10 }
+        ]
+      }
+    }
   },
   q_guild_quiz_1: {
     id: 'q_guild_quiz_1', giver: 'npc_guild',
@@ -203,13 +375,22 @@ function getNpcQuestMarker(npcId) {
   return null;
 }
 
-function updateQuestProgress(type, amount = 1) {
+function updateQuestProgress(type, amount = 1, meta = null) {
   if (!G) return;
   ensureQuestState();
   let changed = false;
   for (const [qId, prog] of Object.entries(G.quests.active)) {
     const q = SIDE_QUESTS[qId];
     if (!q || q.type !== type || prog >= q.target) continue;
+    // 若任務指定特定怪物種類（q.targetKind），則只累計相符的怪物
+    if (q.targetKind) {
+      if (!meta) continue;
+      if (q.targetKind === 'elite') {
+        if (!meta.isElite) continue;
+      } else if (String(meta.kind || '').toLowerCase() !== q.targetKind) {
+        continue;
+      }
+    }
     G.quests.active[qId] = Math.min(q.target, prog + amount);
     changed = true;
     if (G.quests.active[qId] >= q.target && typeof showToast === 'function') {
@@ -238,11 +419,27 @@ function claimSideQuest(qId) {
   G.gold = (G.gold || 0) + (q.reward.gold || 0);
   if (typeof gainExp === 'function') gainExp(q.reward.exp || 0);
   else G.exp = (G.exp || 0) + (q.reward.exp || 0);
+
+  let accToast = '';
+  if (q.reward.accessory) {
+    if (!Array.isArray(G.accessories)) G.accessories = [];
+    const tpl = q.reward.accessory;
+    const newAcc = {
+      id: 'acc_q_' + qId + '_' + Date.now() + '_' + Math.floor(Math.random() * 9999),
+      name: tpl.name,
+      rarity: tpl.rarity,
+      level: tpl.level || G.level,
+      affixes: tpl.affixes.map(a => ({ ...a }))
+    };
+    G.accessories.push(newAcc);
+    accToast = `、💍「${newAcc.name}」(${newAcc.rarity})`;
+  }
+
   if (typeof AudioSys !== 'undefined') AudioSys.sfxWin();
   if (typeof persist === 'function') persist();
   if (typeof updateTopHud === 'function') updateTopHud();
   if (typeof showToast === 'function') {
-    showToast(`🎉 任務完成！獲得 💰${q.reward.gold} 金幣、✨${q.reward.exp} EXP`);
+    showToast(`🎉 任務完成！獲得 💰${q.reward.gold} 金幣、✨${q.reward.exp} EXP${accToast}`);
   }
   updateTownHud();
 }
@@ -251,10 +448,15 @@ function claimSideQuest(qId) {
    5. 2D 移動、碰撞與城鎮繪製
    ============================================================ */
 function isTownBlocked(nx, ny) {
-  if (nx < 18 || nx > TOWN_W - 18 || ny < 24 || ny > TOWN_H - 14) return true;
-  if (Math.hypot(nx - 320, ny - 178) < 34) return true; // 中央噴水池
+  if (nx < 18 || nx > TOWN_W - 18 || ny < 16 || ny > TOWN_H - 14) return true;
+  // 中央噴水池：涵蓋整座石池與左右兩側範圍，避免角色卡入噴水池或切入左右後方
+  const fdx = (nx - 320) / 40;
+  const fdy = (ny - 182) / 22;
+  if (fdx * fdx + fdy * fdy < 1) return true;
+  // 四棟建築：僅阻擋牆基／地基範圍，讓角色可走過屋頂後方並正確被建物遮蔽
   for (const b of TOWN_BUILDINGS) {
-    if (nx > b.x - 10 && nx < b.x + b.w + 10 && ny > b.y - 6 && ny < b.y + b.h + 6) return true;
+    const hb = b.hitbox || { x: b.x, y: b.y + b.h * 0.5, w: b.w, h: b.h * 0.5 };
+    if (nx > hb.x && nx < hb.x + hb.w && ny > hb.y && ny < hb.y + hb.h) return true;
   }
   return false;
 }
@@ -418,42 +620,49 @@ function renderTown() {
     ctx.strokeStyle = '#73634e'; ctx.lineWidth = 3; ctx.stroke();
   }
 
-  // 2. 中央噴水池貼圖
-  const fntRec = getTownAssetImg('fountain.png');
-  if (fntRec && fntRec.ready && !fntRec.failed) {
-    ctx.drawImage(fntRec.img, 320 - 44, 178 - 44, 88, 88);
-  } else {
-    ctx.fillStyle = '#6c7a89';
-    ctx.beginPath(); ctx.arc(320, 178, 28, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#48b8e0';
-    ctx.beginPath(); ctx.arc(320, 178, 22, 0, Math.PI * 2); ctx.fill();
-  }
-
-  // 3. 正下方出城傳送地毯
+  // 2. 正下方出城傳送地毯（地面層）
   px(ctx, 290, 332, 60, 26, '#c7963e');
   ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#24160b';
   ctx.fillText('▼ 出城', 320, 349);
 
-  // 4. 繪製 4 棟建築貼圖 + 精巧木牌名稱
-  for (const b of TOWN_BUILDINGS) {
-    const bRec = getTownAssetImg(TOWN_BUILDING_IMGS[b.id]);
-    if (bRec && bRec.ready && !bRec.failed) {
-      ctx.drawImage(bRec.img, b.x - 10, b.y - 24, b.w + 20, b.h + 28);
-    } else {
-      px(ctx, b.x, b.y + 34, b.w, b.h - 34, b.wall);
-      px(ctx, b.x - 6, b.y, b.w + 12, 38, b.roof);
-      px(ctx, b.doorX - 13, b.y + b.h - 32, 26, 32, '#5c3a21');
+  // 3. 統一 2.5D Y 軸深度排序圖層：中央噴水池 + 4 棟建築 + NPC + 隨從 + 主角
+  //    主角經過建築／噴水池後方（y < baseY）時會先被繪製而被自然遮住！
+  const drawList = [];
+
+  // 3a. 中央噴水池加入 Y 排序圖層
+  drawList.push({
+    y: 196,
+    fn: () => {
+      const fntRec = getTownAssetImg('fountain.png');
+      if (fntRec && fntRec.ready && !fntRec.failed) {
+        ctx.drawImage(fntRec.img, 320 - 44, 178 - 44, 88, 88);
+      } else {
+        ctx.fillStyle = '#6c7a89';
+        ctx.beginPath(); ctx.arc(320, 178, 28, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#48b8e0';
+        ctx.beginPath(); ctx.arc(320, 178, 22, 0, Math.PI * 2); ctx.fill();
+      }
     }
-    ctx.fillStyle = 'rgba(26, 16, 10, 0.84)';
-    ctx.fillRect(b.x + 22, b.y - 20, b.w - 44, 17);
-    ctx.strokeStyle = '#e5b24c'; ctx.lineWidth = 1.2;
-    ctx.strokeRect(b.x + 22, b.y - 20, b.w - 44, 17);
-    ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff4d2';
-    ctx.fillText(`${b.icon} ${b.name}`, b.x + b.w / 2, b.y - 7);
+  });
+
+  // 3b. 4 棟建築加入 Y 排序圖層（依地基前緣 baseY 排序）
+  for (const b of TOWN_BUILDINGS) {
+    drawList.push({
+      y: b.baseY || (b.y + b.h),
+      fn: () => {
+        const bRec = getTownAssetImg(TOWN_BUILDING_IMGS[b.id]);
+        if (bRec && bRec.ready && !bRec.failed) {
+          ctx.drawImage(bRec.img, b.x - 10, b.y - 24, b.w + 20, b.h + 28);
+        } else {
+          px(ctx, b.x, b.y + 34, b.w, b.h - 34, b.wall);
+          px(ctx, b.x - 6, b.y, b.w + 12, 38, b.roof);
+          px(ctx, b.doorX - 13, b.y + b.h - 32, 26, 32, '#5c3a21');
+        }
+      }
+    });
   }
 
-  // 依 Y 座標排序繪製 NPC、隨從與主角
-  const drawList = [];
+  // 3c. NPC、隨從與主角
   TOWN_NPCS.forEach(npc => drawList.push({ y: npc.y, fn: () => drawTownNpc(ctx, npc, TW.tick) }));
 
   const activeComps = (G && Array.isArray(G.activeCompanions)) ? G.activeCompanions.slice(0, 2) : [];
@@ -482,6 +691,23 @@ function renderTown() {
 
   drawList.sort((a, b) => a.y - b.y);
   drawList.forEach(item => item.fn());
+
+  // 5. 置頂建築招牌名牌（永遠在角色／建築上方，不會被遮住，且靠近時亮金框提示）
+  for (const b of TOWN_BUILDINGS) {
+    const near = Math.hypot(TW.player.x - b.doorX, TW.player.y - b.doorY) < 95;
+    const signW = b.w - 44;
+    const signX = Math.round(b.x + 22);
+    const signY = Math.round(b.y - 20);
+    ctx.fillStyle = near ? 'rgba(38, 24, 12, 0.96)' : 'rgba(26, 16, 10, 0.84)';
+    ctx.fillRect(signX, signY, signW, 17);
+    ctx.strokeStyle = near ? '#ffe066' : '#e5b24c';
+    ctx.lineWidth = near ? 1.8 : 1.2;
+    ctx.strokeRect(signX, signY, signW, 17);
+    ctx.font = 'bold 11px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = near ? '#fff7cf' : '#fff4d2';
+    ctx.fillText(`${b.icon} ${b.name}`, b.x + b.w / 2, signY + 13);
+  }
 
   if (TW.target) {
     ctx.strokeStyle = 'rgba(255, 224, 102, 0.85)'; ctx.lineWidth = 2;
@@ -643,12 +869,20 @@ function renderQuestRowsForNpc(npcId) {
     else if (active) btnHtml = `<span style="font-size:11px;color:#ffe066;">進度 ${prog}/${q.target}</span>`;
     else btnHtml = `<button type="button" class="dg-btn" onclick="acceptSideQuest('${qId}');openTownNpcModal('${npcId}')">📜 接取</button>`;
 
+    const accRewardHtml = q.reward.accessory ? (() => {
+      const a = q.reward.accessory;
+      const rCol = (typeof rarityByName === 'function') ? rarityByName(a.rarity).color : '#ffe08a';
+      const affTxt = a.affixes.map(f => `${f.label}+${f.val}${f.unit}`).join('｜');
+      return `<div style="font-size:10px;color:${rCol};margin-top:2px;">💍 報酬飾品：<strong>${a.name}（${a.rarity}）</strong>｜${affTxt}</div>`;
+    })() : '';
+
     return `
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px;background:rgba(255,255,255,0.05);border:1px solid #78552a;border-radius:8px;margin-bottom:6px;">
         <div>
           <strong style="color:#ffe699;">${q.title}</strong>
           <div style="font-size:11px;color:#cbbba0;">${q.desc}</div>
           <div style="font-size:10px;color:#a8e6cf;">獎勵：💰 ${q.reward.gold} 金幣、✨ ${q.reward.exp} EXP</div>
+          ${accRewardHtml}
         </div>
         <div style="flex-shrink:0;">${btnHtml}</div>
       </div>`;
@@ -660,19 +894,23 @@ function openBlacksmithModal(npc) {
   const wep = (typeof getWeapon === 'function') ? getWeapon() : null;
   const upgCost = (wep && typeof getWeaponUpgradeCost === 'function') ? getWeaponUpgradeCost(wep) * 25 : 150;
   const upgGain = (wep && typeof getWeaponUpgradeGain === 'function') ? getWeaponUpgradeGain(wep) : 3;
-  const shopBtns = (typeof openShopModal === 'function') ? `
-    <button type="button" class="dg-btn" style="background:#6b1d22;border-color:#d47a5e;" onclick="closeTownModal();openShopModal('weapons')">⚔️ 武器商店／鍛造</button>
-    <button type="button" class="dg-btn" style="background:#19345c;border-color:#6b9bd2;" onclick="closeTownModal();openShopModal('armors')">🛡️ 防具商店／鍛造</button>` : '';
+  const shopBtns = (typeof openBlacksmithShopModal === 'function') ? `
+    <button type="button" class="dg-btn" style="background:#6b1d22;border-color:#d47a5e;" onclick="closeTownModal();openBlacksmithShopModal('weapons')">⚔️ 武器購買／抽卡</button>
+    <button type="button" class="dg-btn" style="background:#19345c;border-color:#6b9bd2;" onclick="closeTownModal();openBlacksmithShopModal('armors')">🛡️ 防具購買</button>
+    <button type="button" class="dg-btn" style="background:#5c4318;border-color:#ffd885;color:#fff4cc;" onclick="closeTownModal();openBlacksmithShopModal('sell')">💰 裝備售出</button>` : '';
+
+  const maxForgeLv = (typeof MAX_FORGE_LV !== 'undefined') ? MAX_FORGE_LV : 5;
+  const isWepMaxed = wep && (wep.upgLv || 0) >= maxForgeLv;
 
   showTownModal(`
     ${renderNpcHeader(npc, `<br>目前金幣：<strong>💰 ${G.gold || 0}</strong>`)}
     <div style="padding:10px;background:rgba(180,80,40,0.18);border:1px solid #b86a35;border-radius:8px;margin-bottom:10px;">
       <div style="margin-bottom:6px;">
-        <strong>⚒️ 強化當前武器：</strong>${wep ? `${wep.name} (+${wep.upgLv || 0})｜ATK ${wep.atk}` : '未裝備武器'}
-        <div style="font-size:11px;color:#ffd8a8;">每次強化攻擊力 +${upgGain}</div>
+        <strong>⚒️ 強化當前武器：</strong>${wep ? `${wep.name} (+${wep.upgLv || 0}/${maxForgeLv})｜ATK ${wep.atk}` : '未裝備武器'}
+        <div style="font-size:11px;color:#ffd8a8;">${isWepMaxed ? '✅ 此武器已達最高鍛造上限 (+5級)' : `每次強化攻擊力 +${upgGain}（最高 +${maxForgeLv}級）`}</div>
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;">
-        ${wep ? `<button type="button" class="dg-btn" onclick="forgeUpgradeCurrentWeapon(${upgCost}, ${upgGain})">🔥 強化 (💰${upgCost})</button>` : ''}
+        ${wep ? `<button type="button" class="dg-btn" ${isWepMaxed ? 'disabled' : `onclick="forgeUpgradeCurrentWeapon(${upgCost}, ${upgGain})"`}>${isWepMaxed ? '✅ 已達上限 (+5級)' : `🔥 強化 (💰${upgCost})`}</button>` : ''}
         ${shopBtns}
       </div>
     </div>
@@ -684,18 +922,23 @@ function openBlacksmithModal(npc) {
 function forgeUpgradeCurrentWeapon(cost, gain) {
   const wep = (typeof getWeapon === 'function') ? getWeapon() : null;
   if (!wep) return;
+  const maxForgeLv = (typeof MAX_FORGE_LV !== 'undefined') ? MAX_FORGE_LV : 5;
+  if ((wep.upgLv || 0) >= maxForgeLv) {
+    if (typeof showToast === 'function') showToast(`✅ 「${wep.name}」已達最高鍛造上限 (+${maxForgeLv})！`);
+    return;
+  }
   if ((G.gold || 0) < cost) {
     if (typeof AudioSys !== 'undefined') AudioSys.sfxWrong();
     if (typeof showToast === 'function') showToast('金幣不足，無法強化！');
     return;
   }
   G.gold -= cost;
-  wep.upgLv = (wep.upgLv || 0) + 1;
+  wep.upgLv = Math.min(maxForgeLv, (wep.upgLv || 0) + 1);
   wep.atk = (wep.atk || 5) + gain;
   if (typeof AudioSys !== 'undefined') AudioSys.sfxChest();
   if (typeof persist === 'function') persist();
   if (typeof updateTopHud === 'function') updateTopHud();
-  if (typeof showToast === 'function') showToast(`⚒️ 鍛造成功！${wep.name} 攻擊力 +${gain}！`);
+  if (typeof showToast === 'function') showToast(`⚒️ 鍛造成功！${wep.name} 攻擊力 +${gain}！（+${wep.upgLv}/${maxForgeLv}）`);
   openBlacksmithModal(TOWN_NPCS.find(n => n.id === 'npc_smith'));
 }
 
@@ -703,8 +946,8 @@ function forgeUpgradeCurrentWeapon(cost, gain) {
 const JOB_CHANGER_PRICE = 8000;
 
 function openGuildModal(npc) {
-  const compBtn = (typeof openShopModal === 'function')
-    ? `<button type="button" class="dg-btn" style="background:#2b6e94;border-color:#82d0f5;" onclick="closeTownModal();openShopModal('gacha')">🐾 隨從招募抽卡</button>`
+  const compBtn = (typeof openGuildGachaModal === 'function')
+    ? `<button type="button" class="dg-btn" style="background:#2b6e94;border-color:#82d0f5;" onclick="closeTownModal();openGuildGachaModal()">🌟 星界隨從召喚所</button>`
     : '';
   const jobCnt = (G.items && G.items.jobChanger) || 0;
   const charBtn = (typeof openCharModal === 'function')

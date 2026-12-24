@@ -122,7 +122,24 @@ function startBattle(enemyEntity) {
   const hpFactor = dpSt ? Math.max(0.88, Math.min(1.18, dpSt.hp / (isBig ? 260 : 85))) : 1.0;
   const atkFactor = dpSt ? Math.max(0.88, Math.min(1.18, dpSt.atk / (isBig ? 140 : 75))) : 1.0;
   const defFactor = dpSt ? Math.max(0.88, Math.min(1.18, dpSt.def / (isBig ? 120 : 70))) : 1.0;
-  const eMaxHp = Math.round((24 + baseLv * 11) * hpMult * hpFactor);
+  // 依新傷害公式重新設計三階怪物 HP：
+  // - 基礎怪物（史萊姆）：可被適當武器＋低威力技能 1 擊打倒
+  // - 中等怪物（蜥蜴人）：至少承受 2 下中等威力技能傷害
+  // - 高等怪物（機器人）：至少承受 3 下中等威力技能傷害
+  const kindKey = String(enemyEntity.kind || '').toLowerCase();
+  let eMaxHp;
+  if (isBig) {
+    eMaxHp = Math.round((180 + baseLv * 11.2) * 4.8 * hpFactor);
+  } else if (isMid) {
+    eMaxHp = Math.round((180 + baseLv * 11.2) * 2.8 * hpFactor);
+  } else if (kindKey === 'slime') {
+    eMaxHp = Math.round((15 + baseLv * 3.2) * (isLeader ? 1.12 : 1.0) * hpFactor);
+  } else if (kindKey === 'robot') {
+    eMaxHp = Math.round((265 + baseLv * 16.5) * (isLeader ? 1.2 : 1.0) * hpFactor);
+  } else {
+    // 蜥蜴人等中等怪物
+    eMaxHp = Math.round((180 + baseLv * 11.2) * (isLeader ? 1.2 : 1.0) * hpFactor);
+  }
 
   const elMap = { Fire:'fire', Water:'water', Ice:'water', Grass:'grass', Poison:'grass', Electric:'light', Steel:'light', Earth:'grass', Dark:'dark', Ghost:'dark', Light:'light', Psychic:'light', Dragon:'fire' };
   const weakMap = { fire:'water', water:'grass', grass:'fire', dark:'light', light:'dark' };
@@ -1010,10 +1027,12 @@ function executePlayerSkill(sk) {
       BT.fx.push({ type: 'slash', x: 462, y: 206, color: elemById(wep.element).color, tick: 0, max: 20 });
     }
 
-    // Offensive skill: (Class Melee/Ranged Stat + Weapon Stat + Skill Power)
+    // 主角傷害公式：
+    // - 普通攻擊：(主角攻擊力 + 武器攻擊力) * 0.8
+    // - 技能攻擊：(主角攻擊力 + 武器攻擊力 + 技能威力) * 1
     const isRangedStat = sk.cat === 'magic' || sk.cat === 'tech' || (sk.id === 'normal' && (wep.style === 'staff' || wep.style === 'cannon'));
     const charAtk = isRangedStat ? getPlayerRanged() : getPlayerMelee();
-    const skillPow = sk.id === 'normal' ? wep.level * 2 : sk.power;
+    const isNormalAtk = (sk.id === 'normal');
     const baseAtkBuff = (BT.buffs.atk > 0 ? 1.5 : 1.0) * (BT.buffs.rally > 0 ? 1.35 : 1.0) * (BT.buffs.itemAtk > 0 ? 1.3 : 1.0);
     const isBossTarget = !!(BT.entity && (BT.entity.isBigBoss || BT.entity.isMidBoss));
 
@@ -1024,7 +1043,10 @@ function executePlayerSkill(sk) {
 
     for (let tIdx = 0; tIdx < allTargets.length; tIdx++) {
       const tgt = allTargets[tIdx];
-      let raw = (charAtk + wep.atk + skillPow) * baseAtkBuff;
+      let raw = (isNormalAtk
+        ? (charAtk + wep.atk) * 0.8
+        : (charAtk + wep.atk + (sk.power || 0)) * 1
+      ) * baseAtkBuff;
 
       // 屬性剋制判定（魔法非無屬性，與帶有 fixedElem 的砲師技能皆會觸發）
       let elemTag = '';
@@ -1255,11 +1277,24 @@ function handleBattleWin() {
   if ($('battleWarningBanner')) $('battleWarningBanner').classList.remove('show');
   AudioSys.sfxWin();
   G.stats.battlesWon++;
-  if (typeof updateQuestProgress === 'function') updateQuestProgress('kill', 1);
+  if (typeof updateQuestProgress === 'function') {
+    const mainKind = String((BT.entity && BT.entity.kind) || '').toLowerCase();
+    const mainIsElite = !!(BT.entity && (BT.entity.isBigBoss || BT.entity.isMidBoss || BT.entity.isLeader));
+    updateQuestProgress('kill', 1, { kind: mainKind, isElite: mainIsElite });
+    if (BT.reinforcements && Array.isArray(BT.reinforcements)) {
+      BT.reinforcements.forEach(r => {
+        if (!r) return;
+        updateQuestProgress('kill', 1, { kind: String(r.kind || '').toLowerCase(), isElite: false });
+      });
+    }
+  }
  const isBig = BT.entity.isBigBoss;
   const isMid = BT.entity.isMidBoss;
   const enemyCount = 1 + ((BT.reinforcements && Array.isArray(BT.reinforcements)) ? BT.reinforcements.length : 0);
-  const expGain = Math.round((5 + BT.enemy.lv * 3.6 + BT.enemy.lv * BT.enemy.lv * 0.24) * (isBig ? 3.2 : isMid ? 2.0 : 1.0) * (1 + getAccBonus('expBonus') / 100)) * enemyCount;
+  // 依怪物位階套用經驗倍率（不更動原本標準經驗值公式）：低等(史萊姆) ×0.7、中等(蜥蜴人) ×1.0、高等(機器人) ×1.3
+  const winKind = String((BT.entity && BT.entity.kind) || '').toLowerCase();
+  const tierExpMul = (isBig || isMid) ? 1.0 : (winKind === 'slime' ? 0.7 : (winKind === 'robot' ? 1.3 : 1.0));
+  const expGain = Math.round((5 + BT.enemy.lv * 3.6 + BT.enemy.lv * BT.enemy.lv * 0.24) * (isBig ? 3.2 : isMid ? 2.0 : 1.0) * tierExpMul * (1 + getAccBonus('expBonus') / 100)) * enemyCount;
   const goldGain = Math.round((15 + BT.enemy.lv * 5) * (isBig ? 3.5 : isMid ? 2 : 1.2) * (1 + getAccBonus('goldBonus') / 100)) * enemyCount;
   const shardGain = isBig ? 5 : isMid ? 3 : 1;
   const rar = rarityForDungeonLv(DG.dungeon.minLv, isBig || isMid);
