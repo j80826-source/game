@@ -74,7 +74,11 @@ const TOWN_NPCS = [
     spriteFile: 'npc_guild_ellie.png', frames: 1, drawSize: 36,
     crop: { sx: 600, sy: 386, sw: 848, sh: 1358 },
     greeting: '歡迎回到艾瑟利亞公會！這裡可以領取懸賞委託、招募隨從或免費休憩。',
-    buildingId: 'guild', questIds: ['q_guild_quiz_1', 'q_guild_quiz_2', 'q_guild_minigame_1']
+    buildingId: 'guild',
+    questIds: [
+      'q_guild_quiz_1', 'q_guild_quiz_2', 'q_guild_minigame_1',
+      'q_guild_chest_10', 'q_guild_chest_20', 'q_guild_chest_30'
+    ]
   },
   {
     id: 'npc_jester', name: '機關師・奇奇', role: '科學遊樂場', icon: '🎯',
@@ -164,7 +168,7 @@ const SIDE_QUESTS = {
     id: 'q_smith_legend_slime', giver: 'npc_smith',
     title: '傳說委託：王國黏液大掃除',
     desc: '討伐 30 隻「史萊姆」（僅限史萊姆種類）。',
-    type: 'kill', targetKind: 'slime', target: 30,
+    type: 'kill', targetKind: 'slime', target: 30, minLv: 30,
     reward: {
       gold: 1500, exp: 650,
       accessory: {
@@ -180,7 +184,7 @@ const SIDE_QUESTS = {
     id: 'q_smith_legend_robot', giver: 'npc_smith',
     title: '傳說委託：鋼鐵核心獵人',
     desc: '討伐 35 隻「機器人」（僅限機器人種類）。',
-    type: 'kill', targetKind: 'robot', target: 35,
+    type: 'kill', targetKind: 'robot', target: 35, minLv: 30,
     reward: {
       gold: 1800, exp: 780,
       accessory: {
@@ -197,7 +201,7 @@ const SIDE_QUESTS = {
     id: 'q_smith_epic_slime', giver: 'npc_smith',
     title: '史詩委託：史萊姆終結者',
     desc: '討伐 50 隻「史萊姆」（僅限史萊姆種類）。',
-    type: 'kill', targetKind: 'slime', target: 50,
+    type: 'kill', targetKind: 'slime', target: 50, minLv: 50,
     reward: {
       gold: 3000, exp: 1300,
       accessory: {
@@ -214,7 +218,7 @@ const SIDE_QUESTS = {
     id: 'q_smith_epic_lizard', giver: 'npc_smith',
     title: '史詩委託：龍鱗屠戮者',
     desc: '討伐 50 隻「蜥蜴人」（僅限蜥蜴人種類）。',
-    type: 'kill', targetKind: 'lizard', target: 50,
+    type: 'kill', targetKind: 'lizard', target: 50, minLv: 50,
     reward: {
       gold: 3200, exp: 1400,
       accessory: {
@@ -231,7 +235,7 @@ const SIDE_QUESTS = {
     id: 'q_smith_epic_robot', giver: 'npc_smith',
     title: '史詩委託：機甲粉碎機',
     desc: '討伐 50 隻「機器人」（僅限機器人種類）。',
-    type: 'kill', targetKind: 'robot', target: 50,
+    type: 'kill', targetKind: 'robot', target: 50, minLv: 50,
     reward: {
       gold: 3500, exp: 1550,
       accessory: {
@@ -248,7 +252,7 @@ const SIDE_QUESTS = {
     id: 'q_smith_epic_elite', giver: 'npc_smith',
     title: '史詩委託：霸主獵殺令',
     desc: '討伐 50 隻「頭目／菁英魔物」（領主、中 Boss 或大 Boss）。',
-    type: 'kill', targetKind: 'elite', target: 50,
+    type: 'kill', targetKind: 'elite', target: 50, minLv: 50,
     reward: {
       gold: 4000, exp: 1800,
       accessory: {
@@ -278,6 +282,25 @@ const SIDE_QUESTS = {
     title: '遊樂場搶答新星',
     desc: '在科學遊樂場的 60 秒搶答中完成 1 場挑戰（至少答對 3 題）。',
     type: 'minigame', target: 1, reward: { gold: 450, exp: 200 }
+  },
+  // === 公會地下城寶箱探索支線（大量經驗＋中量金幣） ===
+  q_guild_chest_10: {
+    id: 'q_guild_chest_10', giver: 'npc_guild',
+    title: '寶藏獵人見習',
+    desc: '在任意地下城累計開啟 10 個寶箱。',
+    type: 'chest', target: 10, reward: { gold: 600, exp: 1200 }
+  },
+  q_guild_chest_20: {
+    id: 'q_guild_chest_20', giver: 'npc_guild',
+    title: '寶藏獵人熟手',
+    desc: '在任意地下城累計開啟 20 個寶箱。',
+    type: 'chest', target: 20, reward: { gold: 1200, exp: 2800 }
+  },
+  q_guild_chest_30: {
+    id: 'q_guild_chest_30', giver: 'npc_guild',
+    title: '寶藏獵人大師',
+    desc: '在任意地下城累計開啟 30 個寶箱。',
+    type: 'chest', target: 30, reward: { gold: 2000, exp: 5000 }
   }
 };
 
@@ -402,7 +425,13 @@ function updateQuestProgress(type, amount = 1, meta = null) {
 
 function acceptSideQuest(qId) {
   ensureQuestState();
-  if (G.quests.active[qId] !== undefined || G.quests.completed.includes(qId)) return;
+  const q = SIDE_QUESTS[qId];
+  if (!q || G.quests.active[qId] !== undefined || G.quests.completed.includes(qId)) return;
+  if (q.minLv && (G.level || 1) < q.minLv) {
+    if (typeof AudioSys !== 'undefined') AudioSys.sfxWrong();
+    if (typeof showToast === 'function') showToast(`🔒 等級不足！需要 Lv.${q.minLv} 才能接取「${q.title}」`);
+    return;
+  }
   G.quests.active[qId] = 0;
   if (typeof AudioSys !== 'undefined') AudioSys.sfxClick();
   if (typeof persist === 'function') persist();
@@ -863,10 +892,12 @@ function renderQuestRowsForNpc(npcId) {
     const done = G.quests.completed.includes(qId);
     const active = G.quests.active[qId] !== undefined;
     const prog = active ? G.quests.active[qId] : 0;
+    const lvLocked = !done && !active && !!q.minLv && ((G.level || 1) < q.minLv);
     let btnHtml = '';
     if (done) btnHtml = `<span style="font-size:11px;color:#7ef2c8;font-weight:700;">✅ 已完成</span>`;
     else if (active && prog >= q.target) btnHtml = `<button type="button" class="dg-btn" style="background:#2a6e54;border-color:#7ef2c8;" onclick="claimSideQuest('${qId}');openTownNpcModal('${npcId}')">🎁 領取獎勵</button>`;
     else if (active) btnHtml = `<span style="font-size:11px;color:#ffe066;">進度 ${prog}/${q.target}</span>`;
+    else if (lvLocked) btnHtml = `<button type="button" class="dg-btn" disabled style="opacity:0.65;">🔒 需 Lv.${q.minLv}</button>`;
     else btnHtml = `<button type="button" class="dg-btn" onclick="acceptSideQuest('${qId}');openTownNpcModal('${npcId}')">📜 接取</button>`;
 
     const accRewardHtml = q.reward.accessory ? (() => {
@@ -877,9 +908,9 @@ function renderQuestRowsForNpc(npcId) {
     })() : '';
 
     return `
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px;background:rgba(255,255,255,0.05);border:1px solid #78552a;border-radius:8px;margin-bottom:6px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px;background:rgba(255,255,255,0.05);border:1px solid #78552a;border-radius:8px;margin-bottom:6px;opacity:${lvLocked ? 0.65 : 1};">
         <div>
-          <strong style="color:#ffe699;">${q.title}</strong>
+          <strong style="color:#ffe699;">${q.title}</strong>${q.minLv ? ` <span class="badge" style="font-size:9.5px;margin-left:4px;">需 Lv.${q.minLv}</span>` : ''}
           <div style="font-size:11px;color:#cbbba0;">${q.desc}</div>
           <div style="font-size:10px;color:#a8e6cf;">獎勵：💰 ${q.reward.gold} 金幣、✨ ${q.reward.exp} EXP</div>
           ${accRewardHtml}

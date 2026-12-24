@@ -7,6 +7,7 @@ function openChestModal(ch) {
   if (ch.rare) {
     // Big Boss Rare Chest: Gear level strictly = (4F highest monster lv - 1) = max(1, minLv + 2) to prevent power creep!
     ch.opened = true;
+    if (typeof updateQuestProgress === 'function') updateQuestProgress('chest', 1);
     DG.bossChestOpened = true;
     const cappedGearLv = Math.max(1, DG.dungeon.minLv + 2);
     const isArmorDrop = Math.random() < 0.45;
@@ -72,6 +73,7 @@ function openChestModal(ch) {
       launchSingleQuiz(G.quizSem, (correct) => {
         if (correct) {
           ch.opened = true;
+          if (typeof updateQuestProgress === 'function') updateQuestProgress('chest', 1);
           const dgLv = DG ? DG.dungeon.minLv : G.level;
           const rar = rarityForDungeonLv(dgLv, true);
           const wShards = Math.min(3, 1 + Math.floor(dgLv / 30) + (Math.random() < 0.4 ? 1 : 0));
@@ -129,13 +131,14 @@ function openChestModal(ch) {
       <button class="btn btn-primary" id="btnQuizUpgrade">🧠 答題升級拿碎片</button>
     </div>
   `);
-  $('mClose').onclick = () => { ch.opened = true; grantChestReward(baseReward, false); closeModal(); };
-  $('btnDirectClaim').onclick = () => { ch.opened = true; grantChestReward(baseReward, false); closeModal(); };
+  $('mClose').onclick = () => { ch.opened = true; if (typeof updateQuestProgress === 'function') updateQuestProgress('chest', 1); grantChestReward(baseReward, false); closeModal(); };
+  $('btnDirectClaim').onclick = () => { ch.opened = true; if (typeof updateQuestProgress === 'function') updateQuestProgress('chest', 1); grantChestReward(baseReward, false); closeModal(); };
   $('btnQuizUpgrade').onclick = () => {
     G.quizSem = $('chestSemSelect').value;
     persist();
     launchSingleQuiz(G.quizSem, (correct) => {
       ch.opened = true;
+      if (typeof updateQuestProgress === 'function') updateQuestProgress('chest', 1);
       grantChestReward(baseReward, correct);
     }, '寶箱升級', false);
   };

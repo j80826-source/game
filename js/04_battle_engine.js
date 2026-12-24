@@ -100,6 +100,34 @@ function renderBattleTransition() {
   }
 }
 
+function drawEliteAura(c, cx, cy, rx, ry, tick = 0) {
+  const pulse = 0.5 + 0.5 * Math.sin(tick * 0.14);
+  c.save();
+  // 外層熾紅能量光環
+  c.fillStyle = `rgba(255, 48, 86, ${(0.24 + pulse * 0.20).toFixed(2)})`;
+  c.beginPath();
+  c.ellipse(cx, cy, rx + 4 + pulse * 3, ry + 3 + pulse * 2, 0, 0, Math.PI * 2);
+  c.fill();
+  // 中層亮金氣場圈
+  c.strokeStyle = `rgba(255, 200, 64, ${(0.58 + pulse * 0.34).toFixed(2)})`;
+  c.lineWidth = 2;
+  c.beginPath();
+  c.ellipse(cx, cy, rx + pulse * 2, ry + pulse * 1.5, 0, 0, Math.PI * 2);
+  c.stroke();
+  // 內部上升的強化氣場光點粒子（6 顆螺旋上升）
+  for (let i = 0; i < 6; i++) {
+    const p = ((tick * 0.04 + i / 6) % 1);
+    const ang = tick * 0.08 + i * (Math.PI / 3);
+    const pxPos = cx + Math.cos(ang) * (rx * 0.85);
+    const pyPos = cy - p * (ry * 2.8 + 12);
+    c.fillStyle = i % 2 === 0
+      ? `rgba(255, 224, 102, ${(1 - p).toFixed(2)})`
+      : `rgba(255, 86, 112, ${(1 - p).toFixed(2)})`;
+    c.fillRect(Math.round(pxPos - 1.5), Math.round(pyPos - 1.5), 3, 3);
+  }
+  c.restore();
+}
+
 function startBattle(enemyEntity) {
   const hasExplicitLv = enemyEntity && typeof enemyEntity.lv === 'number' && !isNaN(enemyEntity.lv) && enemyEntity.lv > 0;
   const baseLv = hasExplicitLv
@@ -108,6 +136,7 @@ function startBattle(enemyEntity) {
   const isBig = enemyEntity.isBigBoss;
   const isMid = enemyEntity.isMidBoss;
   const isLeader = !!enemyEntity.isLeader;
+  const isElite = !!enemyEntity.isElite && !isBig && !isMid;
   const hpMult = isBig ? 5.2 : isMid ? 3.1 : isLeader ? 1.55 : 1.25;
   const atkMult = isBig ? 2.15 : isMid ? 1.78 : isLeader ? 1.65 : 1.45;
   const dpRosterCfg = enemyEntity.dpId
@@ -140,6 +169,8 @@ function startBattle(enemyEntity) {
     // 蜥蜴人等中等怪物
     eMaxHp = Math.round((180 + baseLv * 11.2) * (isLeader ? 1.2 : 1.0) * hpFactor);
   }
+  // 菁英魔物強化：血量 ×1.5
+  if (isElite) eMaxHp = Math.round(eMaxHp * 1.5);
 
   const elMap = { Fire:'fire', Water:'water', Ice:'water', Grass:'grass', Poison:'grass', Electric:'light', Steel:'light', Earth:'grass', Dark:'dark', Ghost:'dark', Light:'light', Psychic:'light', Dragon:'fire' };
   const weakMap = { fire:'water', water:'grass', grass:'fire', dark:'light', light:'dark' };
@@ -160,11 +191,13 @@ function startBattle(enemyEntity) {
       pal: enemyEntity.pal,
       dgId: enemyEntity.dgId,
       isLeader: !!enemyEntity.isLeader,
+      isElite,
       tint: enemyEntity.tint,
       lv: baseLv,
       hp: eMaxHp,
       maxHp: eMaxHp,
-      atk: Math.round((8 + baseLv * 2.35) * atkMult * atkFactor * 0.75),
+      // 菁英魔物強化：攻擊力 ×1.2
+      atk: Math.round((8 + baseLv * 2.35) * atkMult * atkFactor * 0.75 * (isElite ? 1.2 : 1.0)),
       def: Math.round((3 + baseLv * 1.28) * (isBig ? 1.45 : isMid ? 1.2 : 1) * defFactor),
       resist, weak,
       defDebuff: 0
@@ -724,7 +757,7 @@ function renderBattleUI() {
   const mainIsTgt = (curTgt === BT.enemy && BT.enemy.hp > 0);
   const hasReinf = !!(BT.reinforcements && BT.reinforcements.length > 0);
   $('btEnemyName').textContent = `${(hasReinf && mainIsTgt) ? '🎯 ' : ''}${BT.enemy.name} Lv.${BT.enemy.lv}`;
-  $('btEnemyType').textContent = BT.entity.isBigBoss ? '大Boss' : BT.entity.isMidBoss ? '中Boss' : '一般';
+  $('btEnemyType').textContent = BT.entity.isBigBoss ? '大Boss' : BT.entity.isMidBoss ? '中Boss' : BT.entity.isElite ? '★菁英' : '一般';
   $('btEnemyHpBar').style.width = `${Math.max(0, (BT.enemy.hp / BT.enemy.maxHp) * 100)}%`;
   $('btEnemyHpTxt').textContent = `HP ${Math.max(0, BT.enemy.hp)}/${BT.enemy.maxHp}`;
   const wE = elemById(BT.enemy.weak), rE = elemById(BT.enemy.resist);
@@ -1279,7 +1312,7 @@ function handleBattleWin() {
   G.stats.battlesWon++;
   if (typeof updateQuestProgress === 'function') {
     const mainKind = String((BT.entity && BT.entity.kind) || '').toLowerCase();
-    const mainIsElite = !!(BT.entity && (BT.entity.isBigBoss || BT.entity.isMidBoss || BT.entity.isLeader));
+    const mainIsElite = !!(BT.entity && (BT.entity.isBigBoss || BT.entity.isMidBoss || BT.entity.isLeader || BT.entity.isElite));
     updateQuestProgress('kill', 1, { kind: mainKind, isElite: mainIsElite });
     if (BT.reinforcements && Array.isArray(BT.reinforcements)) {
       BT.reinforcements.forEach(r => {
@@ -1291,10 +1324,11 @@ function handleBattleWin() {
  const isBig = BT.entity.isBigBoss;
   const isMid = BT.entity.isMidBoss;
   const enemyCount = 1 + ((BT.reinforcements && Array.isArray(BT.reinforcements)) ? BT.reinforcements.length : 0);
-  // 依怪物位階套用經驗倍率（不更動原本標準經驗值公式）：低等(史萊姆) ×0.7、中等(蜥蜴人) ×1.0、高等(機器人) ×1.3
+  // 依怪物位階套用經驗倍率（不更動原本標準經驗值公式）：低等(史萊姆) ×0.7、中等(蜥蜴人) ×1.0、高等(機器人) ×1.3；菁英魔物額外 ×2.0
   const winKind = String((BT.entity && BT.entity.kind) || '').toLowerCase();
   const tierExpMul = (isBig || isMid) ? 1.0 : (winKind === 'slime' ? 0.7 : (winKind === 'robot' ? 1.3 : 1.0));
-  const expGain = Math.round((5 + BT.enemy.lv * 3.6 + BT.enemy.lv * BT.enemy.lv * 0.24) * (isBig ? 3.2 : isMid ? 2.0 : 1.0) * tierExpMul * (1 + getAccBonus('expBonus') / 100)) * enemyCount;
+  const eliteExpMul = (BT.entity && BT.entity.isElite) ? 2.0 : 1.0;
+  const expGain = Math.round((5 + BT.enemy.lv * 3.6 + BT.enemy.lv * BT.enemy.lv * 0.24) * (isBig ? 3.2 : isMid ? 2.0 : 1.0) * tierExpMul * eliteExpMul * (1 + getAccBonus('expBonus') / 100)) * enemyCount;
   const goldGain = Math.round((15 + BT.enemy.lv * 5) * (isBig ? 3.5 : isMid ? 2 : 1.2) * (1 + getAccBonus('goldBonus') / 100)) * enemyCount;
   const shardGain = isBig ? 5 : isMid ? 3 : 1;
   const rar = rarityForDungeonLv(DG.dungeon.minLv, isBig || isMid);
@@ -1647,6 +1681,9 @@ function renderBattleScene() {
     if (isBoss) {
       drawBossBattleSprite(ctx, 394 + sx + enemyDx, 106 + enemyDy, 2.0, BT.enemy.name, BT.entity.isBigBoss, animTick, DG.dungeon.accentCol || '#ffe066', BT.enemy.dpId || BT.entity.dpId);
     } else {
+      if (BT.entity && BT.entity.isElite) {
+        drawEliteAura(ctx, 458 + sx + enemyDx, 214 + enemyDy, 68, 22, animTick);
+      }
       drawEnemyBattleSprite(ctx, 415 + sx + enemyDx, 148 + enemyDy, 3.3, BT.enemy.kind, BT.enemy.tint, BT.enemy.pal, BT.enemy.dgId, BT.enemy.dpId);
     }
   }

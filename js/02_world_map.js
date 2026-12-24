@@ -961,6 +961,8 @@ function buildWorldMobForDungeon(dg, slotIdx, sec) {
   const playerLv = Math.max(1, (G && G.level) || 1);
   const lvOffset = Math.floor(Math.random() * 5) - 2;
   const lv = Math.max(1, Math.min(100, playerLv + lvOffset));
+  // 大地圖有 5% 機率將原本怪物替換為菁英魔物
+  const isElite = Math.random() < 0.05;
 
   return {
     id: `wm_mob_${sec.id}_${slotIdx}_${Date.now()}_${Math.floor(Math.random() * 999)}`,
@@ -971,10 +973,11 @@ function buildWorldMobForDungeon(dg, slotIdx, sec) {
     dir: Math.random() * Math.PI * 2,
     lvOffset,
     lv,
+    isElite,
     kind,
     dpId,
     element: (cfg && cfg.element) || 'grass',
-    tint: dg.accentCol || '#58b860',
+    tint: isElite ? '#ff4d6d' : (dg.accentCol || '#58b860'),
     pal: null,
     name: (cfg && cfg.name) || `${dg.theme}魔物`,
     moveTimer: 50 + Math.floor(Math.random() * 70)
@@ -1483,7 +1486,7 @@ function startWorldBattle(mob, sec) {
   if (typeof ctx !== 'undefined' && ctx && ctx.setTransform) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
   }
-  showToast(`⚠️ 遭遇 Lv.${mob.lv} ${mob.name}！`);
+  showToast(mob.isElite ? `🔥 遭遇【菁英】Lv.${mob.lv} ${mob.name}！` : `⚠️ 遭遇 Lv.${mob.lv} ${mob.name}！`);
   if (typeof startBattle !== 'function') return;
 
   const matchedDg = DUNGEONS.find(d => d.id === mob.dgId) || DUNGEONS[0];
@@ -1497,6 +1500,7 @@ function startWorldBattle(mob, sec) {
     tint: mob.tint || matchedDg.accentCol || '#58b860',
     element: mob.element,
     lv: mob.lv,
+    isElite: !!mob.isElite,
     isMidBoss: false,
     isBigBoss: false,
     isWorldMob: true,
@@ -1907,6 +1911,9 @@ function renderWorldMap() {
         y: m.y + 6,
         fn: () => {
           const bob = Math.sin(animTick * 0.12 + m.homeX) * 2;
+          if (m.isElite && typeof drawEliteAura === 'function') {
+            drawEliteAura(ctx, sx, sy + 1 + bob, 20, 12, animTick);
+          }
           if (typeof drawEnemySprite === 'function') {
             drawEnemySprite(ctx, sx - 16, sy - 22 + bob, 1.35, m.kind, m.tint, false, null, m.dgId, m.dpId);
           } else {
@@ -1915,10 +1922,15 @@ function renderWorldMap() {
 
           ctx.font = 'bold 10px sans-serif';
           ctx.textAlign = 'center';
-          ctx.fillStyle = 'rgba(15,10,24,0.82)';
-          ctx.fillRect(sx - 20, sy - 33 + bob, 40, 12);
-          ctx.fillStyle = m.chasing ? '#ff7b85' : '#ffe08a';
-          ctx.fillText(`Lv.${m.lv}`, sx, sy - 24 + bob);
+          const lblW = m.isElite ? 58 : 40;
+          ctx.fillStyle = m.isElite ? 'rgba(64,12,26,0.92)' : 'rgba(15,10,24,0.82)';
+          ctx.fillRect(sx - lblW / 2, sy - 33 + bob, lblW, 12);
+          if (m.isElite) {
+            ctx.strokeStyle = '#ff9d2e'; ctx.lineWidth = 1;
+            ctx.strokeRect(sx - lblW / 2, sy - 33 + bob, lblW, 12);
+          }
+          ctx.fillStyle = m.chasing ? '#ff7b85' : (m.isElite ? '#ffdf6b' : '#ffe08a');
+          ctx.fillText(m.isElite ? `★菁英 Lv.${m.lv}` : `Lv.${m.lv}`, sx, sy - 24 + bob);
 
           // 追擊中顯示紅色驚嘆號警戒提示
           if (m.chasing) {

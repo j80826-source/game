@@ -549,6 +549,15 @@ const DUNGEON_MOB_ROSTERS = {
     } else {
       DG.midBossDefeated = true;
     }
+    // 非魔王層（一般樓層）：每層 20% 機率將隨機 1 隻魔物強化為「菁英魔物」
+    if (!isFinal && !isMidBossFloor && DG.enemies.length > 0 && Math.random() < 0.20) {
+      const normals = DG.enemies.filter(e => !e.isMidBoss && !e.isBigBoss);
+      if (normals.length > 0) {
+        const picked = normals[Math.floor(Math.random() * normals.length)];
+        picked.isElite = true;
+        picked.tint = '#ff4d6d';
+      }
+    }
   }
   DG.path = [];
   DG.targetMarker = null;
@@ -1302,7 +1311,19 @@ function renderDungeon() {
       ctx.fillStyle = e.isBigBoss ? '#ffe066' : '#e0b8ff';
       ctx.fillText(tag, Math.round(ox + e.x - tw / 2), Math.round(oy + e.y - bw * 0.74) - 3);
     } else {
+      if (e.isElite && typeof drawEliteAura === 'function') {
+        drawEliteAura(ctx, ex + 14, ey + 15, 21, 12, animTick);
+      }
       drawEnemySprite(ctx, ex - 2, ey - 2, 1.40, e.kind, e.tint, e.chasing, e.pal, e.dgId, e.dpId);
+      if (e.isElite) {
+        ctx.font = 'bold 9px sans-serif';
+        ctx.fillStyle = 'rgba(64,12,26,0.92)';
+        ctx.fillRect(ex - 2, ey - 15, 32, 11);
+        ctx.strokeStyle = '#ff9d2e'; ctx.lineWidth = 1;
+        ctx.strokeRect(ex - 2, ey - 15, 32, 11);
+        ctx.fillStyle = '#ffdf6b';
+        ctx.fillText('★菁英', ex + 1, ey - 6);
+      }
     }
     if (e.chasing) {
       px(ctx, ex + 11, ey - 10, 4, 7, '#ff3347');
