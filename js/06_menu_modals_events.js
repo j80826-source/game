@@ -11,6 +11,7 @@ function closeModal() {
     clearInterval(window._sgModalAnimTimer);
     window._sgModalAnimTimer = null;
   }
+  if (typeof stopHsModalRefresh === 'function') stopHsModalRefresh();
   $('modalBackdrop').classList.remove('open');
 }
 
@@ -103,6 +104,7 @@ function launchSingleQuiz(semKey, onDone, modeLabel = '寶箱升級', hardOnly =
      if (ok) {
         G.stats.quizCorrect++;
         if (typeof updateQuestProgress === 'function') updateQuestProgress('quiz', 1);
+        if (typeof advanceHomesteadGrowth === 'function') advanceHomesteadGrowth(90, false);
         AudioSys.sfxWin();
       } else {
         AudioSys.sfxWrong();
@@ -516,7 +518,7 @@ function openStaminaQuizModal() {
         b.onclick = () => {
           G.stats.quizTotal++;
           const ok = oi === q.ans;
-          if (ok) { score++; G.stats.quizCorrect++; AudioSys.sfxWin(); } else { AudioSys.sfxWrong(); }
+          if (ok) { score++; G.stats.quizCorrect++; if (typeof advanceHomesteadGrowth === 'function') advanceHomesteadGrowth(90, false); AudioSys.sfxWin(); } else { AudioSys.sfxWrong(); }
           $('stOpts').querySelectorAll('button').forEach((bb, j) => {
             bb.disabled = true;
             if (j === q.ans) bb.classList.add('correct');
@@ -2572,6 +2574,7 @@ function setMode(m) {
   if ($('mapLabelsLayer')) $('mapLabelsLayer').style.display = m === 'world' ? 'block' : 'none';
   if ($('worldMapUI')) $('worldMapUI').style.display = m === 'world' ? 'flex' : 'none';
   if ($('townUI')) $('townUI').style.display = m === 'town' ? 'block' : 'none';
+  if ($('homesteadUI')) $('homesteadUI').style.display = (m === 'homestead' || m === 'home') ? 'block' : 'none';
   if ($('dungeonUI')) $('dungeonUI').style.display = m === 'dungeon' ? 'block' : 'none';
   if ($('battleUI')) $('battleUI').style.display = m === 'battle' ? 'flex' : 'none';
   if (m === 'battle' && typeof closeMenu === 'function') closeMenu();
@@ -2619,6 +2622,8 @@ function loop() {
   drawGuideFairy(animTick);
   if (MODE === 'world') renderWorldMap();
   else if (MODE === 'town' && typeof renderTown === 'function') renderTown();
+  else if (MODE === 'homestead' && typeof renderHomestead === 'function') renderHomestead();
+  else if (MODE === 'home' && typeof renderHome === 'function') renderHome();
   else if (MODE === 'dungeon') { updateDungeon(); renderDungeon(); }
   else if (MODE === 'battle') renderBattleScene();
   if (BATTLE_TRANSITION.active) renderBattleTransition();

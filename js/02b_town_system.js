@@ -347,6 +347,44 @@ function ensureQuestState() {
   if (!Array.isArray(G.quests.completed)) G.quests.completed = [];
 }
 
+function getTownCamera(cvs) {
+  const full = { visW: TOWN_W, visH: TOWN_H, camX: TOWN_W / 2, camY: TOWN_H / 2, offsetX: 0, offsetY: 0 };
+  if (!TW || !cvs) return full;
+  const rect = cvs.getBoundingClientRect();
+  if (!rect || rect.width < 1 || rect.height < 1) return full;
+
+  const boxAspect = rect.width / rect.height;
+  const canvasAspect = cvs.width / cvs.height;
+  const isCover = (getComputedStyle(cvs).objectFit === 'cover');
+
+  let visW = TOWN_W;
+  let visH = TOWN_H;
+  if (isCover) {
+    if (boxAspect < canvasAspect) {
+      visW = TOWN_W * (boxAspect / canvasAspect);
+    } else if (boxAspect > canvasAspect) {
+      visH = TOWN_H * (canvasAspect / boxAspect);
+    }
+  }
+
+  const halfW = visW / 2;
+  const halfH = visH / 2;
+  const targetX = Math.max(halfW, Math.min(TOWN_W - halfW, TW.player.x));
+  const targetY = Math.max(halfH, Math.min(TOWN_H - halfH, TW.player.y));
+
+  if (typeof TW.camX !== 'number' || typeof TW.camY !== 'number') {
+    TW.camX = targetX;
+    TW.camY = targetY;
+  }
+  const camX = Math.max(halfW, Math.min(TOWN_W - halfW, TW.camX));
+  const camY = Math.max(halfH, Math.min(TOWN_H - halfH, TW.camY));
+  return {
+    visW, visH, camX, camY, targetX, targetY,
+    offsetX: TOWN_W / 2 - camX,
+    offsetY: TOWN_H / 2 - camY
+  };
+}
+
 function enterTown(spawnOpts) {
   ensureQuestState();
   const sx = (spawnOpts && typeof spawnOpts.x === 'number') ? spawnOpts.x : 320;
@@ -354,6 +392,8 @@ function enterTown(spawnOpts) {
   const sdir = (spawnOpts && spawnOpts.dir) ? spawnOpts.dir : 'up';
   TW = {
     player: { x: sx, y: sy, dir: sdir, frame: 0, moving: false, running: false },
+    camX: sx,
+    camY: sy,
     trail: [],
     target: null,
     nearNpc: null,
@@ -552,12 +592,16 @@ function updateTown() {
   }
   TW.nearNpc = closest;
   TW.nearExit = Math.hypot(TW.player.x - TOWN_EXIT.x, TW.player.y - TOWN_EXIT.y) < TOWN_EXIT.r + 12;
+  TW.nearHomestead = Math.hypot(TW.player.x - 22, TW.player.y - 178) < 34;
 
   const btnInt = $('btnTownInteract');
   if (btnInt) {
     if (TW.nearNpc) {
       btnInt.style.display = 'inline-flex';
       btnInt.textContent = `${TW.nearNpc.icon} 與 ${TW.nearNpc.name} 對話 (E)`;
+    } else if (TW.nearHomestead) {
+      btnInt.style.display = 'inline-flex';
+      btnInt.textContent = '🌾 前往莊園／我的家 (E)';
     } else if (TW.nearExit) {
       btnInt.style.display = 'inline-flex';
       btnInt.textContent = '🗺️ 離開城鎮回大地圖 (E)';
@@ -632,8 +676,18 @@ function renderTown() {
   updateTown();
 
   const cvs = ctx.canvas;
+  const cam = getTownCamera(cvs);
+  if (typeof cam.targetX === 'number' && typeof cam.targetY === 'number') {
+    TW.camX += (cam.targetX - TW.camX) * 0.18;
+    TW.camY += (cam.targetY - TW.camY) * 0.18;
+    if (Math.abs(cam.targetX - TW.camX) < 0.3) TW.camX = cam.targetX;
+    if (Math.abs(cam.targetY - TW.camY) < 0.3) TW.camY = cam.targetY;
+  }
+  const renderCam = getTownCamera(cvs);
+
   ctx.save();
   ctx.scale(cvs.width / TOWN_W, cvs.height / TOWN_H);
+  ctx.translate(renderCam.offsetX, renderCam.offsetY);
   ctx.imageSmoothingEnabled = false;
 
 // 1. 城鎮背景圖（載入失敗時自動退回原本的純色草地與道路）
@@ -652,10 +706,16 @@ function renderTown() {
     ctx.strokeStyle = '#73634e'; ctx.lineWidth = 3; ctx.stroke();
   }
 
-  // 2. 正下方出城傳送地毯（地面層）
+  // 2. 正下方出城傳送地毯 & 左側莊園入口路標（地面層）
   px(ctx, 290, 332, 60, 26, '#c7963e');
   ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#24160b';
   ctx.fillText('▼ 出城', 320, 349);
+
+  px(ctx, 4, 158, 34, 40, '#c7963e');
+  px(ctx, 6, 161, 30, 34, '#d9ab52');
+  ctx.font = 'bold 9.5px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#24160b';
+  ctx.fillText('◀', 20, 174);
+  ctx.fillText('莊園', 20, 187);
 
   // 3. 統一 2.5D Y 軸深度排序圖層：中央噴水池 + 4 棟建築 + NPC + 隨從 + 主角
   //    主角經過建築／噴水池後方（y < baseY）時會先被繪製而被自然遮住！
@@ -756,6 +816,8 @@ function triggerTownInteract() {
   if (!TW) return;
   if (TW.nearNpc) {
     openTownNpcModal(TW.nearNpc.id);
+  } else if (TW.nearHomestead) {
+    if (typeof enterHomestead === 'function') enterHomestead({ x: 582, y: 188, dir: 'left' });
   } else if (TW.nearExit) {
     if (typeof exitTownToWorld === 'function') exitTownToWorld();
     else setMode('world');
@@ -1038,6 +1100,7 @@ function openGuildModal(npc) {
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
       <button type="button" class="dg-btn" style="background:#2a6e54;border-color:#7ef2c8;" onclick="townGuildRest()">🛏️ 公會免費休憩（回滿 HP/MP）</button>
       ${compBtn}
+      ${typeof openHomesteadGuildModal === 'function' ? `<button type="button" class="dg-btn" style="background:#6e4e18;border-color:#ffd885;color:#fff6d6;" onclick="openHomesteadGuildModal('furniture')">🏡 家園裝飾兌換／圖鑑</button>` : ''}
     </div>
     <div style="background:rgba(48,32,20,0.72);border:1px solid #c9933b;border-radius:8px;padding:8px 10px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
       <div style="font-size:12px;">
@@ -1208,9 +1271,12 @@ function finishQuizRushMinigame() {
       cvs.addEventListener('pointerdown', (e) => {
         if (typeof MODE === 'undefined' || MODE !== 'town' || !TW) return;
         const rect = cvs.getBoundingClientRect();
+        const nx = (e.clientX - rect.left) / Math.max(1, rect.width);
+        const ny = (e.clientY - rect.top) / Math.max(1, rect.height);
+        const cam = getTownCamera(cvs);
         TW.target = {
-          x: ((e.clientX - rect.left) / rect.width) * TOWN_W,
-          y: ((e.clientY - rect.top) / rect.height) * TOWN_H
+          x: Math.max(12, Math.min(TOWN_W - 12, (cam.camX - cam.visW / 2) + nx * cam.visW)),
+          y: Math.max(12, Math.min(TOWN_H - 12, (cam.camY - cam.visH / 2) + ny * cam.visH))
         };
       });
     }

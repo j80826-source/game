@@ -1,0 +1,2206 @@
+// === [模組 2C] 莊園系統：農田預留區・奇幻牧場預留區・主角的家・自由佈置・公會兌換與圖鑑 ===
+/* ============================================================
+   1. 地下城專屬家園收集物、家具目錄、地板／牆紙主題
+   ============================================================ */
+const HOMESTEAD_COLLECTIBLES = [
+  { id: 'oakWood',     name: '橡木原材', icon: '🪵', rarity: '普通', color: '#c4b8a8', source: '地下城一般魔物／寶箱' },
+  { id: 'linenCloth',  name: '亞麻織布', icon: '🧵', rarity: '普通', color: '#d8cfb8', source: '地下城一般魔物／升級寶箱' },
+  { id: 'copperGear',  name: '黃銅齒輪', icon: '⚙️', rarity: '精良', color: '#64d291', source: '地下城菁英怪／中Boss／高級寶箱' },
+  { id: 'crystalLamp', name: '水晶燈芯', icon: '🔮', rarity: '稀有', color: '#5fa4f5', source: '地下城菁英怪／高級寶箱／大Boss' },
+  { id: 'jadeTile',    name: '翡翠釉磚', icon: '🟩', rarity: '史詩', color: '#b978ff', source: '地下城中Boss／大Boss／高級寶箱' },
+  { id: 'starRelic',   name: '星紋遺物', icon: '🌟', rarity: '傳說', color: '#f5be48', source: '地下城大Boss（必掉）／高級寶箱' }
+];
+
+const HOME_COLLECTIBLE_BY_ID = Object.fromEntries(HOMESTEAD_COLLECTIBLES.map(c => [c.id, c]));
+
+const FURNITURE_CATALOG = [
+  // 地毯掛飾（floor層，可走過，不會阻擋角色）
+  { id: 'rug_cream',      name: '米白編織地毯', cat: '地毯', layer: 'floor', rarity: '普通', cost: { linenCloth: 2 }, desc: '溫暖柔和的手工編織地毯。' },
+  { id: 'rug_crimson',    name: '緋紅紋章地毯', cat: '地毯', layer: 'floor', rarity: '精良', cost: { linenCloth: 3, copperGear: 1 }, desc: '織有冒險者公會金線紋章的紅毯。' },
+  { id: 'rug_star',       name: '星夜觀星地毯', cat: '地毯', layer: 'floor', rarity: '傳說', cost: { linenCloth: 3, crystalLamp: 2, starRelic: 1 }, desc: '點綴微光星屑的深藍夢幻地毯。' },
+
+  // 桌椅家具
+  { id: 'chair_wood',     name: '原木餐椅',     cat: '桌椅', layer: 'solid', rarity: '普通', cost: { oakWood: 2 }, desc: '樸實耐用的橡木手工餐椅。' },
+  { id: 'stool_velvet',   name: '天鵝絨圓凳',   cat: '桌椅', layer: 'solid', rarity: '精良', cost: { oakWood: 2, linenCloth: 2 }, desc: '坐起來軟綿綿的酒紅圓凳。' },
+  { id: 'table_oak',      name: '橡木小圓桌',   cat: '桌椅', layer: 'solid', rarity: '普通', cost: { oakWood: 3 }, desc: '適合擺放茶杯與點心的小木桌。' },
+  { id: 'table_dining',   name: '長型橡木餐桌', cat: '桌椅', layer: 'solid', rarity: '精良', cost: { oakWood: 4, copperGear: 1 }, desc: '能招待夥伴一起吃料理的大長桌。' },
+
+  // 收納家具
+  { id: 'bookshelf_small',name: '冒險書架',     cat: '收納', layer: 'solid', rarity: '普通', cost: { oakWood: 3, linenCloth: 1 }, desc: '擺滿圖鑑與自然筆記的木書架。' },
+  { id: 'cabinet_herb',   name: '草藥收納櫃',   cat: '收納', layer: 'solid', rarity: '精良', cost: { oakWood: 3, copperGear: 2 }, desc: '整齊分類乾香草與香料瓶的小櫃。' },
+  { id: 'chest_home',     name: '雕花儲物箱',   cat: '收納', layer: 'solid', rarity: '稀有', cost: { oakWood: 4, copperGear: 2, crystalLamp: 1 }, desc: '鑲有黃銅鎖扣的精緻寶箱式收納。' },
+
+  // 植物花飾
+  { id: 'plant_potted',   name: '盆栽小綠樹',   cat: '植物', layer: 'solid', rarity: '普通', cost: { oakWood: 1, linenCloth: 1 }, desc: '為室內增添生氣的療癒盆栽。' },
+  { id: 'flower_vase',    name: '向日葵花瓶',   cat: '植物', layer: 'solid', rarity: '精良', cost: { linenCloth: 2, copperGear: 1 }, desc: '散發陽光氣息的陶瓷花瓶。' },
+  { id: 'bonsai_sakura',  name: '櫻花小盆景',   cat: '植物', layer: 'solid', rarity: '史詩', cost: { oakWood: 2, jadeTile: 2, crystalLamp: 1 }, desc: '一年四季都會飄落粉櫻的奇花盆景。' },
+
+  // 燈飾／特殊擺設
+  { id: 'lamp_brass',     name: '黃銅立燈',     cat: '收藏', layer: 'solid', rarity: '稀有', cost: { copperGear: 2, crystalLamp: 1 }, desc: '散發柔和暖光的復古黃銅落地燈。' },
+  { id: 'clock_gear',     name: '蒸氣擺鐘',     cat: '收藏', layer: 'solid', rarity: '稀有', cost: { oakWood: 2, copperGear: 3, crystalLamp: 1 }, desc: '齒輪滴答運轉的蒸氣龐克座鐘。' },
+  { id: 'fireplace',      name: '溫馨壁爐',     cat: '收藏', layer: 'solid', rarity: '史詩', cost: { oakWood: 4, jadeTile: 2, copperGear: 2 }, desc: '噼啪燃燒的暖心紅磚小壁爐。' },
+  { id: 'trophy_slime',   name: '黃金史萊姆雕像', cat: '收藏', layer: 'solid', rarity: '史詩', cost: { copperGear: 2, crystalLamp: 2, jadeTile: 2 }, desc: '冒險者榮譽象徵的可愛金雕像。' },
+  { id: 'globe_star',     name: '星界水晶地球儀', cat: '收藏', layer: 'solid', rarity: '傳說', cost: { crystalLamp: 3, jadeTile: 2, starRelic: 2 }, desc: '緩緩旋轉並閃爍星光的秘寶儀器。' }
+];
+
+const FURNITURE_BY_ID = Object.fromEntries(FURNITURE_CATALOG.map(f => [f.id, f]));
+
+const HOME_FLOOR_THEMES = [
+  { id: 'oak',    name: '暖橡木地板', base: '#b58450', alt: '#a47442', seam: '#734b28', cost: null },
+  { id: 'tatami', name: '青竹榻榻米', base: '#a9b86c', alt: '#99a85d', seam: '#5d6b34', cost: { linenCloth: 3, oakWood: 2 } },
+  { id: 'marble', name: '翡翠大理石', base: '#d9e3dd', alt: '#c4d4cb', seam: '#7fa18f', cost: { jadeTile: 2, copperGear: 2 } },
+  { id: 'star',   name: '星界深藍磚', base: '#2c365e', alt: '#242c4d', seam: '#5869a6', cost: { crystalLamp: 2, starRelic: 1 } }
+];
+
+const HOME_WALL_THEMES = [
+  { id: 'cream',  name: '奶油白木牆', top: '#e9dcc0', bot: '#d4be96', beam: '#7a5230', cost: null },
+  { id: 'brick',  name: '暖紅紅磚牆', top: '#b86a52', bot: '#99523e', beam: '#593327', cost: { oakWood: 3, copperGear: 1 } },
+  { id: 'forest', name: '森林苔綠牆', top: '#6d9472', bot: '#56785b', beam: '#3b4d37', cost: { linenCloth: 2, jadeTile: 1 } },
+  { id: 'night',  name: '星空絨藍牆', top: '#32416e', bot: '#242e52', beam: '#736243', cost: { crystalLamp: 2, starRelic: 1 } }
+];
+
+/* ============================================================
+   1B. 第二階段：農作物、食材與奇幻動物目錄（混合成長制）
+   ============================================================ */
+const PASTURE_MAX_ANIMALS = 6;
+
+const INGREDIENTS_CATALOG = [
+  { id: 'wheat',      name: '小麥',     icon: '🌾', cat: '農作物' },
+  { id: 'sugarcane',  name: '甘蔗',     icon: '🎋', cat: '農作物' },
+  { id: 'herb',       name: '香草葉',   icon: '🌿', cat: '農作物' },
+  { id: 'firePepper', name: '火焰椒',   icon: '🌶️', cat: '農作物' },
+  { id: 'frostBerry', name: '冰霜莓',   icon: '🫐', cat: '農作物' },
+  { id: 'starWheat',  name: '星光麥',   icon: '✨', cat: '農作物' },
+  { id: 'egg',        name: '雞蛋',     icon: '🥚', cat: '牧場' },
+  { id: 'milk',       name: '柔綿牛奶', icon: '🥛', cat: '牧場' },
+  { id: 'honey',      name: '蜜晶糖漿', icon: '🍯', cat: '牧場' },
+  { id: 'truffle',    name: '魔力松露', icon: '🍄', cat: '牧場' },
+  { id: 'starMilk',   name: '星塵乳',   icon: '🌟', cat: '牧場' }
+];
+const INGREDIENT_BY_ID = Object.fromEntries(INGREDIENTS_CATALOG.map(i => [i.id, i]));
+
+const CROPS_CATALOG = [
+  { id: 'wheat',      name: '小麥',   icon: '🌾', seedPrice: 20,  growSec: 10800, yield: 2, color: '#f0c850', desc: '烘焙麵包／蛋糕的主食，也可餵食牧場動物（約 3 小時）。' },
+  { id: 'sugarcane',  name: '甘蔗',   icon: '🎋', seedPrice: 30,  growSec: 11700, yield: 2, color: '#8ad468', desc: '甘甜多汁，甜點與蛋糕不可或缺（約 3 小時 15 分）。' },
+  { id: 'herb',       name: '香草葉', icon: '🌿', seedPrice: 25,  growSec: 10800, yield: 2, color: '#58c98a', desc: '清香草本，適合製作淨化與解除異常料理（約 3 小時）。' },
+  { id: 'firePepper', name: '火焰椒', icon: '🌶️', seedPrice: 60,  growSec: 12600, yield: 2, color: '#ff6b4a', desc: '蘊含火屬性能量的辛香料（約 3 小時 30 分）。' },
+  { id: 'frostBerry', name: '冰霜莓', icon: '🫐', seedPrice: 60,  growSec: 12600, yield: 2, color: '#6ec4ff', desc: '冰涼甘美的水／冰屬性漿果（約 3 小時 30 分）。' },
+  { id: 'starWheat',  name: '星光麥', icon: '✨', seedPrice: 120, growSec: 14400, yield: 2, color: '#ffe57a', desc: '散發微光的稀有麥穗，高階全能料理食材（約 4 小時）。' }
+];
+const CROP_BY_ID = Object.fromEntries(CROPS_CATALOG.map(c => [c.id, c]));
+
+const ANIMAL_CATALOG = [
+  { id: 'light_chicken', name: '羽光雞',       icon: '🐥', prodId: 'egg',      prodSec: 10800, goldCost: 180,  colCost: null,                 spriteFile: 'animal_chick.png', desc: '温馴可愛，穩定產出新鮮雞蛋（約 3 小時）。' },
+  { id: 'cloud_sheep',   name: '雲朵羊',       icon: '🐑', prodId: 'milk',     prodSec: 11700, goldCost: 380,  colCost: null,                 spriteFile: 'animal_sheep.png', desc: '蓬鬆軟綿，產出香醇柔綿牛奶（約 3 小時 15 分）。' },
+  { id: 'slime_bunny',   name: '蜜晶史萊姆兔', icon: '🐰', prodId: 'honey',    prodSec: 12600, goldCost: 680,  colCost: { linenCloth: 2 },    spriteFile: 'animal_slime_bunny.png', desc: '半透明果凍兔，會凝聚甜美的蜜晶糖漿（約 3 小時 30 分）。' },
+  { id: 'crystal_pig',   name: '魔力結晶豬',   icon: '🐷', prodId: 'truffle',  prodSec: 13500, goldCost: 1100, colCost: { copperGear: 2 },    spriteFile: 'animal_crystal_pig.png', desc: '擅長嗅探地下魔力，產出珍貴魔力松露（約 3 小時 45 分）。' },
+  { id: 'moon_deer',     name: '月牙靈鹿',     icon: '🦌', prodId: 'starMilk', prodSec: 14400, goldCost: 1800, colCost: { crystalLamp: 1 },   spriteFile: 'animal_moon_deer.png',   desc: '背負月光斑紋，產出傳說級星塵乳（約 4 小時）。' }
+];
+const ANIMAL_BY_ID = Object.fromEntries(ANIMAL_CATALOG.map(a => [a.id, a]));
+
+/* ============================================================
+   2. 存檔保護、收集物掉落與圖鑑統計
+   ============================================================ */
+function ensureHomesteadState() {
+  if (!G) return null;
+  if (!G.homestead || typeof G.homestead !== 'object') {
+    G.homestead = {
+      collectibles: { oakWood: 0, linenCloth: 0, copperGear: 0, crystalLamp: 0, jadeTile: 0, starRelic: 0 },
+      furnitureCounts: { rug_cream: 1, plant_potted: 1, chair_wood: 1 },
+      discoveredFurniture: ['rug_cream', 'plant_potted', 'chair_wood'],
+      placedFurniture: [
+        { uid: 'f_init_1', id: 'rug_cream', gx: 4, gy: 2 },
+        { uid: 'f_init_2', id: 'plant_potted', gx: 2, gy: 0 },
+        { uid: 'f_init_3', id: 'chair_wood', gx: 5, gy: 2 }
+      ],
+      floorTheme: 'oak',
+      wallTheme: 'cream',
+      unlockedThemes: ['oak', 'cream'],
+      seeds: { wheat: 4, sugarcane: 2, herb: 2, firePepper: 0, frostBerry: 0, starWheat: 0 },
+      ingredients: { wheat: 0, sugarcane: 0, herb: 0, firePepper: 0, frostBerry: 0, starWheat: 0, egg: 0, milk: 0, honey: 0, truffle: 0, starMilk: 0 },
+      farmPlots: Array.from({ length: 15 }, () => ({ cropId: null, plantedAt: 0, watered: false, accelSec: 0 })),
+      animals: [
+        { uid: 'an_init_1', typeId: 'light_chicken', name: '羽光雞 #1', lastProdAt: Date.now(), accelSec: 0, fed: false, petted: false, mood: 60 }
+      ]
+    };
+  }
+  const hs = G.homestead;
+  if (!hs.collectibles || typeof hs.collectibles !== 'object') hs.collectibles = {};
+  HOMESTEAD_COLLECTIBLES.forEach(c => { if (typeof hs.collectibles[c.id] !== 'number') hs.collectibles[c.id] = 0; });
+  if (!hs.furnitureCounts || typeof hs.furnitureCounts !== 'object') hs.furnitureCounts = {};
+  if (!Array.isArray(hs.discoveredFurniture)) hs.discoveredFurniture = [];
+  if (!Array.isArray(hs.placedFurniture)) hs.placedFurniture = [];
+  if (!Array.isArray(hs.unlockedThemes)) hs.unlockedThemes = ['oak', 'cream'];
+  if (!hs.floorTheme) hs.floorTheme = 'oak';
+  if (!hs.wallTheme) hs.wallTheme = 'cream';
+  if (!hs.seeds || typeof hs.seeds !== 'object') hs.seeds = { wheat: 4, sugarcane: 2, herb: 2, firePepper: 0, frostBerry: 0, starWheat: 0 };
+  CROPS_CATALOG.forEach(c => { if (typeof hs.seeds[c.id] !== 'number') hs.seeds[c.id] = 0; });
+  if (!hs.ingredients || typeof hs.ingredients !== 'object') hs.ingredients = {};
+  INGREDIENTS_CATALOG.forEach(i => { if (typeof hs.ingredients[i.id] !== 'number') hs.ingredients[i.id] = 0; });
+  if (!Array.isArray(hs.farmPlots) || hs.farmPlots.length !== 15) {
+    hs.farmPlots = Array.from({ length: 15 }, (_, idx) => {
+      const old = Array.isArray(hs.farmPlots) ? hs.farmPlots[idx] : null;
+      return old && old.cropId ? old : { cropId: null, plantedAt: 0, watered: false, accelSec: 0 };
+    });
+  }
+  if (!Array.isArray(hs.animals)) {
+    hs.animals = [{ uid: 'an_init_1', typeId: 'light_chicken', name: '羽光雞 #1', lastProdAt: Date.now(), accelSec: 0, fed: false, petted: false, mood: 60 }];
+  }
+  return hs;
+}
+
+function formatDurationSec(sec) {
+  const s = Math.max(0, Math.ceil(sec));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const r = s % 60;
+  if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+  return `${m}:${String(r).padStart(2, '0')}`;
+}
+
+function getCropProgress(plot) {
+  if (!plot || !plot.cropId) return { state: 'empty', pct: 0, remSec: 0, ready: false };
+  const crop = CROP_BY_ID[plot.cropId];
+  if (!crop) return { state: 'empty', pct: 0, remSec: 0, ready: false };
+  const baseElapsed = Math.max(0, (Date.now() - (plot.plantedAt || 0)) / 1000) + (plot.accelSec || 0);
+  const rate = plot.watered ? 1.35 : 1.0;
+  const effElapsed = baseElapsed * rate;
+  const pct = Math.min(1, effElapsed / crop.growSec);
+  const remSec = Math.max(0, (crop.growSec - effElapsed) / rate);
+  return { state: pct >= 1 ? 'ready' : 'growing', pct, remSec, ready: pct >= 1, crop };
+}
+
+function getAnimalProgress(animal) {
+  if (!animal || !animal.typeId) return { pct: 0, remSec: 0, ready: false };
+  const sp = ANIMAL_BY_ID[animal.typeId];
+  if (!sp) return { pct: 0, remSec: 0, ready: false };
+  const baseElapsed = Math.max(0, (Date.now() - (animal.lastProdAt || 0)) / 1000) + (animal.accelSec || 0);
+  const rate = animal.fed ? 1.5 : 1.0;
+  const effElapsed = baseElapsed * rate;
+  const pct = Math.min(1, effElapsed / sp.prodSec);
+  const remSec = Math.max(0, (sp.prodSec - effElapsed) / rate);
+  return { pct, remSec, ready: pct >= 1, species: sp };
+}
+
+function getFarmReadyCount() {
+  const hs = ensureHomesteadState();
+  if (!hs) return 0;
+  return hs.farmPlots.filter(p => getCropProgress(p).ready).length;
+}
+
+function getPastureReadyCount() {
+  const hs = ensureHomesteadState();
+  if (!hs) return 0;
+  return hs.animals.filter(a => getAnimalProgress(a).ready).length;
+}
+
+/** 混合成長制加速 API：戰鬥勝利或答題答對時推進所有作物與動物產出 */
+function advanceHomesteadGrowth(seconds, silent = false) {
+  const hs = ensureHomesteadState();
+  if (!hs || !seconds || seconds <= 0) return { newlyReadyCrops: 0, newlyReadyAnimals: 0 };
+  let newlyReadyCrops = 0;
+  let newlyReadyAnimals = 0;
+  hs.farmPlots.forEach(p => {
+    if (!p || !p.cropId) return;
+    const before = getCropProgress(p).ready;
+    p.accelSec = (p.accelSec || 0) + seconds;
+    const after = getCropProgress(p).ready;
+    if (!before && after) newlyReadyCrops++;
+  });
+  hs.animals.forEach(a => {
+    if (!a || !a.typeId) return;
+    const before = getAnimalProgress(a).ready;
+    a.accelSec = (a.accelSec || 0) + seconds;
+    const after = getAnimalProgress(a).ready;
+    if (!before && after) newlyReadyAnimals++;
+  });
+  if (!silent && (newlyReadyCrops > 0 || newlyReadyAnimals > 0) && typeof showToast === 'function') {
+    const parts = [];
+    if (newlyReadyCrops > 0) parts.push(`${newlyReadyCrops} 格作物可收成`);
+    if (newlyReadyAnimals > 0) parts.push(`${newlyReadyAnimals} 隻牧場動物可採收`);
+    showToast(`🌾 莊園成長加速！${parts.join('、')}！`);
+  }
+  return { newlyReadyCrops, newlyReadyAnimals };
+}
+
+function getPlacedCount(furnitureId) {
+  const hs = ensureHomesteadState();
+  if (!hs) return 0;
+  return hs.placedFurniture.filter(p => p.id === furnitureId).length;
+}
+
+function getUnplacedCount(furnitureId) {
+  const hs = ensureHomesteadState();
+  if (!hs) return 0;
+  const total = hs.furnitureCounts[furnitureId] || 0;
+  return Math.max(0, total - getPlacedCount(furnitureId));
+}
+
+function grantHomesteadCollectible(id, amt = 1) {
+  const hs = ensureHomesteadState();
+  const meta = HOME_COLLECTIBLE_BY_ID[id];
+  if (!hs || !meta || amt <= 0) return null;
+  hs.collectibles[id] = (hs.collectibles[id] || 0) + amt;
+  return { id, name: meta.name, icon: meta.icon, color: meta.color, amt };
+}
+
+/** 僅限地下城掉落的家園收集物抽選 */
+function rollDungeonHomesteadDrop(sourceType) {
+  const drops = [];
+  if (sourceType === 'bigBoss') {
+    drops.push(grantHomesteadCollectible('starRelic', 1));
+    drops.push(grantHomesteadCollectible('jadeTile', Math.random() < 0.65 ? 2 : 1));
+    drops.push(grantHomesteadCollectible('crystalLamp', 1));
+  } else if (sourceType === 'midBoss') {
+    drops.push(grantHomesteadCollectible('copperGear', 2));
+    if (Math.random() < 0.70) drops.push(grantHomesteadCollectible('crystalLamp', 1));
+    if (Math.random() < 0.45) drops.push(grantHomesteadCollectible('jadeTile', 1));
+  } else if (sourceType === 'elite') {
+    if (Math.random() < 0.75) drops.push(grantHomesteadCollectible('copperGear', 1));
+    if (Math.random() < 0.45) drops.push(grantHomesteadCollectible('crystalLamp', 1));
+    if (Math.random() < 0.25) drops.push(grantHomesteadCollectible('jadeTile', 1));
+  } else if (sourceType === 'normalMob') {
+    const r = Math.random();
+    if (r < 0.34) drops.push(grantHomesteadCollectible('oakWood', 1));
+    else if (r < 0.60) drops.push(grantHomesteadCollectible('linenCloth', 1));
+    else if (r < 0.70) drops.push(grantHomesteadCollectible('copperGear', 1));
+  } else if (sourceType === 'rareChest') {
+    drops.push(grantHomesteadCollectible('crystalLamp', 1));
+    if (Math.random() < 0.50) drops.push(grantHomesteadCollectible('starRelic', 1));
+    drops.push(grantHomesteadCollectible('jadeTile', 1));
+  } else if (sourceType === 'advChest') {
+    drops.push(grantHomesteadCollectible('copperGear', Math.random() < 0.5 ? 2 : 1));
+    if (Math.random() < 0.60) drops.push(grantHomesteadCollectible('crystalLamp', 1));
+    if (Math.random() < 0.30) drops.push(grantHomesteadCollectible('jadeTile', 1));
+    if (Math.random() < 0.12) drops.push(grantHomesteadCollectible('starRelic', 1));
+  } else if (sourceType === 'normalChestUpgraded') {
+    drops.push(grantHomesteadCollectible(Math.random() < 0.5 ? 'oakWood' : 'linenCloth', Math.random() < 0.4 ? 2 : 1));
+    if (Math.random() < 0.30) drops.push(grantHomesteadCollectible('copperGear', 1));
+  }
+  return drops.filter(Boolean);
+}
+
+function canAffordCost(costObj) {
+  if (!costObj) return true;
+  const hs = ensureHomesteadState();
+  if (!hs) return false;
+  return Object.entries(costObj).every(([k, v]) => (hs.collectibles[k] || 0) >= v);
+}
+
+function payCost(costObj) {
+  if (!costObj) return;
+  const hs = ensureHomesteadState();
+  Object.entries(costObj).forEach(([k, v]) => {
+    hs.collectibles[k] = Math.max(0, (hs.collectibles[k] || 0) - v);
+  });
+}
+
+function formatCostBadges(costObj) {
+  if (!costObj) return '<span style="color:#8cf0b8;">免費</span>';
+  const hs = ensureHomesteadState();
+  return Object.entries(costObj).map(([k, v]) => {
+    const m = HOME_COLLECTIBLE_BY_ID[k];
+    if (!m) return '';
+    const have = (hs && hs.collectibles[k]) || 0;
+    const ok = have >= v;
+    return `<span style="display:inline-flex;align-items:center;gap:3px;padding:1px 6px;border-radius:999px;font-size:11px;border:1px solid ${ok ? '#5db888' : '#a85050'};background:${ok ? 'rgba(40,95,65,0.45)' : 'rgba(95,35,35,0.45)'};color:${ok ? '#c8ffe0' : '#ffb8b8'};">${renderCollectibleIcon(k, 13)} ${m.name} ${have}/${v}</span>`;
+  }).join(' ');
+}
+
+/* ============================================================
+   3. 外部去背精靈快取與 Canvas 繪製器（自動 fallback 原生像素繪製）
+   ============================================================ */
+const HOME_SPRITE_BASE = './assets/homestead/sprites';
+// 固定家具去背精靈開關（已替換為水平正交 2×1 床鋪）
+const USE_HOME_BED_SPRITE = true;
+const _homeSpriteCache = new Map();
+
+function getHomeSprite(file) {
+  if (!file) return null;
+  if (_homeSpriteCache.has(file)) return _homeSpriteCache.get(file);
+  const rec = { img: new Image(), ready: false, failed: false };
+  rec.img.onload = () => { rec.ready = true; };
+  rec.img.onerror = () => { rec.failed = true; };
+  rec.img.src = `${HOME_SPRITE_BASE}/${file}`;
+  _homeSpriteCache.set(file, rec);
+  return rec;
+}
+
+// 背景預載莊園家具、建築與收集物去背精靈
+[
+  'home_kitchen_stove.png', 'house_exterior.png', 'farm_bg.png', 'pasture_bg.png',
+  'animal_chick.png', 'animal_sheep.png',
+  'animal_slime_bunny.png', 'animal_crystal_pig.png', 'animal_moon_deer.png',
+  ...FURNITURE_CATALOG.map(f => `${f.id}.png`),
+  ...HOMESTEAD_COLLECTIBLES.map(c => `col_${c.id}.png`)
+].forEach(getHomeSprite);
+if (USE_HOME_BED_SPRITE) getHomeSprite('home_bed.png');
+
+function renderAnimalIcon(spMeta, sizePx = 28) {
+  if (!spMeta) return '';
+  const src = `${HOME_SPRITE_BASE}/${spMeta.spriteFile}`;
+  return `<img src="${src}" width="${sizePx}" height="${sizePx}" style="image-rendering:pixelated;object-fit:contain;vertical-align:middle;flex-shrink:0;" alt="${spMeta.icon}" onerror="this.replaceWith(document.createTextNode('${spMeta.icon}'))">`;
+}
+
+function renderCollectibleIcon(id, sizePx = 14) {
+  const m = HOME_COLLECTIBLE_BY_ID[id];
+  const fallback = m ? m.icon : '';
+  const src = `${HOME_SPRITE_BASE}/col_${id}.png`;
+  return `<img src="${src}" width="${sizePx}" height="${sizePx}" style="image-rendering:pixelated;object-fit:contain;vertical-align:middle;flex-shrink:0;" alt="${fallback}" onerror="this.replaceWith(document.createTextNode('${fallback}'))">`;
+}
+
+function getFurnitureIconSrc(id) {
+  const rec = getHomeSprite(`${id}.png`);
+  if (rec && !rec.failed) return `${HOME_SPRITE_BASE}/${id}.png`;
+  return getFurnitureIconDataUrl(id);
+}
+
+const _furnIconCache = {};
+
+function drawFurnitureSprite(c, id, x, y, w, h, tick = 0) {
+  const rx = Math.round(x), ry = Math.round(y);
+  const rw = Math.round(w), rh = Math.round(h);
+  const meta = FURNITURE_BY_ID[id];
+  const sp = getHomeSprite(`${id}.png`);
+  if (sp && sp.ready && sp.img.naturalWidth > 0 && sp.img.naturalHeight > 0) {
+    const iw = sp.img.naturalWidth, ih = sp.img.naturalHeight;
+    const isFloor = meta && meta.layer === 'floor';
+    c.save();
+    c.imageSmoothingEnabled = false;
+    if (isFloor) {
+      const maxW = rw - 2, maxH = rh - 2;
+      const scale = Math.min(maxW / iw, maxH / ih);
+      const dw = Math.max(1, Math.round(iw * scale));
+      const dh = Math.max(1, Math.round(ih * scale));
+      const dx = rx + Math.round((rw - dw) / 2);
+      const dy = ry + Math.round((rh - dh) / 2);
+      c.drawImage(sp.img, dx, dy, dw, dh);
+    } else {
+      // 實體家具允許略微向上突出（貼齊地面底線，視覺比例更自然）
+      const maxW = rw - 2;
+      const maxH = (id === 'clock_gear' || id === 'lamp_brass') ? rh + 12 : (id === 'chair_wood' || id === 'plant_potted' || id === 'flower_vase' || id === 'bonsai_sakura' || id === 'globe_star') ? rh + 6 : rh + 2;
+      const scale = Math.min(maxW / iw, maxH / ih);
+      const dw = Math.max(1, Math.round(iw * scale));
+      const dh = Math.max(1, Math.round(ih * scale));
+      const dx = rx + Math.round((rw - dw) / 2);
+      const dy = ry + rh - 2 - dh;
+      c.fillStyle = 'rgba(0,0,0,0.20)';
+      c.beginPath(); c.ellipse(rx + rw / 2, ry + rh - 3, Math.max(6, dw * 0.42), 3.2, 0, 0, Math.PI * 2); c.fill();
+      c.drawImage(sp.img, dx, dy, dw, dh);
+      // 保留輕量動態氛圍效果
+      if (id === 'lamp_brass' && (tick % 50) < 35) {
+        c.fillStyle = 'rgba(255, 232, 130, 0.16)';
+        c.beginPath(); c.arc(dx + dw / 2, dy + dh * 0.24, 15, 0, Math.PI * 2); c.fill();
+      } else if (id === 'fireplace' && (tick % 16) < 8) {
+        c.fillStyle = 'rgba(255, 175, 65, 0.18)';
+        c.beginPath(); c.arc(dx + dw / 2, dy + dh * 0.72, 10, 0, Math.PI * 2); c.fill();
+      } else if (id === 'bonsai_sakura') {
+        const py = dy + dh * 0.35 + (tick % 18) * 0.9;
+        c.fillStyle = '#ffd4e3';
+        c.fillRect(Math.round(dx + dw * 0.68), Math.round(Math.min(ry + rh - 4, py)), 2, 2);
+      }
+    }
+    c.restore();
+    return;
+  }
+
+  const p = (ox, oy, pw, ph, col) => { c.fillStyle = col; c.fillRect(rx + ox, ry + oy, pw, ph); };
+  c.save();
+
+  switch (id) {
+    case 'rug_cream':
+      p(2, 6, rw - 4, rh - 10, '#6e5235');
+      p(4, 8, rw - 8, rh - 14, '#efe4cb');
+      p(6, 10, rw - 12, rh - 18, '#dfd0ae');
+      p(10, 14, rw - 20, rh - 26, '#f6eedb');
+      // 流蘇邊
+      for (let fx = 6; fx < rw - 6; fx += 5) { p(fx, 4, 2, 2, '#f0e5cc'); p(fx, rh - 4, 2, 2, '#f0e5cc'); }
+      break;
+
+    case 'rug_crimson':
+      p(2, 6, rw - 4, rh - 10, '#4a1820');
+      p(4, 8, rw - 8, rh - 14, '#a62639');
+      p(6, 10, rw - 12, rh - 18, '#e3b04b');
+      p(8, 12, rw - 16, rh - 22, '#8c1d2e');
+      p(Math.floor(rw / 2) - 4, Math.floor(rh / 2) - 3, 8, 6, '#f5d06e');
+      for (let fx = 6; fx < rw - 6; fx += 5) { p(fx, 4, 2, 2, '#e3b04b'); p(fx, rh - 4, 2, 2, '#e3b04b'); }
+      break;
+
+    case 'rug_star':
+      p(2, 6, rw - 4, rh - 10, '#141936');
+      p(4, 8, rw - 8, rh - 14, '#2b3a78');
+      p(6, 10, rw - 12, rh - 18, '#1e2859');
+      p(8, 12, rw - 16, rh - 22, '#2d3f85');
+      // 閃爍星點
+      const tw = (tick % 40 < 20) ? '#fff6b0' : '#9ee5ff';
+      p(11, 14, 2, 2, '#fff6b0'); p(rw - 14, 15, 2, 2, tw);
+      p(Math.floor(rw / 2) - 2, Math.floor(rh / 2) - 2, 4, 4, '#ffe066');
+      p(14, rh - 14, 2, 2, tw); p(rw - 12, rh - 13, 2, 2, '#fff6b0');
+      break;
+
+    case 'chair_wood':
+      // 陰影
+      c.fillStyle = 'rgba(0,0,0,0.22)'; c.fillRect(rx + 10, ry + rh - 5, rw - 20, 4);
+      // 椅背
+      p(12, 6, rw - 24, 12, '#6b4226');
+      p(14, 8, rw - 28, 8, '#a87042');
+      p(14, 8, rw - 28, 2, '#c9905c');
+      // 椅座
+      p(10, 18, rw - 20, 5, '#59341d');
+      p(11, 17, rw - 22, 4, '#bd814d');
+      // 椅腳
+      p(12, 22, 3, 8, '#4d2b16'); p(rw - 15, 22, 3, 8, '#4d2b16');
+      break;
+
+    case 'stool_velvet':
+      c.fillStyle = 'rgba(0,0,0,0.22)'; c.fillRect(rx + 11, ry + rh - 5, rw - 22, 4);
+      p(12, 13, rw - 24, 9, '#5e1a2a');
+      p(13, 12, rw - 26, 7, '#b5344f');
+      p(15, 13, rw - 30, 3, '#e05875');
+      p(14, 21, 3, 8, '#7a522b'); p(rw - 17, 21, 3, 8, '#7a522b');
+      p(18, 22, rw - 36, 2, '#59391b');
+      break;
+
+    case 'table_oak':
+      c.fillStyle = 'rgba(0,0,0,0.24)'; c.fillRect(rx + 6, ry + rh - 6, rw - 12, 5);
+      // 桌腳
+      p(12, 20, 4, 10, '#4d2d18'); p(rw - 16, 20, 4, 10, '#4d2d18');
+      // 桌面
+      p(6, 10, rw - 12, 12, '#59351c');
+      p(8, 11, rw - 16, 9, '#a66e3d');
+      p(8, 11, rw - 16, 3, '#cf945d');
+      // 小茶杯
+      p(Math.floor(rw / 2) - 3, 8, 6, 5, '#f2eee4');
+      p(Math.floor(rw / 2) - 2, 9, 4, 2, '#5ea86b');
+      break;
+
+    case 'table_dining':
+      c.fillStyle = 'rgba(0,0,0,0.25)'; c.fillRect(rx + 2, ry + rh - 5, rw - 4, 5);
+      p(5, 18, 4, 12, '#472814'); p(rw - 9, 18, 4, 12, '#472814');
+      p(2, 8, rw - 4, 13, '#4f2e18');
+      p(4, 9, rw - 8, 10, '#b07746');
+      p(4, 9, rw - 8, 3, '#d99e68');
+      // 桌旗
+      p(Math.floor(rw / 2) - 5, 9, 10, 10, '#c43b4b');
+      p(Math.floor(rw / 2) - 4, 10, 8, 8, '#f0d078');
+      p(Math.floor(rw / 2) - 3, 11, 6, 6, '#c43b4b');
+      break;
+
+    case 'bookshelf_small':
+      c.fillStyle = 'rgba(0,0,0,0.26)'; c.fillRect(rx + 5, ry + rh - 4, rw - 10, 4);
+      p(6, 1, rw - 12, rh - 5, '#472915');
+      p(8, 3, rw - 16, rh - 9, '#85552f');
+      // 上層書
+      p(9, 5, rw - 18, 9, '#3a2212');
+      p(10, 6, 4, 8, '#d94848'); p(14, 7, 3, 7, '#4a90d9'); p(18, 6, 4, 8, '#4bb56d'); p(23, 7, 4, 7, '#e8b83c'); p(27, 6, 3, 8, '#9b60d9');
+      // 下層書
+      p(9, 17, rw - 18, 9, '#3a2212');
+      p(10, 18, 4, 8, '#e8b83c'); p(15, 19, 4, 7, '#5ea89e'); p(20, 18, 3, 8, '#c94a7a'); p(24, 18, 5, 8, '#d9d0bd');
+      break;
+
+    case 'cabinet_herb':
+      c.fillStyle = 'rgba(0,0,0,0.24)'; c.fillRect(rx + 6, ry + rh - 4, rw - 12, 4);
+      p(7, 4, rw - 14, rh - 8, '#452b18');
+      p(9, 6, rw - 18, rh - 12, '#7d5b3b');
+      // 小抽屜 × 4
+      p(10, 8, 9, 8, '#a67b4d'); p(13, 11, 3, 2, '#f0c869');
+      p(21, 8, 9, 8, '#a67b4d'); p(24, 11, 3, 2, '#f0c869');
+      p(10, 18, 9, 8, '#946c43'); p(13, 21, 3, 2, '#f0c869');
+      p(21, 18, 9, 8, '#946c43'); p(24, 21, 3, 2, '#f0c869');
+      // 頂部藥瓶
+      p(12, 1, 4, 4, '#5ce19e'); p(24, 1, 4, 4, '#7ac7ff');
+      break;
+
+    case 'chest_home':
+      c.fillStyle = 'rgba(0,0,0,0.26)'; c.fillRect(rx + 6, ry + rh - 5, rw - 12, 5);
+      p(7, 9, rw - 14, 19, '#3d2212');
+      p(9, 11, rw - 18, 6, '#9c5a2c');
+      p(9, 17, rw - 18, 9, '#7a431d');
+      // 黃銅飾條與鎖扣
+      p(11, 9, 3, 19, '#d9a441'); p(rw - 14, 9, 3, 19, '#d9a441');
+      p(Math.floor(rw / 2) - 3, 15, 6, 5, '#ffe066');
+      p(Math.floor(rw / 2) - 1, 17, 2, 2, '#3d2212');
+      break;
+
+    case 'plant_potted':
+      c.fillStyle = 'rgba(0,0,0,0.22)'; c.fillRect(rx + 12, ry + rh - 5, rw - 24, 4);
+      // 紅陶盆
+      p(13, 19, rw - 26, 9, '#8c3d27');
+      p(11, 17, rw - 22, 4, '#bf5a3b');
+      p(14, 20, rw - 28, 3, '#cf6c4c');
+      // 樹幹與葉叢
+      p(Math.floor(rw / 2) - 2, 12, 4, 6, '#6e4726');
+      p(12, 6, 16, 10, '#276e3b');
+      p(14, 3, 12, 10, '#3da854');
+      p(16, 4, 6, 4, '#6ee07e');
+      break;
+
+    case 'flower_vase':
+      c.fillStyle = 'rgba(0,0,0,0.20)'; c.fillRect(rx + 13, ry + rh - 5, rw - 26, 4);
+      // 白藍花瓶
+      p(15, 16, 10, 12, '#4a6b8c');
+      p(16, 17, 8, 9, '#e6f0f5');
+      p(17, 18, 6, 4, '#7bb8de');
+      // 花莖與向日葵
+      p(19, 10, 2, 7, '#2f8a48');
+      p(14, 3, 12, 10, '#ffd43b');
+      p(17, 5, 6, 6, '#6b3e1b');
+      p(18, 6, 2, 2, '#9c6230');
+      break;
+
+    case 'bonsai_sakura':
+      c.fillStyle = 'rgba(0,0,0,0.22)'; c.fillRect(rx + 10, ry + rh - 5, rw - 20, 4);
+      p(11, 20, 18, 8, '#384752');
+      p(13, 21, 14, 3, '#587082');
+      p(17, 13, 4, 8, '#5c3c24'); p(14, 14, 4, 3, '#5c3c24');
+      p(9, 6, 22, 10, '#c4587e');
+      p(12, 3, 16, 10, '#f294b4');
+      p(15, 4, 8, 5, '#ffd4e3');
+      // 飄落花瓣
+      const py = 12 + (tick % 16);
+      p(26, Math.min(26, py), 2, 2, '#ffd4e3');
+      break;
+
+    case 'lamp_brass':
+      c.fillStyle = 'rgba(0,0,0,0.20)'; c.fillRect(rx + 14, ry + rh - 4, rw - 28, 4);
+      // 底座與燈桿
+      p(15, 25, 10, 4, '#9c6e24');
+      p(19, 11, 2, 15, '#c99338');
+      // 燈罩 + 暖光
+      p(12, 3, 16, 9, '#9e621f');
+      p(13, 4, 14, 7, '#ffe694');
+      p(15, 5, 10, 4, '#fff8d4');
+      if ((tick % 50) < 35) {
+        c.fillStyle = 'rgba(255, 232, 130, 0.16)';
+        c.beginPath(); c.arc(rx + 20, ry + 10, 16, 0, Math.PI * 2); c.fill();
+      }
+      break;
+
+    case 'clock_gear':
+      c.fillStyle = 'rgba(0,0,0,0.25)'; c.fillRect(rx + 10, ry + rh - 4, rw - 20, 4);
+      p(12, 1, 16, rh - 5, '#472a17');
+      p(14, 3, 12, rh - 9, '#8c5a32');
+      // 鐘面
+      p(15, 5, 10, 10, '#f5eedc');
+      p(19, 7, 2, 4, '#24180e'); p(20, 10, 3, 1, '#24180e');
+      // 擺錘
+      const swing = Math.round(Math.sin(tick * 0.1) * 2);
+      p(19 + swing, 17, 2, 7, '#e3b04b');
+      p(18 + swing, 23, 4, 3, '#ffe066');
+      break;
+
+    case 'fireplace':
+      c.fillStyle = 'rgba(0,0,0,0.28)'; c.fillRect(rx + 3, ry + rh - 4, rw - 6, 4);
+      p(4, 3, rw - 8, rh - 7, '#6b3328');
+      p(6, 5, rw - 12, rh - 11, '#9c4c3a');
+      p(2, 1, rw - 4, 5, '#593327'); // 壁爐台
+      p(12, 14, rw - 24, 15, '#1f1210'); // 爐口
+      // 跳動火焰
+      const fl = (tick % 16 < 8) ? 0 : 2;
+      p(14, 21 - fl, 12, 7 + fl, '#ff5924');
+      p(16, 22 - Math.floor(fl / 2), 8, 5, '#ffc43d');
+      p(18, 24, 4, 3, '#fff7b2');
+      break;
+
+    case 'trophy_slime':
+      c.fillStyle = 'rgba(0,0,0,0.24)'; c.fillRect(rx + 10, ry + rh - 5, rw - 20, 4);
+      // 木座
+      p(11, 22, 18, 6, '#59351c'); p(13, 24, 14, 2, '#f0c44d');
+      // 黃金史萊姆
+      p(14, 12, 12, 10, '#c98816');
+      p(12, 15, 16, 7, '#f2bd2e');
+      p(15, 10, 10, 9, '#ffdf6b');
+      p(15, 16, 2, 2, '#3d240b'); p(23, 16, 2, 2, '#3d240b');
+      p(17, 11, 3, 2, '#fff9cc');
+      break;
+
+    case 'globe_star':
+      c.fillStyle = 'rgba(0,0,0,0.24)'; c.fillRect(rx + 11, ry + rh - 5, rw - 22, 4);
+      p(14, 24, 12, 4, '#8c6626');
+      p(18, 19, 4, 6, '#c99638');
+      // 水晶球
+      c.fillStyle = '#334d99'; c.beginPath(); c.arc(rx + 20, ry + 12, 10, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#62a2ff'; c.beginPath(); c.arc(rx + 19, ry + 11, 8, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#b8e4ff'; c.beginPath(); c.arc(rx + 17, ry + 8, 3, 0, Math.PI * 2); c.fill();
+      // 旋轉星環
+      const sx = Math.round(Math.cos(tick * 0.08) * 10);
+      p(20 + sx, 11, 3, 3, '#fff08a');
+      break;
+
+    default:
+      p(8, 8, rw - 16, rh - 16, '#c99338');
+      break;
+  }
+  c.restore();
+}
+
+function getFurnitureIconDataUrl(id) {
+  if (_furnIconCache[id]) return _furnIconCache[id];
+  const cvs = document.createElement('canvas');
+  cvs.width = 40; cvs.height = 34;
+  const c = cvs.getContext('2d');
+  c.imageSmoothingEnabled = false;
+  drawFurnitureSprite(c, id, 0, 0, 40, 34, 0);
+  const url = cvs.toDataURL('image/png');
+  _furnIconCache[id] = url;
+  return url;
+}
+
+/** 繪製主角的家外觀（優先使用去背精靈，載入失敗自動 fallback 原生像素小屋） */
+function drawHomesteadHouseExterior(c, x, y, tick) {
+  const rx = Math.round(x), ry = Math.round(y);
+  const sp = getHomeSprite('house_exterior.png');
+  if (sp && sp.ready && sp.img.naturalWidth > 0 && sp.img.naturalHeight > 0) {
+    const iw = sp.img.naturalWidth, ih = sp.img.naturalHeight;
+    const dw = 160;
+    const dh = Math.round(dw * ih / iw);
+    const dx = rx + 88 - Math.round(dw / 2);
+    const dy = ry + 132 - dh;
+    c.save();
+    c.imageSmoothingEnabled = false;
+    c.fillStyle = 'rgba(20, 28, 16, 0.34)';
+    c.beginPath(); c.ellipse(rx + 88, ry + 128, 84, 15, 0, 0, Math.PI * 2); c.fill();
+    c.drawImage(sp.img, dx, dy, dw, dh);
+    // 動態炊煙（從左側磚煙囪緩緩飄出）
+    for (let i = 0; i < 3; i++) {
+      const p = ((tick * 0.016 + i / 3) % 1);
+      const sx = dx + dw * 0.28 + Math.sin(tick * 0.05 + i * 2) * 4 + p * 8;
+      const sy = dy + dh * 0.14 - p * 22;
+      c.fillStyle = `rgba(255, 252, 242, ${((1 - p) * 0.5).toFixed(2)})`;
+      c.beginPath(); c.arc(sx, sy, 3 + p * 4, 0, Math.PI * 2); c.fill();
+    }
+    c.restore();
+    return;
+  }
+
+  // 建築地面陰影
+  c.fillStyle = 'rgba(20, 28, 16, 0.34)';
+  c.beginPath(); c.ellipse(rx + 88, ry + 128, 88, 16, 0, 0, Math.PI * 2); c.fill();
+
+  // 牆壁主體
+  px(c, rx + 18, ry + 54, 140, 74, '#ede1c7');
+  px(c, rx + 18, ry + 104, 140, 24, '#c4b494'); // 石基
+  // 木樑邊框
+  px(c, rx + 18, ry + 54, 7, 74, '#6b4226');
+  px(c, rx + 151, ry + 54, 7, 74, '#6b4226');
+  px(c, rx + 18, ry + 98, 140, 6, '#7a4d2c');
+  // 煙囪 + 動態炊煙
+  px(c, rx + 118, ry + 4, 22, 42, '#7d5748');
+  px(c, rx + 114, ry + 2, 30, 6, '#593c31');
+  for (let i = 0; i < 3; i++) {
+    const p = ((tick * 0.018 + i / 3) % 1);
+    const sx = rx + 128 + Math.sin(tick * 0.05 + i * 2) * 5 + p * 10;
+    const sy = ry - 4 - p * 26;
+    c.fillStyle = `rgba(255, 252, 242, ${((1 - p) * 0.55).toFixed(2)})`;
+    c.beginPath(); c.arc(sx, sy, 4 + p * 5, 0, Math.PI * 2); c.fill();
+  }
+  // 瓦片斜屋頂
+  c.fillStyle = '#8c3b2b';
+  c.beginPath();
+  c.moveTo(rx + 4, ry + 62);
+  c.lineTo(rx + 88, ry + 10);
+  c.lineTo(rx + 172, ry + 62);
+  c.closePath(); c.fill();
+  c.fillStyle = '#b54d38';
+  c.beginPath();
+  c.moveTo(rx + 14, ry + 58);
+  c.lineTo(rx + 88, ry + 16);
+  c.lineTo(rx + 162, ry + 58);
+  c.closePath(); c.fill();
+  // 屋頂橫紋亮面
+  for (let ryOff = 24; ryOff <= 54; ryOff += 8) {
+    const span = (ryOff - 10) * 1.48;
+    px(c, rx + 88 - span, ry + ryOff, span * 2, 2, 'rgba(255, 210, 175, 0.25)');
+  }
+  // 木門
+  px(c, rx + 72, ry + 84, 32, 44, '#543019');
+  px(c, rx + 76, ry + 88, 24, 38, '#8c542b');
+  px(c, rx + 78, ry + 90, 20, 14, '#a66838');
+  px(c, rx + 94, ry + 107, 4, 4, '#ffd859'); // 門把
+  // 門墊
+  px(c, rx + 70, ry + 128, 36, 9, '#b88b4b');
+  px(c, rx + 73, ry + 130, 30, 5, '#d4aa68');
+  // 左右暖光窗戶 + 花窗台
+  [rx + 32, rx + 114].forEach(wx => {
+    px(c, wx, ry + 72, 28, 24, '#543019');
+    px(c, wx + 3, ry + 75, 22, 18, '#ffe28a');
+    px(c, wx + 13, ry + 75, 2, 18, '#6b4226');
+    px(c, wx + 3, ry + 83, 22, 2, '#6b4226');
+    px(c, wx - 2, ry + 95, 32, 6, '#7a4d2c');
+    px(c, wx + 3, ry + 92, 6, 4, '#ff7b8a');
+    px(c, wx + 12, ry + 91, 6, 5, '#ffe066');
+    px(c, wx + 20, ry + 92, 5, 4, '#79d66b');
+  });
+  // 可愛信箱
+  px(c, rx + 162, ry + 116, 4, 16, '#59371e');
+  px(c, rx + 157, ry + 108, 14, 9, '#c94040');
+  px(c, rx + 160, ry + 110, 8, 2, '#ff9aa8');
+}
+
+/** 繪製農田（支援真實種植狀態、澆水濕土、3 階段像素作物與成熟提示；保留 farm_bg.png） */
+function drawHomesteadFarmArea(c, tick) {
+  const fx = 342, fy = 66, fw = 236, fh = 114;
+  const farmSp = getHomeSprite('farm_bg.png');
+  const hasFarmSp = farmSp && farmSp.ready && farmSp.img.naturalWidth > 0 && farmSp.img.naturalHeight > 0;
+  if (hasFarmSp) {
+    c.save();
+    c.imageSmoothingEnabled = false;
+    c.drawImage(farmSp.img, fx - 2, fy - 2, fw + 4, fh + 4);
+    c.restore();
+  } else {
+    c.fillStyle = '#5e7f3a';
+    c.fillRect(fx, fy, fw, fh);
+  }
+  const hs = ensureHomesteadState();
+  let plantedCnt = 0, readyCnt = 0;
+  for (let row = 0; row < 3; row++) {
+    for (let col = 0; col < 5; col++) {
+      const idx = row * 5 + col;
+      const plot = (hs && hs.farmPlots) ? hs.farmPlots[idx] : null;
+      const prog = getCropProgress(plot);
+      const tx = fx + 18 + col * 42;
+      const ty = fy + 22 + row * 28;
+      // 濕土（已澆水）顏色更深更潤澤
+      const rimCol = (plot && plot.watered) ? '#3d2515' : '#6e492c';
+      const soilCol = (plot && plot.watered) ? '#59361f' : '#855936';
+      const furCol = (plot && plot.watered) ? '#2e1b0f' : '#5c3c22';
+      px(c, tx, ty, 36, 22, rimCol);
+      px(c, tx + 2, ty + 2, 32, 18, soilCol);
+      for (let furrow = 5; furrow < 18; furrow += 5) px(c, tx + 3, ty + furrow, 30, 2, furCol);
+
+      if (prog.state !== 'empty') {
+        plantedCnt++;
+        const sw = Math.sin(tick * 0.07 + idx) > 0 ? 1 : 0;
+        if (prog.pct < 0.45) {
+          // 階段 1：剛發芽嫩苗
+          px(c, tx + 11, ty + 9, 4, 6, '#5cc24a');
+          px(c, tx + 21, ty + 10, 4, 5, '#7be067');
+        } else if (!prog.ready) {
+          // 階段 2：茂密成長中
+          px(c, tx + 7 + sw, ty + 4, 6, 12, '#3d9941');
+          px(c, tx + 16, ty + 3, 6, 13, '#58c456');
+          px(c, tx + 24 - sw, ty + 5, 6, 11, '#3d9941');
+        } else {
+          // 階段 3：成熟搖曳＋閃亮標記
+          readyCnt++;
+          const colMain = (prog.crop && prog.crop.color) || '#ffe066';
+          px(c, tx + 6 + sw, ty + 4, 7, 13, '#3c8f38');
+          px(c, tx + 15, ty + 2, 7, 15, '#4eb548');
+          px(c, tx + 24 - sw, ty + 4, 7, 13, '#3c8f38');
+          px(c, tx + 7 + sw, ty + 3, 6, 6, colMain);
+          px(c, tx + 16, ty + 1, 6, 6, colMain);
+          px(c, tx + 25 - sw, ty + 3, 6, 6, colMain);
+          if ((tick % 24) < 14) {
+            px(c, tx + 30, ty - 2, 4, 4, '#fff7a8');
+          }
+        }
+      }
+    }
+  }
+  if (!hasFarmSp) {
+    c.strokeStyle = '#6b4226'; c.lineWidth = 4;
+    c.strokeRect(fx, fy, fw, fh);
+    for (let p = fx; p <= fx + fw; p += 26) {
+      px(c, p - 2, fy - 4, 5, 10, '#8c5a32');
+      px(c, p - 2, fy + fh - 6, 5, 10, '#8c5a32');
+    }
+  }
+  // 動態告示牌
+  px(c, fx + 32, fy - 18, 172, 18, 'rgba(30, 20, 12, 0.9)');
+  c.strokeStyle = readyCnt > 0 ? '#7ef2c8' : '#e5b24c'; c.lineWidth = 1.2;
+  c.strokeRect(fx + 32, fy - 18, 172, 18);
+  c.font = 'bold 10.5px sans-serif'; c.textAlign = 'center';
+  c.fillStyle = readyCnt > 0 ? '#a8ffd6' : '#ffe9a8';
+  c.fillText(`🌾 農田 (${plantedCnt}/15${readyCnt > 0 ? `｜可收 ${readyCnt}!` : ''})`, fx + 118, fy - 5);
+}
+
+/** 繪製 3 款新增奇幻動物的可愛像素精靈（無 PNG 時自動啟用） */
+function drawExtraFantasyAnimalSprite(c, typeId, x, y, tick, facingLeft) {
+  const rx = Math.round(x), ry = Math.round(y);
+  const bob = Math.abs(Math.sin(tick * 0.11)) * 1.6;
+  c.save();
+  c.fillStyle = 'rgba(20, 30, 15, 0.25)';
+  c.beginPath(); c.ellipse(rx, ry + 11, 10, 3, 0, 0, Math.PI * 2); c.fill();
+  c.translate(rx, Math.round(ry + 11 - bob));
+  if (facingLeft) c.scale(-1, 1);
+
+  if (typeId === 'slime_bunny') {
+    // 蜜晶史萊姆兔（半透明琥珀果凍長耳兔）
+    c.fillStyle = '#d98a1c'; c.fillRect(-7, -11, 14, 10);
+    c.fillStyle = '#ffc94d'; c.fillRect(-6, -10, 12, 8);
+    c.fillStyle = '#fff3b0'; c.fillRect(-4, -9, 5, 3);
+    c.fillStyle = '#ffbe33'; c.fillRect(-5, -17, 3, 7); c.fillRect(2, -17, 3, 7);
+    c.fillStyle = '#ffe58a'; c.fillRect(-4, -16, 1, 5); c.fillRect(3, -16, 1, 5);
+    c.fillStyle = '#3d2208'; c.fillRect(-3, -6, 2, 2); c.fillRect(2, -6, 2, 2);
+  } else if (typeId === 'crystal_pig') {
+    // 魔力結晶豬（粉豬背上長出紫水晶）
+    c.fillStyle = '#c46a87'; c.fillRect(-9, -11, 18, 10);
+    c.fillStyle = '#f29ab6'; c.fillRect(-8, -10, 16, 8);
+    c.fillStyle = '#ffccd9'; c.fillRect(6, -8, 5, 5); // 鼻
+    c.fillStyle = '#8c3b55'; c.fillRect(8, -7, 1, 2); c.fillRect(10, -7, 1, 2);
+    c.fillStyle = '#a35ee8'; c.fillRect(-5, -15, 5, 5); c.fillRect(0, -13, 4, 3);
+    c.fillStyle = '#e0b8ff'; c.fillRect(-4, -14, 2, 3);
+    c.fillStyle = '#381822'; c.fillRect(3, -8, 2, 2);
+    c.fillStyle = '#8c3b55'; c.fillRect(-7, -1, 3, 3); c.fillRect(3, -1, 3, 3);
+  } else if (typeId === 'moon_deer') {
+    // 月牙靈鹿（淺藍銀身、金月鹿角）
+    c.fillStyle = '#4e6fa8'; c.fillRect(-9, -12, 17, 9);
+    c.fillStyle = '#8ab6f2'; c.fillRect(-8, -11, 15, 7);
+    c.fillStyle = '#dcebff'; c.fillRect(-5, -10, 3, 2); c.fillRect(0, -9, 3, 2);
+    c.fillStyle = '#8ab6f2'; c.fillRect(4, -20, 6, 10); // 頸與頭
+    c.fillStyle = '#243554'; c.fillRect(7, -17, 2, 2);
+    c.fillStyle = '#ffe066'; c.fillRect(5, -26, 2, 6); c.fillRect(8, -25, 2, 5); c.fillRect(6, -27, 4, 2); // 金色月牙角
+    c.fillStyle = '#4e6fa8'; c.fillRect(-7, -3, 2, 5); c.fillRect(4, -3, 2, 5);
+  }
+  c.restore();
+}
+
+/** 繪製奇幻牧場（即時顯示玩家實際領養的所有奇幻動物與可採收標記；保留 pasture_bg.png） */
+function drawHomesteadPastureArea(c, tick) {
+  const px0 = 342, py0 = 216, pw = 236, ph = 114;
+  const pastSp = getHomeSprite('pasture_bg.png');
+  const hasPastSp = pastSp && pastSp.ready && pastSp.img.naturalWidth > 0 && pastSp.img.naturalHeight > 0;
+  if (hasPastSp) {
+    c.save();
+    c.imageSmoothingEnabled = false;
+    c.drawImage(pastSp.img, px0 - 2, py0 - 2, pw + 4, ph + 4);
+    c.restore();
+    const wx = Math.sin(tick * 0.08) * 3;
+    px(c, px0 + 168 + wx, py0 + 76, 12, 2, 'rgba(255,255,255,0.65)');
+  } else {
+    px(c, px0, py0, pw, ph, '#5f9e48');
+    for (let i = 0; i < 18; i++) {
+      px(c, px0 + 14 + (i * 41) % (pw - 24), py0 + 16 + (i * 29) % (ph - 26), 4, 3, '#7cc75a');
+    }
+    c.fillStyle = '#3c8db8';
+    c.beginPath(); c.ellipse(px0 + 178, py0 + 78, 34, 20, 0, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#5ebae3';
+    c.beginPath(); c.ellipse(px0 + 178, py0 + 76, 26, 13, 0, 0, Math.PI * 2); c.fill();
+    const wx = Math.sin(tick * 0.08) * 3;
+    px(c, px0 + 168 + wx, py0 + 72, 12, 2, 'rgba(255,255,255,0.65)');
+    px(c, px0 + 22, py0 + 78, 42, 14, '#5e391e');
+    px(c, px0 + 25, py0 + 81, 36, 8, '#f0c659');
+  }
+
+  // 繪製玩家領養的每一隻奇幻動物
+  const hs = ensureHomesteadState();
+  const animals = (hs && Array.isArray(hs.animals)) ? hs.animals : [];
+  let readyCnt = 0;
+  animals.forEach((an, idx) => {
+    const spMeta = ANIMAL_BY_ID[an.typeId];
+    if (!spMeta) return;
+    const prog = getAnimalProgress(an);
+    if (prog.ready) readyCnt++;
+    const baseCol = idx % 3;
+    const baseRow = Math.floor(idx / 3);
+    const speed = 0.018 + (idx % 3) * 0.004;
+    const ax = px0 + 48 + baseCol * 52 + Math.sin(tick * speed + idx * 1.9) * 14;
+    const ay = py0 + 38 + baseRow * 36 + Math.cos(tick * speed * 0.8 + idx * 1.3) * 7;
+    const vx = Math.cos(tick * speed + idx * 1.9);
+
+    const extSp = getHomeSprite(spMeta.spriteFile);
+    if (extSp && extSp.ready && extSp.img.naturalWidth > 0) {
+      const bob = Math.abs(Math.sin(tick * 0.12 + idx)) * 1.5;
+      const isSheep = (an.typeId === 'cloud_sheep');
+      const sizeMap = {
+        light_chicken: { w: 16, h: 17, srx: 7.5 },
+        cloud_sheep:   { w: 26, h: 22, srx: 11.5 },
+        slime_bunny:   { w: 18, h: 20, srx: 8.5 },
+        crystal_pig:   { w: 22, h: 19, srx: 10 },
+        moon_deer:     { w: 21, h: 26, srx: 9 }
+      };
+      const sz = sizeMap[an.typeId] || { w: 20, h: 20, srx: 9 };
+      c.save();
+      c.imageSmoothingEnabled = false;
+      c.fillStyle = 'rgba(20, 30, 15, 0.25)';
+      c.beginPath(); c.ellipse(ax, ay + 11, sz.srx, 2.8, 0, 0, Math.PI * 2); c.fill();
+      c.translate(Math.round(ax), Math.round(ay + 11 - bob));
+      if (isSheep ? (vx > 0) : (vx < 0)) c.scale(-1, 1);
+      c.drawImage(extSp.img, -sz.w / 2, -sz.h, sz.w, sz.h);
+      c.restore();
+    } else {
+      drawExtraFantasyAnimalSprite(c, an.typeId, ax, ay, tick + idx * 9, vx < 0);
+    }
+    if (prog.ready) {
+      const bobY = Math.round(Math.sin(tick * 0.16 + idx) * 2);
+      const badgeTop = (an.typeId === 'moon_deer') ? (ay - 28 + bobY) : (ay - 22 + bobY);
+      px(c, ax - 5, badgeTop, 10, 9, '#ffe066');
+      c.font = 'bold 9px sans-serif'; c.textAlign = 'center'; c.fillStyle = '#3d2208';
+      c.fillText('!', ax, badgeTop + 8);
+    } else if (an.petted) {
+      const heartY = (an.typeId === 'moon_deer') ? (ay - 20) : (ay - 14);
+      c.font = 'bold 9px sans-serif'; c.textAlign = 'center'; c.fillStyle = '#ff7b9c';
+      c.fillText('♥', ax, heartY);
+    }
+  });
+
+  if (!hasPastSp) {
+    c.strokeStyle = '#7a4f2c'; c.lineWidth = 4;
+    c.strokeRect(px0, py0, pw, ph);
+    for (let p = px0; p <= px0 + pw; p += 26) {
+      px(c, p - 2, py0 - 4, 5, 10, '#9c683d');
+      px(c, p - 2, py0 + ph - 6, 5, 10, '#9c683d');
+    }
+  }
+  px(c, px0 + 28, py0 - 18, 180, 18, 'rgba(30, 20, 12, 0.9)');
+  c.strokeStyle = readyCnt > 0 ? '#7ef2c8' : '#e5b24c'; c.lineWidth = 1.2;
+  c.strokeRect(px0 + 28, py0 - 18, 180, 18);
+  c.font = 'bold 10.5px sans-serif'; c.textAlign = 'center';
+  c.fillStyle = readyCnt > 0 ? '#a8ffd6' : '#ffe9a8';
+  c.fillText(`🐾 奇幻牧場 (${animals.length}/${PASTURE_MAX_ANIMALS}${readyCnt > 0 ? `｜可採 ${readyCnt}!` : ''})`, px0 + 118, py0 - 5);
+}
+
+/** 室內固定床鋪（免費回滿 HP/MP） */
+function drawHomeBed(c, x, y) {
+  if (USE_HOME_BED_SPRITE) {
+    const sp = getHomeSprite('home_bed.png');
+    if (sp && sp.ready && sp.img.naturalWidth > 0 && sp.img.naturalHeight > 0) {
+      const dw = 76, dh = Math.round(dw * sp.img.naturalHeight / sp.img.naturalWidth);
+      c.save(); c.imageSmoothingEnabled = false;
+      c.drawImage(sp.img, Math.round(x), Math.round(y + 48 - dh), dw, dh);
+      c.restore();
+      return;
+    }
+  }
+  px(c, x, y, 76, 48, '#543019');
+  px(c, x + 3, y + 3, 70, 42, '#8c542b');
+  // 枕頭
+  px(c, x + 7, y + 7, 22, 16, '#f7f2e8');
+  px(c, x + 9, y + 9, 18, 12, '#e8e0cf');
+  // 棉被
+  px(c, x + 28, y + 6, 42, 36, '#3876a8');
+  px(c, x + 30, y + 8, 38, 32, '#579fd4');
+  px(c, x + 28, y + 6, 8, 36, '#dcebf7'); // 被折邊
+}
+
+/** 室內固定廚房灶台（第三階段開放料理；優先使用正交去背精靈） */
+function drawHomeKitchenStove(c, x, y, tick) {
+  const sp = getHomeSprite('home_kitchen_stove.png');
+  if (sp && sp.ready && sp.img.naturalWidth > 0 && sp.img.naturalHeight > 0) {
+    const dw = 76, dh = Math.round(dw * sp.img.naturalHeight / sp.img.naturalWidth);
+    const dx = Math.round(x), dy = Math.round(y + 36 - dh);
+    c.save(); c.imageSmoothingEnabled = false;
+    c.drawImage(sp.img, dx, dy, dw, dh);
+    // 爐口微微暖光呼吸（對準左側火膛位置）
+    if ((tick % 20) < 10) {
+      c.fillStyle = 'rgba(255, 160, 50, 0.16)';
+      c.beginPath(); c.arc(dx + dw * 0.32, dy + dh * 0.60, 11, 0, Math.PI * 2); c.fill();
+    }
+    c.restore();
+    return;
+  }
+  px(c, x, y, 76, 36, '#4f4640');
+  px(c, x + 2, y + 2, 72, 26, '#8f8479');
+  // 爐口與小鍋子
+  px(c, x + 12, y + 6, 22, 16, '#2b2420');
+  const fl = (tick % 16 < 8) ? '#ff7b24' : '#ffcf40';
+  px(c, x + 17, y + 10, 12, 8, fl);
+  // 湯鍋
+  px(c, x + 44, y + 5, 22, 18, '#3b4a5e');
+  px(c, x + 46, y + 7, 18, 12, '#627999');
+  const steamY = (tick * 0.4) % 10;
+  px(c, x + 50, y + 2 - steamY, 3, 3, 'rgba(255,255,255,0.6)');
+  px(c, x + 58, y - steamY, 3, 3, 'rgba(255,255,255,0.45)');
+}
+
+/* ============================================================
+   4. 莊園外景 (homestead) & 室內 (home) 狀態、攝影機與互動
+   ============================================================ */
+const HS_W = 640, HS_H = 360;
+const HOME_ROOM_X = 120, HOME_ROOM_Y = 104, HOME_CELL_W = 40, HOME_CELL_H = 34;
+const HOME_COLS = 10, HOME_ROWS = 6;
+// 固定功能格位（不可被家具覆蓋）：床鋪 (0,0)(1,0)、灶台 (8,0)(9,0)、大門地毯 (4,5)(5,5)
+function isHomeCellReserved(gx, gy) {
+  if (gy === 0 && (gx === 0 || gx === 1 || gx === 8 || gx === 9)) return true;
+  if (gy === HOME_ROWS - 1 && (gx === 4 || gx === 5)) return true;
+  return false;
+}
+
+let HS = null;
+const hsKeys = {};
+const hsJoy = { active: false, dx: 0, dy: 0, pointerId: null };
+
+function getHsCamera(cvs, pxX, pxY) {
+  const full = { visW: HS_W, visH: HS_H, camX: HS_W / 2, camY: HS_H / 2, offsetX: 0, offsetY: 0 };
+  if (!HS || !cvs) return full;
+  const rect = cvs.getBoundingClientRect();
+  if (!rect || rect.width < 1 || rect.height < 1) return full;
+  const boxAspect = rect.width / rect.height;
+  const canvasAspect = cvs.width / cvs.height;
+  const isCover = (getComputedStyle(cvs).objectFit === 'cover');
+  let visW = HS_W, visH = HS_H;
+  if (isCover) {
+    if (boxAspect < canvasAspect) visW = HS_W * (boxAspect / canvasAspect);
+    else if (boxAspect > canvasAspect) visH = HS_H * (canvasAspect / boxAspect);
+  }
+  const halfW = visW / 2, halfH = visH / 2;
+  const targetX = Math.max(halfW, Math.min(HS_W - halfW, pxX));
+  const targetY = Math.max(halfH, Math.min(HS_H - halfH, pxY));
+  if (typeof HS.camX !== 'number') HS.camX = targetX;
+  if (typeof HS.camY !== 'number') HS.camY = targetY;
+  const camX = Math.max(halfW, Math.min(HS_W - halfW, HS.camX));
+  const camY = Math.max(halfH, Math.min(HS_H - halfH, HS.camY));
+  return { visW, visH, camX, camY, targetX, targetY, offsetX: HS_W / 2 - camX, offsetY: HS_H / 2 - camY };
+}
+
+function enterHomestead(spawnOpts) {
+  ensureHomesteadState();
+  const sx = (spawnOpts && typeof spawnOpts.x === 'number') ? spawnOpts.x : 582;
+  const sy = (spawnOpts && typeof spawnOpts.y === 'number') ? spawnOpts.y : 188;
+  const sdir = (spawnOpts && spawnOpts.dir) ? spawnOpts.dir : 'left';
+  HS = {
+    player: { x: sx, y: sy, dir: sdir, frame: 0, moving: false, running: false },
+    camX: sx, camY: sy,
+    trail: [],
+    target: null,
+    nearObj: null,
+    editMode: false,
+    selectedFurnId: null,
+    tick: 0
+  };
+  for (let i = 0; i < 40; i++) HS.trail.push({ x: sx, y: sy + i * 0.5, dir: sdir });
+  if (typeof AudioSys !== 'undefined') AudioSys.sfxClick();
+  setMode('homestead');
+  updateHomesteadHud();
+}
+
+function enterHome() {
+  ensureHomesteadState();
+  const sx = HOME_ROOM_X + 5 * HOME_CELL_W;
+  const sy = HOME_ROOM_Y + 5 * HOME_CELL_H + 10;
+  HS = {
+    player: { x: sx, y: sy, dir: 'up', frame: 0, moving: false, running: false },
+    camX: sx, camY: sy,
+    trail: [],
+    target: null,
+    nearObj: null,
+    editMode: false,
+    selectedFurnId: null,
+    hoverCell: null,
+    tick: 0
+  };
+  for (let i = 0; i < 40; i++) HS.trail.push({ x: sx, y: sy + i * 0.5, dir: 'up' });
+  if (typeof AudioSys !== 'undefined') AudioSys.sfxClick();
+  setMode('home');
+  updateHomesteadHud();
+}
+
+function isHomesteadBlocked(x, y) {
+  if (x < 18 || x > HS_W - 18 || y < 28 || y > HS_H - 18) return true;
+  // 主角小屋牆基碰撞
+  if (x > 84 && x < 246 && y > 130 && y < 204) return true;
+  // 農田區圍欄碰撞
+  if (x > 336 && x < 584 && y > 62 && y < 184) return true;
+  // 牧場區圍欄碰撞
+  if (x > 336 && x < 584 && y > 212 && y < 334) return true;
+  return false;
+}
+
+function isHomeBlocked(x, y) {
+  const minX = HOME_ROOM_X + 14;
+  const maxX = HOME_ROOM_X + HOME_COLS * HOME_CELL_W - 14;
+  const minY = HOME_ROOM_Y + 12;
+  const maxY = HOME_ROOM_Y + HOME_ROWS * HOME_CELL_H - 8;
+  if (x < minX || x > maxX || y < minY || y > maxY) return true;
+  const gx = Math.floor((x - HOME_ROOM_X) / HOME_CELL_W);
+  const gy = Math.floor((y - HOME_ROOM_Y) / HOME_CELL_H);
+  // 灶台實體阻擋
+  if (gy === 0 && (gx === 8 || gx === 9)) return true;
+  // 已擺放的實體家具阻擋
+  const hs = ensureHomesteadState();
+  if (hs && !HS.editMode) {
+    for (const p of hs.placedFurniture) {
+      const meta = FURNITURE_BY_ID[p.id];
+      if (!meta || meta.layer === 'floor') continue;
+      if (p.gx === gx && p.gy === gy) return true;
+    }
+  }
+  return false;
+}
+
+function updateHomesteadActor(isInterior) {
+  if (!HS) return;
+  HS.tick++;
+  const modalOpen = $('modalBackdrop') && $('modalBackdrop').classList.contains('open');
+  if (modalOpen) { HS.player.moving = false; return; }
+
+  let vx = 0, vy = 0;
+  if (hsKeys['KeyW'] || hsKeys['ArrowUp'])    vy -= 1;
+  if (hsKeys['KeyS'] || hsKeys['ArrowDown'])  vy += 1;
+  if (hsKeys['KeyA'] || hsKeys['ArrowLeft'])  vx -= 1;
+  if (hsKeys['KeyD'] || hsKeys['ArrowRight']) vx += 1;
+
+  if (hsJoy.active && (Math.abs(hsJoy.dx) > 0.1 || Math.abs(hsJoy.dy) > 0.1)) {
+    vx = hsJoy.dx; vy = hsJoy.dy; HS.target = null;
+  } else if (vx !== 0 || vy !== 0) {
+    HS.target = null;
+  } else if (HS.target && !HS.editMode) {
+    const dx = HS.target.x - HS.player.x;
+    const dy = HS.target.y - HS.player.y;
+    const d = Math.hypot(dx, dy);
+    if (d < 6) HS.target = null;
+    else { vx = dx / d; vy = dy / d; }
+  }
+
+  const blockedFn = isInterior ? isHomeBlocked : isHomesteadBlocked;
+  const mag = Math.hypot(vx, vy);
+  if (mag > 0.05 && !HS.editMode) {
+    const speed = HS.player.running ? 3.2 : 2.0;
+    const stepX = (vx / Math.max(1, mag)) * speed;
+    const stepY = (vy / Math.max(1, mag)) * speed;
+    HS.player.dir = Math.abs(stepX) > Math.abs(stepY) ? (stepX < 0 ? 'left' : 'right') : (stepY < 0 ? 'up' : 'down');
+    let moved = false;
+    if (!blockedFn(HS.player.x + stepX, HS.player.y)) { HS.player.x += stepX; moved = true; }
+    if (!blockedFn(HS.player.x, HS.player.y + stepY)) { HS.player.y += stepY; moved = true; }
+    if (!moved) HS.target = null;
+    HS.player.moving = moved;
+    if (moved && HS.tick % 8 === 0) HS.player.frame = (HS.player.frame + 1) % 4;
+    if (moved) {
+      HS.trail.unshift({ x: HS.player.x, y: HS.player.y, dir: HS.player.dir });
+      if (HS.trail.length > 50) HS.trail.pop();
+    }
+  } else {
+    HS.player.moving = false; HS.player.frame = 0;
+  }
+
+  // 偵測附近互動物件
+  if (!isInterior) {
+    if (Math.hypot(HS.player.x - 166, HS.player.y - 214) < 42) HS.nearObj = 'door';
+    else if (HS.player.x > 322 && HS.player.x < 596 && HS.player.y > 164 && HS.player.y < 208) HS.nearObj = 'farm';
+    else if (HS.player.x > 322 && HS.player.x < 596 && HS.player.y >= 200 && HS.player.y < 236) HS.nearObj = 'pasture';
+    else if (Math.hypot(HS.player.x - 614, HS.player.y - 190) < 40) HS.nearObj = 'toTown';
+    else HS.nearObj = null;
+  } else {
+    if (HS.editMode) HS.nearObj = null;
+    else if (HS.player.x < HOME_ROOM_X + 92 && HS.player.y < HOME_ROOM_Y + 62) HS.nearObj = 'bed';
+    else if (HS.player.x > HOME_ROOM_X + 308 && HS.player.y < HOME_ROOM_Y + 62) HS.nearObj = 'kitchen';
+    else if (Math.abs(HS.player.x - (HOME_ROOM_X + 5 * HOME_CELL_W)) < 48 && HS.player.y > HOME_ROOM_Y + 5 * HOME_CELL_H - 6) HS.nearObj = 'exitHome';
+    else HS.nearObj = null;
+  }
+
+  const btnInt = $('btnHsInteract');
+  if (btnInt) {
+    const fReady = !isInterior ? getFarmReadyCount() : 0;
+    const pReady = !isInterior ? getPastureReadyCount() : 0;
+    const labelMap = {
+      door: '🏠 進入家中 (E)',
+      farm: fReady > 0 ? `🌾 收成農田 ${fReady}格 (E)` : '🌾 管理農田 (E)',
+      pasture: pReady > 0 ? `🐾 採收牧場 ${pReady}隻 (E)` : '🐾 管理牧場 (E)',
+      toTown: '▶ 返回城鎮 (E)',
+      bed: '🛏️ 床上休息回滿 (E)',
+      kitchen: '🍳 查看廚房灶台 (E)',
+      exitHome: '🚪 走出家門 (E)'
+    };
+    if (HS.nearObj && labelMap[HS.nearObj]) {
+      btnInt.style.display = 'inline-flex';
+      btnInt.textContent = labelMap[HS.nearObj];
+    } else {
+      btnInt.style.display = 'none';
+    }
+  }
+}
+
+function renderHomestead() {
+  if (!HS || typeof ctx === 'undefined') return;
+  updateHomesteadActor(false);
+  const cvs = ctx.canvas;
+  const cam = getHsCamera(cvs, HS.player.x, HS.player.y);
+  if (typeof cam.targetX === 'number') {
+    HS.camX += (cam.targetX - HS.camX) * 0.18;
+    HS.camY += (cam.targetY - HS.camY) * 0.18;
+  }
+  const rc = getHsCamera(cvs, HS.player.x, HS.player.y);
+
+  ctx.save();
+  ctx.scale(cvs.width / HS_W, cvs.height / HS_H);
+  ctx.translate(rc.offsetX, rc.offsetY);
+  ctx.imageSmoothingEnabled = false;
+
+  // 草地底色與細緻像素草紋
+  px(ctx, 0, 0, HS_W, HS_H, '#5f9446');
+  for (let gx = 16; gx < HS_W; gx += 34) {
+    for (let gy = 14; gy < HS_H; gy += 30) {
+      px(ctx, gx, gy, 4, 2, '#73ab57');
+      px(ctx, gx + 12, gy + 14, 3, 2, '#4f7f38');
+    }
+  }
+  // 石板小路（連接東側城鎮出口、家門、農田與牧場）
+  px(ctx, 148, 182, 492, 28, '#c2ad8a');
+  px(ctx, 148, 182, 492, 3, '#a69170');
+  px(ctx, 148, 207, 492, 3, '#9c8664');
+  for (let sx = 158; sx < 630; sx += 26) px(ctx, sx, 190 + (sx % 3), 18, 10, '#d1be9c');
+  // 往東返回城鎮地標
+  px(ctx, 598, 178, 38, 36, '#c7963e');
+  ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#24160b';
+  ctx.fillText('▶', 618, 194);
+  ctx.fillText('城鎮', 618, 206);
+
+  // 農田與牧場預留區
+  drawHomesteadFarmArea(ctx, HS.tick);
+  drawHomesteadPastureArea(ctx, HS.tick);
+
+  // 裝飾樹木（邊界）
+  const trees = [
+    [32, 36], [82, 24], [250, 32], [298, 40], [608, 40],
+    [32, 278], [76, 322], [174, 330], [274, 320], [608, 314]
+  ];
+  // Y 排序圖層：房屋、樹、隨從、主角
+  const drawList = [];
+  drawList.push({ y: 204, fn: () => drawHomesteadHouseExterior(ctx, 78, 76, HS.tick) });
+  trees.forEach(([tx, ty]) => {
+    drawList.push({
+      y: ty + 18,
+      fn: () => {
+        cFillEllipse(ctx, tx, ty + 16, 18, 7, 'rgba(18,30,14,0.34)');
+        px(ctx, tx - 5, ty, 10, 16, '#5c3c24');
+        px(ctx, tx - 18, ty - 22, 36, 26, '#276131');
+        px(ctx, tx - 14, ty - 28, 28, 20, '#3a8742');
+        px(ctx, tx - 8, ty - 25, 14, 9, '#62bd5b');
+      }
+    });
+  });
+
+  const activeComps = (G && Array.isArray(G.activeCompanions)) ? G.activeCompanions.slice(0, 2) : [];
+  activeComps.forEach((cid, idx) => {
+    const pt = HS.trail[Math.min(HS.trail.length - 1, (idx + 1) * 14)] || HS.player;
+    drawList.push({
+      y: pt.y,
+      fn: () => { if (typeof drawCompanionSprite === 'function') drawCompanionSprite(ctx, pt.x - 14, pt.y - 22, 0.9, cid, HS.tick + idx * 8, pt.dir); }
+    });
+  });
+  drawList.push({
+    y: HS.player.y,
+    fn: () => {
+      if (typeof drawHeroSprite === 'function') drawHeroSprite(ctx, HS.player.x - 15, HS.player.y - 28, 1, G.gender, G.classId, HS.player.frame, null, null, HS.player.dir, false);
+      else px(ctx, HS.player.x - 8, HS.player.y - 16, 16, 16, '#ffe066');
+    }
+  });
+  drawList.sort((a, b) => a.y - b.y);
+  drawList.forEach(item => item.fn());
+
+  // 置頂小屋招牌
+  px(ctx, 118, 32, 96, 18, 'rgba(30, 20, 12, 0.9)');
+  ctx.strokeStyle = '#ffe066'; ctx.lineWidth = 1.2;
+  ctx.strokeRect(118, 32, 96, 18);
+  ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff4cc';
+  ctx.fillText('🏠 主角的小屋', 166, 45);
+
+  if (HS.target) {
+    ctx.strokeStyle = 'rgba(255,224,102,0.85)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(HS.target.x, HS.target.y, 6 + Math.sin(HS.tick * 0.25) * 2, 0, Math.PI * 2); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function cFillEllipse(c, cx, cy, rx, ry, col) {
+  c.fillStyle = col; c.beginPath(); c.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); c.fill();
+}
+
+function renderHome() {
+  if (!HS || typeof ctx === 'undefined') return;
+  updateHomesteadActor(true);
+  const hs = ensureHomesteadState();
+  const cvs = ctx.canvas;
+  const focusX = HS.editMode ? HS_W / 2 : HS.player.x;
+  const focusY = HS.editMode ? HS_H / 2 : HS.player.y;
+  const cam = getHsCamera(cvs, focusX, focusY);
+  if (typeof cam.targetX === 'number') {
+    HS.camX += (cam.targetX - HS.camX) * 0.18;
+    HS.camY += (cam.targetY - HS.camY) * 0.18;
+  }
+  const rc = getHsCamera(cvs, focusX, focusY);
+
+  const floorT = HOME_FLOOR_THEMES.find(t => t.id === hs.floorTheme) || HOME_FLOOR_THEMES[0];
+  const wallT  = HOME_WALL_THEMES.find(t => t.id === hs.wallTheme) || HOME_WALL_THEMES[0];
+
+  ctx.save();
+  ctx.scale(cvs.width / HS_W, cvs.height / HS_H);
+  ctx.translate(rc.offsetX, rc.offsetY);
+  ctx.imageSmoothingEnabled = false;
+
+  // 溫馨深木背景框
+  px(ctx, 0, 0, HS_W, HS_H, '#1b120e');
+
+  // 房屋外牆框
+  px(ctx, HOME_ROOM_X - 10, 42, HOME_COLS * HOME_CELL_W + 20, HOME_ROWS * HOME_CELL_H + 74, wallT.beam);
+  // 室內牆壁
+  px(ctx, HOME_ROOM_X, 50, HOME_COLS * HOME_CELL_W, 34, wallT.top);
+  px(ctx, HOME_ROOM_X, 84, HOME_COLS * HOME_CELL_W, 20, wallT.bot);
+  px(ctx, HOME_ROOM_X, 102, HOME_COLS * HOME_CELL_W, 3, wallT.beam);
+  // 兩扇陽光窗戶
+  [HOME_ROOM_X + 120, HOME_ROOM_X + 240].forEach(wx => {
+    px(ctx, wx, 58, 40, 28, wallT.beam);
+    px(ctx, wx + 3, 61, 34, 22, '#99daf2');
+    px(ctx, wx + 19, 61, 2, 22, wallT.beam);
+    px(ctx, wx + 3, 71, 34, 2, wallT.beam);
+    px(ctx, wx + 6, 63, 8, 6, '#e3f7ff');
+  });
+
+  // 10×6 地板磁磚
+  for (let gy = 0; gy < HOME_ROWS; gy++) {
+    for (let gx = 0; gx < HOME_COLS; gx++) {
+      const tx = HOME_ROOM_X + gx * HOME_CELL_W;
+      const ty = HOME_ROOM_Y + gy * HOME_CELL_H;
+      px(ctx, tx, ty, HOME_CELL_W, HOME_CELL_H, (gx + gy) % 2 === 0 ? floorT.base : floorT.alt);
+      ctx.strokeStyle = floorT.seam; ctx.lineWidth = 0.8;
+      ctx.strokeRect(tx, ty, HOME_CELL_W, HOME_CELL_H);
+    }
+  }
+
+  // 出口門墊
+  px(ctx, HOME_ROOM_X + 4 * HOME_CELL_W + 10, HOME_ROOM_Y + 5 * HOME_CELL_H + 14, 60, 16, '#8c5228');
+  px(ctx, HOME_ROOM_X + 4 * HOME_CELL_W + 13, HOME_ROOM_Y + 5 * HOME_CELL_H + 16, 54, 12, '#c98e4b');
+  ctx.font = 'bold 9.5px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#24160b';
+  ctx.fillText('▼ 外出', HOME_ROOM_X + 5 * HOME_CELL_W, HOME_ROOM_Y + 5 * HOME_CELL_H + 26);
+
+  // 固定功能區：床鋪 & 廚房灶台
+  drawHomeBed(ctx, HOME_ROOM_X + 2, HOME_ROOM_Y - 12);
+  drawHomeKitchenStove(ctx, HOME_ROOM_X + 8 * HOME_CELL_W + 2, HOME_ROOM_Y - 4, HS.tick);
+
+  // 地毯層（先繪製，角色可以走在上面）
+  hs.placedFurniture.forEach(p => {
+    const meta = FURNITURE_BY_ID[p.id];
+    if (!meta || meta.layer !== 'floor') return;
+    drawFurnitureSprite(ctx, p.id, HOME_ROOM_X + p.gx * HOME_CELL_W, HOME_ROOM_Y + p.gy * HOME_CELL_H, HOME_CELL_W, HOME_CELL_H, HS.tick);
+  });
+
+  // 佈置模式網格高亮
+  if (HS.editMode) {
+    for (let gy = 0; gy < HOME_ROWS; gy++) {
+      for (let gx = 0; gx < HOME_COLS; gx++) {
+        const tx = HOME_ROOM_X + gx * HOME_CELL_W;
+        const ty = HOME_ROOM_Y + gy * HOME_CELL_H;
+        const reserved = isHomeCellReserved(gx, gy);
+        ctx.strokeStyle = reserved ? 'rgba(255,95,95,0.65)' : 'rgba(255,230,130,0.45)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(tx + 1, ty + 1, HOME_CELL_W - 2, HOME_CELL_H - 2);
+      }
+    }
+    if (HS.hoverCell && !isHomeCellReserved(HS.hoverCell.gx, HS.hoverCell.gy) && HS.selectedFurnId) {
+      const tx = HOME_ROOM_X + HS.hoverCell.gx * HOME_CELL_W;
+      const ty = HOME_ROOM_Y + HS.hoverCell.gy * HOME_CELL_H;
+      ctx.save(); ctx.globalAlpha = 0.65;
+      drawFurnitureSprite(ctx, HS.selectedFurnId, tx, ty, HOME_CELL_W, HOME_CELL_H, HS.tick);
+      ctx.restore();
+    }
+  }
+
+  // Y 排序實體家具、隨從、主角
+  const drawList = [];
+  hs.placedFurniture.forEach(p => {
+    const meta = FURNITURE_BY_ID[p.id];
+    if (!meta || meta.layer === 'floor') return;
+    const tx = HOME_ROOM_X + p.gx * HOME_CELL_W;
+    const ty = HOME_ROOM_Y + p.gy * HOME_CELL_H;
+    drawList.push({ y: ty + HOME_CELL_H - 4, fn: () => drawFurnitureSprite(ctx, p.id, tx, ty, HOME_CELL_W, HOME_CELL_H, HS.tick) });
+  });
+  const activeComps = (G && Array.isArray(G.activeCompanions)) ? G.activeCompanions.slice(0, 2) : [];
+  activeComps.forEach((cid, idx) => {
+    const pt = HS.trail[Math.min(HS.trail.length - 1, (idx + 1) * 14)] || HS.player;
+    drawList.push({
+      y: pt.y,
+      fn: () => { if (typeof drawCompanionSprite === 'function') drawCompanionSprite(ctx, pt.x - 14, pt.y - 22, 0.9, cid, HS.tick + idx * 8, pt.dir); }
+    });
+  });
+  drawList.push({
+    y: HS.player.y,
+    fn: () => {
+      if (typeof drawHeroSprite === 'function') drawHeroSprite(ctx, HS.player.x - 15, HS.player.y - 28, 1, G.gender, G.classId, HS.player.frame, null, null, HS.player.dir, false);
+    }
+  });
+  drawList.sort((a, b) => a.y - b.y);
+  drawList.forEach(item => item.fn());
+
+  // 佈置模式提示
+  if (HS.editMode) {
+    px(ctx, HOME_ROOM_X + 70, 22, 260, 20, 'rgba(38,24,12,0.92)');
+    ctx.strokeStyle = '#ffe066'; ctx.lineWidth = 1.2;
+    ctx.strokeRect(HOME_ROOM_X + 70, 22, 260, 20);
+    ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff5cc';
+    ctx.fillText(HS.selectedFurnId ? '點擊空格放置／點已放家具收回倉庫' : '請從下方選擇家飾，或點已放家具收回', HOME_ROOM_X + 200, 36);
+  }
+  ctx.restore();
+}
+
+function updateHomesteadHud() {
+  const titleEl = $('hsTitleBadge');
+  if (titleEl) titleEl.textContent = (MODE === 'home') ? '🏠 主角的小屋' : '🌾 艾瑟利亞莊園';
+  const btnEdit = $('btnHomeEdit');
+  if (btnEdit) {
+    btnEdit.style.display = (MODE === 'home') ? 'inline-flex' : 'none';
+    btnEdit.textContent = (HS && HS.editMode) ? '✅ 完成佈置' : '🛋️ 佈置家園';
+    btnEdit.style.background = (HS && HS.editMode) ? '#2a6e54' : '#5c4318';
+  }
+  const btnFarm = $('btnHsFarm');
+  if (btnFarm) {
+    btnFarm.style.display = (MODE === 'homestead') ? 'inline-flex' : 'none';
+    const r = getFarmReadyCount();
+    btnFarm.textContent = r > 0 ? `🌾 農田 (${r})` : '🌾 農田';
+  }
+  const btnPast = $('btnHsPasture');
+  if (btnPast) {
+    btnPast.style.display = (MODE === 'homestead') ? 'inline-flex' : 'none';
+    const r = getPastureReadyCount();
+    btnPast.textContent = r > 0 ? `🐾 牧場 (${r})` : '🐾 牧場';
+  }
+  const btnCodex = $('btnHomeCodex');
+  if (btnCodex) btnCodex.style.display = 'inline-flex';
+  const btnRun = $('btnHsRun');
+  if (btnRun && HS) {
+    btnRun.classList.toggle('running', HS.player.running);
+    btnRun.textContent = HS.player.running ? '🏃 奔跑中' : '🚶 走路';
+  }
+  const joyZone = $('hsJoystickZone');
+  if (joyZone) joyZone.style.display = (MODE === 'home' && HS && HS.editMode) ? 'none' : 'flex';
+  renderHomeEditTray();
+}
+
+function renderHomeEditTray() {
+  const tray = $('homeEditTray');
+  if (!tray) return;
+  if (MODE !== 'home' || !HS || !HS.editMode) {
+    tray.style.display = 'none';
+    tray.innerHTML = '';
+    return;
+  }
+  const hs = ensureHomesteadState();
+  const owned = FURNITURE_CATALOG.filter(f => (hs.furnitureCounts[f.id] || 0) > 0);
+  tray.style.display = 'flex';
+  const floorBtns = HOME_FLOOR_THEMES.filter(t => !t.cost || hs.unlockedThemes.includes(t.id))
+    .map(t => `<button type="button" class="dg-btn" style="padding:3px 7px;font-size:11px;${hs.floorTheme === t.id ? 'border-color:#ffe066;background:#5c4318;' : ''}" onclick="setHomeTheme('floor','${t.id}')">地:${t.name}</button>`).join('');
+  const wallBtns = HOME_WALL_THEMES.filter(t => !t.cost || hs.unlockedThemes.includes(t.id))
+    .map(t => `<button type="button" class="dg-btn" style="padding:3px 7px;font-size:11px;${hs.wallTheme === t.id ? 'border-color:#ffe066;background:#5c4318;' : ''}" onclick="setHomeTheme('wall','${t.id}')">牆:${t.name}</button>`).join('');
+
+  tray.innerHTML = `
+    <div style="display:flex;gap:4px;overflow-x:auto;padding-bottom:4px;align-items:center;width:100%;">
+      <button type="button" class="dg-btn" style="flex-shrink:0;padding:4px 8px;font-size:11px;${!HS.selectedFurnId ? 'border-color:#ff8f8f;background:#6b2626;' : ''}" onclick="selectHomeFurniture(null)">✋ 收回模式</button>
+      ${owned.map(f => {
+        const left = getUnplacedCount(f.id);
+        const sel = HS.selectedFurnId === f.id;
+        return `<button type="button" class="dg-btn" style="flex-shrink:0;display:inline-flex;align-items:center;gap:4px;padding:3px 7px;font-size:11px;${sel ? 'border-color:#ffe066;background:#6e4e18;' : ''} ${left <= 0 && !sel ? 'opacity:0.55;' : ''}" onclick="selectHomeFurniture('${f.id}')">
+          <img src="${getFurnitureIconSrc(f.id)}" width="22" height="19" style="image-rendering:pixelated;object-fit:contain;" alt="" onerror="this.onerror=null;this.src=getFurnitureIconDataUrl('${f.id}');">
+          <span>${f.name} (${left})</span>
+        </button>`;
+      }).join('')}
+    </div>
+    <div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center;width:100%;">${floorBtns}${wallBtns}</div>
+  `;
+}
+
+function toggleHomeEditMode() {
+  if (!HS || MODE !== 'home') return;
+  HS.editMode = !HS.editMode;
+  if (!HS.editMode) HS.selectedFurnId = null;
+  if (typeof AudioSys !== 'undefined') AudioSys.sfxClick();
+  updateHomesteadHud();
+}
+
+function selectHomeFurniture(id) {
+  if (!HS) return;
+  HS.selectedFurnId = id;
+  if (typeof AudioSys !== 'undefined') AudioSys.sfxClick();
+  renderHomeEditTray();
+}
+
+function setHomeTheme(kind, id) {
+  const hs = ensureHomesteadState();
+  if (!hs) return;
+  if (kind === 'floor') hs.floorTheme = id;
+  else hs.wallTheme = id;
+  if (typeof persist === 'function') persist();
+  if (typeof AudioSys !== 'undefined') AudioSys.sfxClick();
+  renderHomeEditTray();
+}
+
+function triggerHomesteadInteract() {
+  if (!HS || !HS.nearObj) return;
+  if (HS.nearObj === 'door') enterHome();
+  else if (HS.nearObj === 'farm') openFarmModal();
+  else if (HS.nearObj === 'pasture') openPastureModal();
+  else if (HS.nearObj === 'toTown') {
+    if (typeof enterTown === 'function') enterTown({ x: 38, y: 178, dir: 'right' });
+  } else if (HS.nearObj === 'exitHome') {
+    enterHomestead({ x: 166, y: 222, dir: 'down' });
+  } else if (HS.nearObj === 'bed') {
+    if (typeof maxHpForLv === 'function') G.hp = maxHpForLv(G.level);
+    if (typeof maxMpForLv === 'function') G.mp = maxMpForLv(G.level);
+    if (typeof AudioSys !== 'undefined') AudioSys.sfxHeal();
+    if (typeof persist === 'function') persist();
+    if (typeof updateTopHud === 'function') updateTopHud();
+    if (typeof showToast === 'function') showToast('🛏️ 在溫馨的小床上睡了一覺，HP 與 MP 完全恢復！');
+  } else if (HS.nearObj === 'kitchen') {
+    const hs = ensureHomesteadState();
+    const ingBar = INGREDIENTS_CATALOG.filter(i => (hs.ingredients[i.id] || 0) > 0)
+      .map(i => `<span style="padding:2px 7px;border-radius:999px;background:rgba(0,0,0,0.35);border:1px solid #c9933b;font-size:11px;">${i.icon} ${i.name} ×${hs.ingredients[i.id]}</span>`).join(' ');
+    openModal(`
+      <div class="modal-header">
+        <h2>🍳 廚房灶台</h2>
+        <button class="close-btn" onclick="closeModal()">關閉</button>
+      </div>
+      <p style="font-size:13px;line-height:1.6;">這裡是你的專屬廚房！<strong>第三階段</strong>將開放烹飪功能：<br>可使用農田與牧場產出的食材（例如小麥、雞蛋、香草葉）製作麵包、蛋糕與各種<strong>地圖戰前 Buff 料理／戰鬥恢復消耗品</strong>。</p>
+      <div style="margin:8px 0;font-size:12px;"><strong>目前庫存食材：</strong><div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:5px;">${ingBar || '<span style="color:#b8aa98;">尚未收成任何食材，先去農田種植或牧場照顧動物吧！</span>'}</div></div>
+      <div style="display:flex;justify-content:flex-end;">
+        <button class="btn btn-primary" onclick="closeModal()">我知道了</button>
+      </div>
+    `);
+  }
+}
+
+/* ============================================================
+   4B. 第二階段互動視窗：農田種植 ＆ 奇幻牧場飼養
+   ============================================================ */
+let _selectedSeedId = 'wheat';
+let _hsModalTimer = null;
+
+function stopHsModalRefresh() {
+  if (_hsModalTimer) { clearInterval(_hsModalTimer); _hsModalTimer = null; }
+}
+
+function renderIngredientsBarHtml(hs) {
+  return INGREDIENTS_CATALOG.map(i => {
+    const cnt = hs.ingredients[i.id] || 0;
+    return `<span style="display:inline-flex;align-items:center;gap:2px;padding:1px 6px;border-radius:999px;background:rgba(0,0,0,0.32);border:1px solid ${cnt > 0 ? '#7ec48f' : '#4a3d33'};font-size:11px;color:${cnt > 0 ? '#d8ffe4' : '#96897d'};">${i.icon}${i.name}×${cnt}</span>`;
+  }).join(' ');
+}
+
+function openFarmModal() {
+  stopHsModalRefresh();
+  const hs = ensureHomesteadState();
+  if (!hs) return;
+  if (!CROP_BY_ID[_selectedSeedId]) _selectedSeedId = 'wheat';
+
+  const seedBtns = CROPS_CATALOG.map(c => {
+    const cnt = hs.seeds[c.id] || 0;
+    const sel = _selectedSeedId === c.id;
+    return `<div style="display:flex;flex-direction:column;gap:3px;padding:5px 7px;border-radius:8px;border:1.5px solid ${sel ? '#ffe066' : '#6b4b24'};background:${sel ? 'rgba(110,78,24,0.65)' : 'rgba(28,18,12,0.72)'};min-width:112px;">
+      <button type="button" class="dg-btn" style="padding:2px 5px;font-size:11px;border:none;background:transparent;color:#fff4cc;justify-content:flex-start;" onclick="selectFarmSeed('${c.id}')">${c.icon} <strong>${c.name}</strong> (種子×${cnt})</button>
+      <div style="font-size:10px;color:#cbb18e;">${formatDurationSec(c.growSec)}｜收成×${c.yield}</div>
+      <button type="button" class="dg-btn" style="padding:2px 6px;font-size:10.5px;background:#4a3318;border-color:#c9933b;" onclick="buyFarmSeed('${c.id}',1)">買1粒 (${c.seedPrice}💰)</button>
+    </div>`;
+  }).join('');
+
+  const plotsHtml = hs.farmPlots.map((p, idx) => {
+    const prog = getCropProgress(p);
+    if (prog.state === 'empty') {
+      const selCrop = CROP_BY_ID[_selectedSeedId];
+      const canPlant = (hs.seeds[_selectedSeedId] || 0) > 0;
+      return `<button type="button" class="dg-btn" style="flex-direction:column;gap:3px;padding:8px 4px;min-height:74px;background:rgba(92,62,38,0.62);border-color:#785234;" onclick="plantFarmPlot(${idx})">
+        <span style="font-size:16px;opacity:0.65;">➕</span>
+        <span style="font-size:10.5px;color:#e6d4b8;">${canPlant ? `種 ${selCrop.name}` : '空地'}</span>
+      </button>`;
+    }
+    const pctInt = Math.round(prog.pct * 100);
+    if (prog.ready) {
+      return `<button type="button" class="dg-btn" style="flex-direction:column;gap:3px;padding:6px 4px;min-height:74px;background:rgba(42,102,68,0.85);border-color:#7ef2c8;" onclick="harvestFarmPlot(${idx})">
+        <span style="font-size:18px;">${prog.crop.icon}</span>
+        <strong style="font-size:10.5px;color:#c8ffe0;">可收成！</strong>
+        <span style="font-size:9.5px;color:#ffe9a8;">點擊收割</span>
+      </button>`;
+    }
+    return `<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:6px 4px;min-height:74px;border-radius:8px;background:rgba(${p.watered ? '54,36,24' : '92,62,38'},0.8);border:1.5px solid ${p.watered ? '#5fb8f5' : '#9c6e42'};font-size:10px;">
+      <span style="font-size:16px;">${prog.crop.icon}</span>
+      <span style="color:#fff4d2;font-weight:700;">${prog.crop.name}</span>
+      <div style="width:85%;height:5px;border-radius:3px;background:#1c120d;overflow:hidden;"><div style="width:${pctInt}%;height:100%;background:${p.watered ? '#68d5ff' : '#e0b850'};"></div></div>
+      <span style="color:#d6c5ae;">${formatDurationSec(prog.remSec)}</span>
+      ${p.watered ? '<span style="color:#7ed8ff;font-size:9.5px;">💧已澆水(1.35×)</span>' : `<button type="button" class="dg-btn" style="padding:1px 6px;font-size:9.5px;background:#265a7a;border-color:#7ed8ff;" onclick="waterFarmPlot(${idx})">💧 澆水</button>`}
+    </div>`;
+  }).join('');
+
+  showModalHtml(`
+    <div class="modal-header">
+      <h2>🌾 莊園農田（混合成長制）</h2>
+      <button class="close-btn" onclick="stopHsModalRefresh();closeModal()">關閉</button>
+    </div>
+    <div style="font-size:11.5px;color:#d9cca8;margin-bottom:6px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;">
+      <span>⏱️ 時間自動成長 ＋ 每場戰鬥勝利／答題答對皆會加速！</span>
+      <span>金幣：<strong style="color:#ffe066;">💰 ${G.gold || 0}</strong></span>
+    </div>
+    <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px;">
+      <button type="button" class="dg-btn" style="padding:4px 9px;font-size:11px;background:#265a7a;border-color:#7ed8ff;" onclick="waterAllFarmPlots()">💧 一鍵全澆水</button>
+      <button type="button" class="dg-btn" style="padding:4px 9px;font-size:11px;background:#2a6e54;border-color:#7ef2c8;" onclick="harvestAllFarmPlots()">🌾 一鍵全收成</button>
+      <button type="button" class="dg-btn" style="padding:4px 9px;font-size:11px;background:#5c4318;border-color:#ffd885;" onclick="openPastureModal()">🐾 切換牧場</button>
+    </div>
+    <div style="display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:8px;">${seedBtns}</div>
+    <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:8px;">${plotsHtml}</div>
+    <div style="font-size:11px;color:#cbb18e;"><strong>📦 食材庫存：</strong><div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px;">${renderIngredientsBarHtml(hs)}</div></div>
+  `);
+  _hsModalTimer = setInterval(() => {
+    if ($('modalBackdrop') && $('modalBackdrop').classList.contains('open')) openFarmModal();
+    else stopHsModalRefresh();
+  }, 4000);
+}
+
+function selectFarmSeed(id) {
+  _selectedSeedId = id;
+  if (typeof AudioSys !== 'undefined') AudioSys.sfxClick();
+  openFarmModal();
+}
+
+function buyFarmSeed(id, qty = 1) {
+  const hs = ensureHomesteadState();
+  const crop = CROP_BY_ID[id];
+  if (!hs || !crop) return;
+  const cost = crop.seedPrice * qty;
+  if ((G.gold || 0) < cost) {
+    if (typeof showToast === 'function') showToast(`💰 金幣不足！需要 ${cost} 金幣。`);
+    return;
+  }
+  G.gold -= cost;
+  hs.seeds[id] = (hs.seeds[id] || 0) + qty;
+  if (typeof AudioSys !== 'undefined') AudioSys.sfxClick();
+  if (typeof persist === 'function') persist();
+  if (typeof updateTopHud === 'function') updateTopHud();
+  openFarmModal();
+}
+
+function plantFarmPlot(idx) {
+  const hs = ensureHomesteadState();
+  const plot = hs && hs.farmPlots[idx];
+  const crop = CROP_BY_ID[_selectedSeedId];
+  if (!plot || plot.cropId || !crop) return;
+  if ((hs.seeds[_selectedSeedId] || 0) <= 0) {
+    if (typeof showToast === 'function') showToast(`種子不足！請先購買「${crop.name}」種子。`);
+    return;
+  }
+  hs.seeds[_selectedSeedId]--;
+  plot.cropId = _selectedSeedId;
+  plot.plantedAt = Date.now();
+  plot.watered = false;
+  plot.accelSec = 0;
+  if (typeof AudioSys !== 'undefined') AudioSys.sfxClick();
+  if (typeof persist === 'function') persist();
+  updateHomesteadHud();
+  openFarmModal();
+}
+
+function waterFarmPlot(idx) {
+  const hs = ensureHomesteadState();
+  const plot = hs && hs.farmPlots[idx];
+  if (!plot || !plot.cropId || plot.watered) return;
+  plot.watered = true;
+  if (typeof AudioSys !== 'undefined') AudioSys.sfxHeal();
+  if (typeof persist === 'function') persist();
+  openFarmModal();
+}
+
+function waterAllFarmPlots() {
+  const hs = ensureHomesteadState();
+  let cnt = 0;
+  hs.farmPlots.forEach(p => { if (p && p.cropId && !p.watered && !getCropProgress(p).ready) { p.watered = true; cnt++; } });
+  if (cnt > 0) {
+    if (typeof AudioSys !== 'undefined') AudioSys.sfxHeal();
+    if (typeof persist === 'function') persist();
+    if (typeof showToast === 'function') showToast(`💧 已替 ${cnt} 格作物澆水！成長速度提升至 1.35×！`);
+  }
+  openFarmModal();
+}
+
+function harvestFarmPlot(idx) {
+  const hs = ensureHomesteadState();
+  const plot = hs && hs.farmPlots[idx];
+  const prog = getCropProgress(plot);
+  if (!plot || !prog.ready || !prog.crop) return;
+  const bonus = (plot.watered && Math.random() < 0.4) ? 1 : 0;
+  const total = prog.crop.yield + bonus;
+  hs.ingredients[prog.crop.id] = (hs.ingredients[prog.crop.id] || 0) + total;
+  plot.cropId = null; plot.plantedAt = 0; plot.watered = false; plot.accelSec = 0;
+  if (typeof AudioSys !== 'undefined' && AudioSys.sfxChest) AudioSys.sfxChest();
+  if (typeof persist === 'function') persist();
+  if (typeof showToast === 'function') showToast(`🌾 收成 ${prog.crop.icon}${prog.crop.name} ×${total}${bonus ? '（澆水豐收+1！）' : ''}！`);
+  updateHomesteadHud();
+  openFarmModal();
+}
+
+function harvestAllFarmPlots() {
+  const hs = ensureHomesteadState();
+  const gained = {};
+  let cnt = 0;
+  hs.farmPlots.forEach(p => {
+    const prog = getCropProgress(p);
+    if (!prog.ready || !prog.crop) return;
+    const total = prog.crop.yield + ((p.watered && Math.random() < 0.4) ? 1 : 0);
+    hs.ingredients[prog.crop.id] = (hs.ingredients[prog.crop.id] || 0) + total;
+    gained[prog.crop.id] = (gained[prog.crop.id] || 0) + total;
+    p.cropId = null; p.plantedAt = 0; p.watered = false; p.accelSec = 0;
+    cnt++;
+  });
+  if (cnt > 0) {
+    const summary = Object.entries(gained).map(([k, v]) => `${INGREDIENT_BY_ID[k].icon}${INGREDIENT_BY_ID[k].name}×${v}`).join('、');
+    if (typeof AudioSys !== 'undefined' && AudioSys.sfxChest) AudioSys.sfxChest();
+    if (typeof persist === 'function') persist();
+    if (typeof showToast === 'function') showToast(`🌾 一次收成 ${cnt} 格：${summary}！`);
+    updateHomesteadHud();
+  }
+  openFarmModal();
+}
+
+function openPastureModal() {
+  stopHsModalRefresh();
+  const hs = ensureHomesteadState();
+  if (!hs) return;
+
+  const animalCards = hs.animals.map(an => {
+    const sp = ANIMAL_BY_ID[an.typeId];
+    if (!sp) return '';
+    const prod = INGREDIENT_BY_ID[sp.prodId];
+    const prog = getAnimalProgress(an);
+    const pctInt = Math.round(prog.pct * 100);
+    return `<div style="background:rgba(28,18,12,0.78);border:1.5px solid ${prog.ready ? '#7ef2c8' : '#6b4b24'};border-radius:8px;padding:8px;font-size:11px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+        <div style="display:flex;align-items:center;gap:6px;">
+          ${renderAnimalIcon(sp, 28)}
+          <strong style="color:#ffe49e;font-size:12px;">${an.name}</strong>
+        </div>
+        <span style="color:#ff9bb8;">親密 ${Math.min(100, an.mood || 60)}/100</span>
+      </div>
+      <div style="color:#cbb18e;margin:2px 0;">產出：${prod.icon}${prod.name}｜狀態：${an.fed ? '<span style="color:#8cf0b8;">已餵食(1.5×)</span>' : '待餵食'}</div>
+      <div style="width:100%;height:6px;border-radius:3px;background:#1c120d;overflow:hidden;margin:4px 0;"><div style="width:${pctInt}%;height:100%;background:${prog.ready ? '#7ef2c8' : '#f0b848'};"></div></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;flex-wrap:wrap;">
+        <span style="color:${prog.ready ? '#a8ffd6' : '#d6c5ae'};">${prog.ready ? '✨ 可採收！' : `剩餘 ${formatDurationSec(prog.remSec)}`}</span>
+        <div style="display:flex;gap:4px;flex-wrap:wrap;">
+          ${an.fed ? '' : `<button type="button" class="dg-btn" style="padding:2px 6px;font-size:10px;background:#5c4318;" onclick="feedPastureAnimal('${an.uid}')">🌾 餵食</button>`}
+          ${an.petted ? '' : `<button type="button" class="dg-btn" style="padding:2px 6px;font-size:10px;background:#7a3854;" onclick="petPastureAnimal('${an.uid}')">💗 撫摸</button>`}
+          ${prog.ready ? `<button type="button" class="dg-btn" style="padding:2px 8px;font-size:10.5px;background:#2a6e54;border-color:#7ef2c8;" onclick="collectPastureAnimal('${an.uid}')">${prod.icon} 採收</button>` : ''}
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+
+  const adoptCards = ANIMAL_CATALOG.map(sp => {
+    const prod = INGREDIENT_BY_ID[sp.prodId];
+    const full = hs.animals.length >= PASTURE_MAX_ANIMALS;
+    const canGold = (G.gold || 0) >= sp.goldCost;
+    const canCol = canAffordCost(sp.colCost);
+    const ok = !full && canGold && canCol;
+    return `<div style="background:rgba(24,18,14,0.72);border:1px solid #59442d;border-radius:8px;padding:7px;font-size:11px;">
+      <div style="display:flex;align-items:center;gap:6px;margin-bottom:2px;">
+        ${renderAnimalIcon(sp, 28)}
+        <div>
+          <strong style="color:#ffe49e;">${sp.name}</strong>
+          <div style="color:#cbb18e;font-size:10px;">產出 ${prod.icon}${prod.name}（${formatDurationSec(sp.prodSec)}）</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:3px;flex-wrap:wrap;margin:3px 0;">
+        <span style="padding:1px 6px;border-radius:999px;font-size:10.5px;border:1px solid ${canGold ? '#e5b24c' : '#a85050'};color:${canGold ? '#ffe9a8' : '#ffb8b8'};">💰 ${sp.goldCost}</span>
+        ${sp.colCost ? formatCostBadges(sp.colCost) : ''}
+      </div>
+      <button type="button" class="dg-btn" style="padding:2px 8px;font-size:10.5px;${ok ? 'background:#2a6e54;border-color:#7ef2c8;' : 'opacity:0.55;'}" ${ok ? '' : 'disabled'} onclick="adoptPastureAnimal('${sp.id}')">${full ? '牧場已滿' : '領養'}</button>
+    </div>`;
+  }).join('');
+
+  showModalHtml(`
+    <div class="modal-header">
+      <h2>🐾 奇幻牧場（${hs.animals.length}/${PASTURE_MAX_ANIMALS} 隻）</h2>
+      <button class="close-btn" onclick="stopHsModalRefresh();closeModal()">關閉</button>
+    </div>
+    <div style="font-size:11.5px;color:#d9cca8;margin-bottom:6px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;">
+      <span>餵食（優先扣小麥／香草，無則花 15💰）提速 1.5×；撫摸直接加速 +5 分鐘！</span>
+      <span>金幣：<strong style="color:#ffe066;">💰 ${G.gold || 0}</strong></span>
+    </div>
+    <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px;">
+      <button type="button" class="dg-btn" style="padding:4px 9px;font-size:11px;background:#2a6e54;border-color:#7ef2c8;" onclick="collectAllPastureAnimals()">✨ 一鍵全採收</button>
+      <button type="button" class="dg-btn" style="padding:4px 9px;font-size:11px;background:#5c4318;border-color:#ffd885;" onclick="openFarmModal()">🌾 切換農田</button>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:7px;max-height:190px;overflow-y:auto;margin-bottom:8px;">${animalCards || '<div style="color:#9e9285;font-size:12px;">尚未領養動物</div>'}</div>
+    <h4 style="margin:6px 0 4px;color:#ffe08a;">🌟 領養新奇幻動物</h4>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:6px;max-height:150px;overflow-y:auto;margin-bottom:8px;">${adoptCards}</div>
+    <div style="font-size:11px;color:#cbb18e;"><strong>📦 食材庫存：</strong><div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px;">${renderIngredientsBarHtml(hs)}</div></div>
+  `);
+  _hsModalTimer = setInterval(() => {
+    if ($('modalBackdrop') && $('modalBackdrop').classList.contains('open')) openPastureModal();
+    else stopHsModalRefresh();
+  }, 4000);
+}
+
+function feedPastureAnimal(uid) {
+  const hs = ensureHomesteadState();
+  const an = hs && hs.animals.find(a => a.uid === uid);
+  if (!an || an.fed) return;
+  let usedText = '';
+  if ((hs.ingredients.wheat || 0) > 0) { hs.ingredients.wheat--; usedText = '小麥×1'; }
+  else if ((hs.ingredients.herb || 0) > 0) { hs.ingredients.herb--; usedText = '香草葉×1'; }
+  else if ((G.gold || 0) >= 15) { G.gold -= 15; usedText = '飼料費 15💰'; }
+  else {
+    if (typeof showToast === 'function') showToast('沒有小麥／香草，且金幣不足 15💰 購買飼料！');
+    return;
+  }
+  an.fed = true;
+  an.mood = Math.min(100, (an.mood || 60) + 10);
+  if (typeof AudioSys !== 'undefined') AudioSys.sfxHeal();
+  if (typeof persist === 'function') persist();
+  if (typeof updateTopHud === 'function') updateTopHud();
+  if (typeof showToast === 'function') showToast(`🌾 已餵食「${an.name}」（消耗 ${usedText}），產出速度提升至 1.5×！`);
+  openPastureModal();
+}
+
+function petPastureAnimal(uid) {
+  const hs = ensureHomesteadState();
+  const an = hs && hs.animals.find(a => a.uid === uid);
+  if (!an || an.petted) return;
+  an.petted = true;
+  an.mood = Math.min(100, (an.mood || 60) + 12);
+  an.accelSec = (an.accelSec || 0) + 300;
+  if (typeof AudioSys !== 'undefined') AudioSys.sfxHeal();
+  if (typeof persist === 'function') persist();
+  if (typeof showToast === 'function') showToast(`💗 撫摸了「${an.name}」！親密度上升，產出加速 +5 分鐘！`);
+  openPastureModal();
+}
+
+function collectPastureAnimal(uid) {
+  const hs = ensureHomesteadState();
+  const an = hs && hs.animals.find(a => a.uid === uid);
+  const prog = getAnimalProgress(an);
+  if (!an || !prog.ready || !prog.species) return;
+  const prod = INGREDIENT_BY_ID[prog.species.prodId];
+  const bonus = ((an.mood || 0) >= 85 && Math.random() < 0.35) ? 1 : 0;
+  const amt = 1 + bonus;
+  hs.ingredients[prog.species.prodId] = (hs.ingredients[prog.species.prodId] || 0) + amt;
+  an.lastProdAt = Date.now(); an.accelSec = 0; an.fed = false; an.petted = false;
+  if (typeof AudioSys !== 'undefined' && AudioSys.sfxChest) AudioSys.sfxChest();
+  if (typeof persist === 'function') persist();
+  if (typeof showToast === 'function') showToast(`✨ 從「${an.name}」採收 ${prod.icon}${prod.name} ×${amt}${bonus ? '（高親密加產+1！）' : ''}！`);
+  updateHomesteadHud();
+  openPastureModal();
+}
+
+function collectAllPastureAnimals() {
+  const hs = ensureHomesteadState();
+  const gained = {};
+  let cnt = 0;
+  hs.animals.forEach(an => {
+    const prog = getAnimalProgress(an);
+    if (!prog.ready || !prog.species) return;
+    const amt = 1 + (((an.mood || 0) >= 85 && Math.random() < 0.35) ? 1 : 0);
+    hs.ingredients[prog.species.prodId] = (hs.ingredients[prog.species.prodId] || 0) + amt;
+    gained[prog.species.prodId] = (gained[prog.species.prodId] || 0) + amt;
+    an.lastProdAt = Date.now(); an.accelSec = 0; an.fed = false; an.petted = false;
+    cnt++;
+  });
+  if (cnt > 0) {
+    const summary = Object.entries(gained).map(([k, v]) => `${INGREDIENT_BY_ID[k].icon}${INGREDIENT_BY_ID[k].name}×${v}`).join('、');
+    if (typeof AudioSys !== 'undefined' && AudioSys.sfxChest) AudioSys.sfxChest();
+    if (typeof persist === 'function') persist();
+    if (typeof showToast === 'function') showToast(`✨ 一次採收 ${cnt} 隻：${summary}！`);
+    updateHomesteadHud();
+  }
+  openPastureModal();
+}
+
+function adoptPastureAnimal(typeId) {
+  const hs = ensureHomesteadState();
+  const sp = ANIMAL_BY_ID[typeId];
+  if (!hs || !sp) return;
+  if (hs.animals.length >= PASTURE_MAX_ANIMALS) return;
+  if ((G.gold || 0) < sp.goldCost || !canAffordCost(sp.colCost)) return;
+  G.gold -= sp.goldCost;
+  if (sp.colCost) payCost(sp.colCost);
+  const sameCnt = hs.animals.filter(a => a.typeId === typeId).length + 1;
+  hs.animals.push({
+    uid: `an_${Date.now()}_${Math.floor(Math.random() * 999)}`,
+    typeId,
+    name: `${sp.name} #${sameCnt}`,
+    lastProdAt: Date.now(), accelSec: 0, fed: false, petted: false, mood: 60
+  });
+  if (typeof AudioSys !== 'undefined' && AudioSys.sfxWin) AudioSys.sfxWin();
+  if (typeof persist === 'function') persist();
+  if (typeof updateTopHud === 'function') updateTopHud();
+  if (typeof showToast === 'function') showToast(`🎉 成功領養「${sp.name}」！牠已經在牧場裡快樂散步囉！`);
+  updateHomesteadHud();
+  openPastureModal();
+}
+
+/* ============================================================
+   5. 公會「家園裝飾兌換 ＆ 收集圖鑑」彈窗
+   ============================================================ */
+function openHomesteadGuildModal(tab = 'furniture') {
+  const hs = ensureHomesteadState();
+  const discoveredCount = FURNITURE_CATALOG.filter(f => hs.discoveredFurniture.includes(f.id)).length;
+  const colFoundCount = HOMESTEAD_COLLECTIBLES.filter(c => (hs.collectibles[c.id] || 0) > 0).length;
+
+  const myColBar = HOMESTEAD_COLLECTIBLES.map(c =>
+    `<span style="display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border-radius:999px;background:rgba(0,0,0,0.35);border:1px solid ${c.color};font-size:11px;color:${c.color};">${renderCollectibleIcon(c.id, 14)} ${c.name} ×<strong style="color:#fff;">${hs.collectibles[c.id] || 0}</strong></span>`
+  ).join(' ');
+
+  let bodyHtml = '';
+  if (tab === 'furniture') {
+    bodyHtml = `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;max-height:320px;overflow-y:auto;">
+      ${FURNITURE_CATALOG.map(f => {
+        const owned = hs.furnitureCounts[f.id] || 0;
+        const ok = canAffordCost(f.cost);
+        return `<div style="background:rgba(28,18,12,0.72);border:1px solid #6b4b24;border-radius:8px;padding:8px;display:flex;gap:8px;align-items:center;">
+          <img src="${getFurnitureIconSrc(f.id)}" width="44" height="37" style="image-rendering:pixelated;object-fit:contain;background:rgba(255,255,255,0.06);border-radius:6px;padding:2px;flex-shrink:0;" alt="" onerror="this.onerror=null;this.src=getFurnitureIconDataUrl('${f.id}');">
+          <div style="flex:1;min-width:0;font-size:11px;">
+            <div style="display:flex;justify-content:space-between;gap:4px;">
+              <strong style="color:#ffe49e;">${f.name}</strong>
+              <span style="color:#9ad4c4;">持有 ${owned}</span>
+            </div>
+            <div style="color:#cbb18e;margin:2px 0;">${f.cat}・${f.rarity}｜${f.desc}</div>
+            <div style="display:flex;flex-wrap:wrap;gap:3px;margin:4px 0;">${formatCostBadges(f.cost)}</div>
+            <button type="button" class="dg-btn" style="padding:3px 9px;font-size:11px;${ok ? 'background:#2a6e54;border-color:#7ef2c8;' : 'opacity:0.55;'}" ${ok ? '' : 'disabled'} onclick="exchangeHomesteadFurniture('${f.id}')">✨ 兌換 1 件</button>
+          </div>
+        </div>`;
+      }).join('')}
+    </div>`;
+  } else if (tab === 'themes') {
+    const renderThemeGroup = (title, list, kind) => `
+      <h4 style="margin:6px 0;color:#ffe08a;">${title}</h4>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px;margin-bottom:8px;">
+        ${list.map(t => {
+          const unlocked = !t.cost || hs.unlockedThemes.includes(t.id);
+          const ok = canAffordCost(t.cost);
+          const swatch = kind === 'floor' ? t.base : t.top;
+          return `<div style="background:rgba(28,18,12,0.72);border:1px solid #6b4b24;border-radius:8px;padding:8px;display:flex;gap:8px;align-items:center;">
+            <div style="width:36px;height:36px;border-radius:6px;background:${swatch};border:2px solid ${kind === 'floor' ? t.seam : t.beam};flex-shrink:0;"></div>
+            <div style="flex:1;font-size:11px;">
+              <strong style="color:#ffe49e;">${t.name}</strong>
+              <div style="margin:4px 0;display:flex;flex-wrap:wrap;gap:3px;">${unlocked ? '<span style="color:#7ef2c8;">✅ 已解鎖（可在家中佈置切換）</span>' : formatCostBadges(t.cost)}</div>
+              ${unlocked ? '' : `<button type="button" class="dg-btn" style="padding:3px 9px;font-size:11px;${ok ? 'background:#2a6e54;border-color:#7ef2c8;' : 'opacity:0.55;'}" ${ok ? '' : 'disabled'} onclick="exchangeHomesteadTheme('${kind}','${t.id}')">解鎖主題</button>`}
+            </div>
+          </div>`;
+        }).join('')}
+      </div>`;
+    bodyHtml = `<div style="max-height:320px;overflow-y:auto;">${renderThemeGroup('🪵 室內地板樣式', HOME_FLOOR_THEMES, 'floor')}${renderThemeGroup('🧱 室內牆紙樣式', HOME_WALL_THEMES, 'wall')}</div>`;
+  } else {
+    bodyHtml = `<div style="max-height:320px;overflow-y:auto;">
+      <div style="margin-bottom:8px;padding:8px;border-radius:8px;background:rgba(40,65,95,0.35);border:1px solid #6fa6d9;font-size:12px;">
+        📖 <strong>家飾收集進度：</strong><strong style="color:#ffe066;">${discoveredCount} / ${FURNITURE_CATALOG.length}</strong>（${Math.round(discoveredCount / FURNITURE_CATALOG.length * 100)}%）　｜　
+        <strong>收集物種類：</strong><strong style="color:#7ef2c8;">${colFoundCount} / ${HOMESTEAD_COLLECTIBLES.length}</strong>
+      </div>
+      <h4 style="margin:6px 0;color:#ffe08a;">🎒 地下城家園收集物來源</h4>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:6px;margin-bottom:10px;">
+        ${HOMESTEAD_COLLECTIBLES.map(c => {
+          const cnt = hs.collectibles[c.id] || 0;
+          return `<div style="background:rgba(28,18,12,0.72);border:1px solid ${cnt > 0 ? c.color : '#4d3b2c'};border-radius:7px;padding:6px;font-size:11px;opacity:${cnt > 0 ? 1 : 0.72};">
+            <strong style="color:${c.color};display:inline-flex;align-items:center;gap:4px;">${renderCollectibleIcon(c.id, 16)} ${c.name}</strong> <span style="color:#fff;">×${cnt}</span>
+            <div style="color:#cbb18e;margin-top:2px;">${c.rarity}｜${c.source}</div>
+          </div>`;
+        }).join('')}
+      </div>
+      <h4 style="margin:6px 0;color:#ffe08a;">🛋️ 家飾收藏圖鑑</h4>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:6px;">
+        ${FURNITURE_CATALOG.map(f => {
+          const disc = hs.discoveredFurniture.includes(f.id);
+          const cnt = hs.furnitureCounts[f.id] || 0;
+          return `<div style="background:rgba(28,18,12,0.72);border:1px solid ${disc ? '#c9933b' : '#3d2f24'};border-radius:7px;padding:6px;text-align:center;font-size:11px;">
+            <img src="${getFurnitureIconSrc(f.id)}" width="40" height="34" style="image-rendering:pixelated;object-fit:contain;${disc ? '' : 'filter:brightness(0) opacity(0.35);'}" alt="" onerror="this.onerror=null;this.src=getFurnitureIconDataUrl('${f.id}');">
+            <div style="font-weight:700;color:${disc ? '#ffe49e' : '#8a7c70'};">${disc ? f.name : '？？？'}</div>
+            <div style="color:#9ad4c4;font-size:10px;">${disc ? `擁有 ×${cnt}` : f.rarity}</div>
+          </div>`;
+        }).join('')}
+      </div>
+    </div>`;
+  }
+
+  const backBtn = (MODE === 'town')
+    ? `<button type="button" class="dg-btn" onclick="openGuildModal(TOWN_NPCS.find(n=>n.id==='npc_guild'))">← 返回公會</button>`
+    : '';
+
+  showModalHtml(`
+    <div class="modal-header">
+      <h2>🏡 家園裝飾兌換與收集圖鑑</h2>
+      <div style="display:flex;gap:6px;">${backBtn}<button class="close-btn" onclick="closeModal()">關閉</button></div>
+    </div>
+    <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px;">${myColBar}</div>
+    <div style="display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap;">
+      <button type="button" class="dg-btn" style="${tab === 'furniture' ? 'border-color:#ffe066;background:#6e4e18;' : ''}" onclick="openHomesteadGuildModal('furniture')">🛋️ 兌換家飾</button>
+      <button type="button" class="dg-btn" style="${tab === 'themes' ? 'border-color:#ffe066;background:#6e4e18;' : ''}" onclick="openHomesteadGuildModal('themes')">🎨 地板／牆紙</button>
+      <button type="button" class="dg-btn" style="${tab === 'codex' ? 'border-color:#ffe066;background:#6e4e18;' : ''}" onclick="openHomesteadGuildModal('codex')">📖 收集圖鑑 (${discoveredCount}/${FURNITURE_CATALOG.length})</button>
+    </div>
+    ${bodyHtml}
+  `);
+}
+
+function openHomesteadCodexModal() {
+  return openHomesteadGuildModal('codex');
+}
+
+function showModalHtml(html) {
+  if (typeof openModal === 'function') openModal(html);
+}
+
+function exchangeHomesteadFurniture(id) {
+  const f = FURNITURE_BY_ID[id];
+  const hs = ensureHomesteadState();
+  if (!f || !hs) return;
+  if (!canAffordCost(f.cost)) {
+    if (typeof showToast === 'function') showToast('收集物不足，請前往地下城蒐集！');
+    return;
+  }
+  payCost(f.cost);
+  hs.furnitureCounts[id] = (hs.furnitureCounts[id] || 0) + 1;
+  if (!hs.discoveredFurniture.includes(id)) hs.discoveredFurniture.push(id);
+  if (typeof AudioSys !== 'undefined' && AudioSys.sfxChest) AudioSys.sfxChest();
+  if (typeof persist === 'function') persist();
+  if (typeof showToast === 'function') showToast(`✨ 成功兌換「${f.name}」！可回家進入佈置模式擺放。`);
+  openHomesteadGuildModal('furniture');
+}
+
+function exchangeHomesteadTheme(kind, id) {
+  const list = kind === 'floor' ? HOME_FLOOR_THEMES : HOME_WALL_THEMES;
+  const t = list.find(x => x.id === id);
+  const hs = ensureHomesteadState();
+  if (!t || !hs) return;
+  if (t.cost && !canAffordCost(t.cost)) {
+    if (typeof showToast === 'function') showToast('收集物不足！');
+    return;
+  }
+  if (t.cost) payCost(t.cost);
+  if (!hs.unlockedThemes.includes(id)) hs.unlockedThemes.push(id);
+  if (kind === 'floor') hs.floorTheme = id;
+  else hs.wallTheme = id;
+  if (typeof AudioSys !== 'undefined' && AudioSys.sfxChest) AudioSys.sfxChest();
+  if (typeof persist === 'function') persist();
+  if (typeof showToast === 'function') showToast(`🎨 已解鎖並套用「${t.name}」！`);
+  openHomesteadGuildModal('themes');
+}
+
+/* ============================================================
+   6. 控制綁定（鍵盤、虛擬類比搖桿、點擊移動／點擊網格自由佈置）
+   ============================================================ */
+(function bindHomesteadControls() {
+  window.addEventListener('keydown', (e) => {
+    if (MODE !== 'homestead' && MODE !== 'home') return;
+    hsKeys[e.code] = true;
+    const modalOpen = $('modalBackdrop') && $('modalBackdrop').classList.contains('open');
+    if (modalOpen) return;
+    if (e.code === 'KeyE' || e.code === 'Enter') triggerHomesteadInteract();
+    else if (e.code === 'Space' && HS) { e.preventDefault(); HS.player.running = !HS.player.running; updateHomesteadHud(); }
+  });
+  window.addEventListener('keyup', (e) => { hsKeys[e.code] = false; });
+
+  window.addEventListener('DOMContentLoaded', () => {
+    const cvs = $('gameCanvas');
+    if (cvs) {
+      const toSceneCoords = (clientX, clientY) => {
+        const rect = cvs.getBoundingClientRect();
+        const nx = (clientX - rect.left) / Math.max(1, rect.width);
+        const ny = (clientY - rect.top) / Math.max(1, rect.height);
+        const fx = (MODE === 'home' && HS && HS.editMode) ? HS_W / 2 : (HS ? HS.player.x : HS_W / 2);
+        const fy = (MODE === 'home' && HS && HS.editMode) ? HS_H / 2 : (HS ? HS.player.y : HS_H / 2);
+        const cam = getHsCamera(cvs, fx, fy);
+        return { x: (cam.camX - cam.visW / 2) + nx * cam.visW, y: (cam.camY - cam.visH / 2) + ny * cam.visH };
+      };
+
+      cvs.addEventListener('pointermove', (e) => {
+        if (MODE !== 'home' || !HS || !HS.editMode) return;
+        const pt = toSceneCoords(e.clientX, e.clientY);
+        const gx = Math.floor((pt.x - HOME_ROOM_X) / HOME_CELL_W);
+        const gy = Math.floor((pt.y - HOME_ROOM_Y) / HOME_CELL_H);
+        HS.hoverCell = (gx >= 0 && gx < HOME_COLS && gy >= 0 && gy < HOME_ROWS) ? { gx, gy } : null;
+      });
+
+      cvs.addEventListener('pointerdown', (e) => {
+        if ((MODE !== 'homestead' && MODE !== 'home') || !HS) return;
+        const pt = toSceneCoords(e.clientX, e.clientY);
+        if (MODE === 'home' && HS.editMode) {
+          const gx = Math.floor((pt.x - HOME_ROOM_X) / HOME_CELL_W);
+          const gy = Math.floor((pt.y - HOME_ROOM_Y) / HOME_CELL_H);
+          if (gx < 0 || gx >= HOME_COLS || gy < 0 || gy >= HOME_ROWS) return;
+          if (isHomeCellReserved(gx, gy)) {
+            if (typeof showToast === 'function') showToast('這裡是床鋪／灶台／門口保留區，不能擺放家具喔！');
+            return;
+          }
+          const hs = ensureHomesteadState();
+          // 若點擊位置已有家具：收回倉庫（除非要疊在地毯上方擺非地毯家具！）
+          const selMeta = HS.selectedFurnId ? FURNITURE_BY_ID[HS.selectedFurnId] : null;
+          const existingIdx = hs.placedFurniture.findIndex(p => {
+            if (p.gx !== gx || p.gy !== gy) return false;
+            const em = FURNITURE_BY_ID[p.id];
+            if (!selMeta) return true; // 收回模式：優先收回任意
+            return em && em.layer === selMeta.layer;
+          });
+          if (!HS.selectedFurnId) {
+            if (existingIdx >= 0) {
+              const removed = hs.placedFurniture.splice(existingIdx, 1)[0];
+              if (typeof persist === 'function') persist();
+              if (typeof AudioSys !== 'undefined') AudioSys.sfxClick();
+              if (typeof showToast === 'function') showToast(`已收回「${(FURNITURE_BY_ID[removed.id] || {}).name || '家具'}」`);
+              renderHomeEditTray();
+            }
+            return;
+          }
+          if (existingIdx >= 0) {
+            const removed = hs.placedFurniture.splice(existingIdx, 1)[0];
+            if (removed.id === HS.selectedFurnId) {
+              if (typeof persist === 'function') persist();
+              if (typeof AudioSys !== 'undefined') AudioSys.sfxClick();
+              renderHomeEditTray();
+              return;
+            }
+          }
+          if (getUnplacedCount(HS.selectedFurnId) <= 0) {
+            if (typeof showToast === 'function') showToast('倉庫中已沒有多餘的這件家飾！可至公會兌換更多。');
+            return;
+          }
+          hs.placedFurniture.push({ uid: `f_${Date.now()}_${Math.floor(Math.random() * 999)}`, id: HS.selectedFurnId, gx, gy });
+          if (typeof persist === 'function') persist();
+          if (typeof AudioSys !== 'undefined') AudioSys.sfxClick();
+          renderHomeEditTray();
+          return;
+        }
+        HS.target = { x: Math.max(14, Math.min(HS_W - 14, pt.x)), y: Math.max(18, Math.min(HS_H - 14, pt.y)) };
+      });
+    }
+
+    if ($('btnHsExit'))      $('btnHsExit').onclick = () => {
+      if (MODE === 'home') enterHomestead({ x: 166, y: 222, dir: 'down' });
+      else if (typeof enterTown === 'function') enterTown({ x: 38, y: 178, dir: 'right' });
+    };
+    if ($('btnHsInteract'))  $('btnHsInteract').onclick = () => triggerHomesteadInteract();
+    if ($('btnHsRun'))       $('btnHsRun').onclick = () => { if (HS) { HS.player.running = !HS.player.running; updateHomesteadHud(); } };
+    if ($('btnHomeEdit'))    $('btnHomeEdit').onclick = () => toggleHomeEditMode();
+    if ($('btnHomeCodex'))   $('btnHomeCodex').onclick = () => openHomesteadCodexModal();
+    if ($('btnHsFarm'))      $('btnHsFarm').onclick = () => openFarmModal();
+    if ($('btnHsPasture'))   $('btnHsPasture').onclick = () => openPastureModal();
+
+    // 莊園／室內虛擬類比搖桿
+    const zone = $('hsJoystickZone');
+    if (zone) {
+      const base = zone.querySelector('.vjoy-base');
+      const knob = zone.querySelector('.vjoy-knob');
+      if (base && knob) {
+        let activePointerId = null;
+        const resetStick = () => {
+          activePointerId = null; base.classList.remove('dragging');
+          knob.style.transform = 'translate3d(0,0,0)';
+          hsJoy.active = false; hsJoy.dx = 0; hsJoy.dy = 0;
+        };
+        const updateStick = (clientX, clientY) => {
+          const rect = base.getBoundingClientRect();
+          const maxDist = Math.max(18, rect.width * 0.34);
+          let dx = clientX - (rect.left + rect.width / 2);
+          let dy = clientY - (rect.top + rect.height / 2);
+          const dist = Math.hypot(dx, dy);
+          if (dist > maxDist) { dx = (dx / dist) * maxDist; dy = (dy / dist) * maxDist; }
+          knob.style.transform = `translate3d(${dx.toFixed(1)}px,${dy.toFixed(1)}px,0)`;
+          const nx = dx / maxDist, ny = dy / maxDist;
+          if (Math.hypot(nx, ny) < 0.10) { hsJoy.active = false; hsJoy.dx = 0; hsJoy.dy = 0; }
+          else { hsJoy.active = true; hsJoy.dx = nx; hsJoy.dy = ny; }
+        };
+        base.addEventListener('contextmenu', e => { e.preventDefault(); e.stopPropagation(); });
+        base.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); }, { passive: false });
+        base.addEventListener('touchmove', e => { e.preventDefault(); e.stopPropagation(); }, { passive: false });
+        base.addEventListener('pointerdown', e => {
+          e.preventDefault(); e.stopPropagation();
+          if (activePointerId !== null) return;
+          activePointerId = e.pointerId; base.classList.add('dragging');
+          try { base.setPointerCapture(e.pointerId); } catch {}
+          updateStick(e.clientX, e.clientY);
+        });
+        base.addEventListener('pointermove', e => {
+          if (activePointerId !== e.pointerId) return;
+          e.preventDefault(); e.stopPropagation();
+          updateStick(e.clientX, e.clientY);
+        });
+        const endStick = e => {
+          if (activePointerId !== null && e && e.pointerId !== undefined && e.pointerId !== activePointerId) return;
+          resetStick();
+        };
+        base.addEventListener('pointerup', endStick);
+        base.addEventListener('pointercancel', endStick);
+        base.addEventListener('lostpointercapture', endStick);
+        window.addEventListener('blur', resetStick);
+      }
+    }
+  });
+})();

@@ -16,6 +16,10 @@ function openChestModal(ch) {
     if (isArmorDrop) G.armors.push(item); else G.weapons.push(item);
     G.shards.weapon += rareWShards;
     G.gold += 80 + DG.dungeon.minLv * 12;
+    const rareHsDrops = (typeof rollDungeonHomesteadDrop === 'function') ? rollDungeonHomesteadDrop('rareChest') : [];
+    const rareHsHtml = rareHsDrops.length
+      ? `<div style="margin-top:4px;color:#a8f0c8;font-weight:700;font-size:12px;">🏡 家園收集物：${rareHsDrops.map(d => `${d.icon}${d.name}×${d.amt}`).join('、')}</div>`
+      : '';
     persist();
     const blockReason = isArmorDrop ? null : getWeaponEquipBlockReason(item);
     openModal(`
@@ -29,6 +33,7 @@ function openChestModal(ch) {
           <div style="font-size:15px;font-weight:700;color:var(--accent);">${isArmorDrop ? '🛡️' : '⚔️'} 獲得：${item.name}（Lv.${item.level}｜${item.rarity}）</div>
           <div style="margin-top:4px;font-size:12px;">${isArmorDrop ? `防禦數值：+${item.def}` : `武器數值：+${item.atk}｜${weaponRangeLabel(item)}｜屬性：${elemById(item.element).icon} ${elemById(item.element).name}`}</div>
           <div style="margin-top:5px;color:#ffe066;font-weight:700;font-size:12px;">✨ 稀有寶箱額外掉落：武器碎片 ×${rareWShards}${rareWShards >= 5 ? '（大獎 5+！）' : ''}</div>
+          ${rareHsHtml}
         </div>
       </div>
       <div style="display:flex;justify-content:flex-end;gap:8px;">
@@ -88,12 +93,14 @@ function openChestModal(ch) {
             G.accessories.push(acc);
             accMsg = `、飾品「${acc.name}(${acc.rarity})」`;
           }
+          const advHsDrops = (typeof rollDungeonHomesteadDrop === 'function') ? rollDungeonHomesteadDrop('advChest') : [];
           persist();
           const advChips = [
             { icon: shardIconHtml(rar.id, 18), text: `${rar.name}碎片 +${rarShards}`, border: rar.color },
             { icon: shardIconHtml('rare', 18), text: `武器碎片 +${wShards}`, border: '#5dade2' },
             { icon: '<svg viewBox="0 0 16 16" width="15" height="15" style="vertical-align:-2px;image-rendering:pixelated;flex-shrink:0;" aria-hidden="true"><rect x="5" y="1" width="6" height="1" fill="#2a1e36"/><rect x="3" y="2" width="2" height="1" fill="#2a1e36"/><rect x="11" y="2" width="2" height="1" fill="#2a1e36"/><rect x="2" y="3" width="1" height="2" fill="#2a1e36"/><rect x="13" y="3" width="1" height="2" fill="#2a1e36"/><rect x="1" y="5" width="1" height="6" fill="#2a1e36"/><rect x="14" y="5" width="1" height="6" fill="#2a1e36"/><rect x="2" y="11" width="1" height="2" fill="#2a1e36"/><rect x="13" y="11" width="1" height="2" fill="#2a1e36"/><rect x="3" y="13" width="2" height="1" fill="#2a1e36"/><rect x="11" y="13" width="2" height="1" fill="#2a1e36"/><rect x="5" y="14" width="6" height="1" fill="#2a1e36"/><rect x="5" y="2" width="6" height="12" fill="#f2b824"/><rect x="3" y="3" width="10" height="10" fill="#f2b824"/><rect x="2" y="5" width="12" height="6" fill="#f2b824"/><rect x="5" y="2" width="5" height="2" fill="#fff3a1"/><rect x="3" y="3" width="3" height="3" fill="#fff3a1"/><rect x="2" y="5" width="2" height="3" fill="#ffe066"/><rect x="5" y="12" width="6" height="2" fill="#b87314"/><rect x="11" y="10" width="2" height="3" fill="#b87314"/><rect x="12" y="6" width="2" height="5" fill="#d48c1c"/><rect x="6" y="4" width="4" height="8" fill="#ffe878"/><rect x="7" y="5" width="2" height="6" fill="#c97d12"/><rect x="7" y="5" width="1" height="4" fill="#fff7c2"/></svg>', text: `金幣 +${goldAdd}` }
           ];
+          advHsDrops.forEach(d => advChips.push({ icon: d.icon, text: `${d.name} +${d.amt}`, border: d.color }));
           if (accMsg) advChips.push({ icon: '💍', text: accMsg.replace('、飾品',''), border: '#ffe066' });
           showLootBanner('💎 高級封印寶箱解封！獲得戰利品', advChips);
         } else {
@@ -176,12 +183,14 @@ function grantChestReward(r, upgraded = false) {
     G.accessories.push(acc);
     accMsg = `、飾品「${acc.name}(${acc.rarity})」`;
   }
+  const upHsDrops = (typeof rollDungeonHomesteadDrop === 'function') ? rollDungeonHomesteadDrop('normalChestUpgraded') : [];
   persist();
   const upChips = [
     { icon: shardIconHtml(rar.id, 18), text: `${rar.name}碎片 +${shardAdd}`, border: rar.color },
     { icon: '<svg viewBox="0 0 16 16" width="15" height="15" style="vertical-align:-2px;image-rendering:pixelated;flex-shrink:0;" aria-hidden="true"><rect x="5" y="1" width="6" height="1" fill="#2a1e36"/><rect x="3" y="2" width="2" height="1" fill="#2a1e36"/><rect x="11" y="2" width="2" height="1" fill="#2a1e36"/><rect x="2" y="3" width="1" height="2" fill="#2a1e36"/><rect x="13" y="3" width="1" height="2" fill="#2a1e36"/><rect x="1" y="5" width="1" height="6" fill="#2a1e36"/><rect x="14" y="5" width="1" height="6" fill="#2a1e36"/><rect x="2" y="11" width="1" height="2" fill="#2a1e36"/><rect x="13" y="11" width="1" height="2" fill="#2a1e36"/><rect x="3" y="13" width="2" height="1" fill="#2a1e36"/><rect x="11" y="13" width="2" height="1" fill="#2a1e36"/><rect x="5" y="14" width="6" height="1" fill="#2a1e36"/><rect x="5" y="2" width="6" height="12" fill="#f2b824"/><rect x="3" y="3" width="10" height="10" fill="#f2b824"/><rect x="2" y="5" width="12" height="6" fill="#f2b824"/><rect x="5" y="2" width="5" height="2" fill="#fff3a1"/><rect x="3" y="3" width="3" height="3" fill="#fff3a1"/><rect x="2" y="5" width="2" height="3" fill="#ffe066"/><rect x="5" y="12" width="6" height="2" fill="#b87314"/><rect x="11" y="10" width="2" height="3" fill="#b87314"/><rect x="12" y="6" width="2" height="5" fill="#d48c1c"/><rect x="6" y="4" width="4" height="8" fill="#ffe878"/><rect x="7" y="5" width="2" height="6" fill="#c97d12"/><rect x="7" y="5" width="1" height="4" fill="#fff7c2"/></svg>', text: `金幣 +${g}` },
     { icon: '❤️', text: `回復藥水 +${hp}` }
   ];
+  upHsDrops.forEach(d => upChips.push({ icon: d.icon, text: `${d.name} +${d.amt}`, border: d.color }));
   if (accMsg) upChips.push({ icon: '💍', text: accMsg.replace('、飾品',''), border: '#ffe066' });
   showLootBanner('🌟 寶箱升級成功！獲得結晶碎片與寶物', upChips);
 }

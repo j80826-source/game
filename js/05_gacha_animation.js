@@ -387,7 +387,7 @@ function launchTenPullQuiz(semKey) {
       b.onclick = () => {
         G.stats.quizTotal++;
         const ok = oi === q.ans;
-        if (ok) { score++; G.stats.quizCorrect++; AudioSys.sfxWin(); }
+        if (ok) { score++; G.stats.quizCorrect++; if (typeof advanceHomesteadGrowth === 'function') advanceHomesteadGrowth(90, false); AudioSys.sfxWin(); }
         else { wrongCount++; AudioSys.sfxWrong(); }
         $('tqOpts').querySelectorAll('button').forEach((bb, j) => {
           bb.disabled = true;

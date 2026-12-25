@@ -1437,13 +1437,26 @@ function handleBattleWin() {
   const wepDropAmt = isBig ? 3 : isMid ? 2 : 1;
   if (Math.random() < wepDropChance) G.shards.weapon += wepDropAmt;
   else G.shards.armor += Math.min(3, shardGain);
+  // 地下城專屬家園收集物掉落（大地圖戰鬥不掉落）
+  let hsDrops = [];
+  if (!(DG && DG._isWorldBattle) && typeof rollDungeonHomesteadDrop === 'function') {
+    const srcType = isBig ? 'bigBoss' : isMid ? 'midBoss' : (BT.entity && BT.entity.isElite ? 'elite' : 'normalMob');
+    hsDrops = rollDungeonHomesteadDrop(srcType);
+  }
+  const hsChips = hsDrops.map(d => ({ icon: d.icon, text: `${d.name} +${d.amt}`, border: d.color }));
+  // 混合成長制加速：戰鬥勝利推動莊園作物與牧場產出
+  if (typeof advanceHomesteadGrowth === 'function') {
+    const accel = isBig ? 450 : (isMid || (BT.entity && BT.entity.isElite)) ? 210 : 90;
+    advanceHomesteadGrowth(accel, false);
+  }
   const levelUpInfo = gainExp(expGain);
 
   // Remove defeated enemy from floor
   DG.enemies = DG.enemies.filter(e => e.id !== BT.entity.id);
   if (isMid) {
     DG.midBossDefeated = true;
-    showToast(`🏆 擊敗中 Boss ${BT.enemy.name}！通往下一層的樓梯已解鎖！`);
+    const midNote = hsDrops.length ? `（家園收集物：${hsDrops.map(d => `${d.icon}${d.name}+${d.amt}`).join('、')}）` : '';
+    showToast(`🏆 擊敗中 Boss ${BT.enemy.name}！通往下一層的樓梯已解鎖！${midNote}`);
   } else if (isBig) {
     DG.bossDefeated = true;
     if (!G.clearedDungeons.includes(DG.dungeon.id)) G.clearedDungeons.push(DG.dungeon.id);
@@ -1453,14 +1466,16 @@ function handleBattleWin() {
     showLootBanner(`👑 擊敗大 Boss ${BT.enemy.name}！獲得地下城專屬飾品`, [
       { icon: '💍', text: `${bossAcc.name}（${bossAcc.rarity}）`, border: accRarCol },
       { icon: '✨', text: `EXP +${expGain}` },
-      { icon: '<svg viewBox="0 0 16 16" width="15" height="15" style="vertical-align:-2px;image-rendering:pixelated;flex-shrink:0;" aria-hidden="true"><rect x="5" y="1" width="6" height="1" fill="#2a1e36"/><rect x="3" y="2" width="2" height="1" fill="#2a1e36"/><rect x="11" y="2" width="2" height="1" fill="#2a1e36"/><rect x="2" y="3" width="1" height="2" fill="#2a1e36"/><rect x="13" y="3" width="1" height="2" fill="#2a1e36"/><rect x="1" y="5" width="1" height="6" fill="#2a1e36"/><rect x="14" y="5" width="1" height="6" fill="#2a1e36"/><rect x="2" y="11" width="1" height="2" fill="#2a1e36"/><rect x="13" y="11" width="1" height="2" fill="#2a1e36"/><rect x="3" y="13" width="2" height="1" fill="#2a1e36"/><rect x="11" y="13" width="2" height="1" fill="#2a1e36"/><rect x="5" y="14" width="6" height="1" fill="#2a1e36"/><rect x="5" y="2" width="6" height="12" fill="#f2b824"/><rect x="3" y="3" width="10" height="10" fill="#f2b824"/><rect x="2" y="5" width="12" height="6" fill="#f2b824"/><rect x="5" y="2" width="5" height="2" fill="#fff3a1"/><rect x="3" y="3" width="3" height="3" fill="#fff3a1"/><rect x="2" y="5" width="2" height="3" fill="#ffe066"/><rect x="5" y="12" width="6" height="2" fill="#b87314"/><rect x="11" y="10" width="2" height="3" fill="#b87314"/><rect x="12" y="6" width="2" height="5" fill="#d48c1c"/><rect x="6" y="4" width="4" height="8" fill="#ffe878"/><rect x="7" y="5" width="2" height="6" fill="#c97d12"/><rect x="7" y="5" width="1" height="4" fill="#fff7c2"/></svg>', text: `金幣 +${goldGain}` }
+      { icon: '<svg viewBox="0 0 16 16" width="15" height="15" style="vertical-align:-2px;image-rendering:pixelated;flex-shrink:0;" aria-hidden="true"><rect x="5" y="1" width="6" height="1" fill="#2a1e36"/><rect x="3" y="2" width="2" height="1" fill="#2a1e36"/><rect x="11" y="2" width="2" height="1" fill="#2a1e36"/><rect x="2" y="3" width="1" height="2" fill="#2a1e36"/><rect x="13" y="3" width="1" height="2" fill="#2a1e36"/><rect x="1" y="5" width="1" height="6" fill="#2a1e36"/><rect x="14" y="5" width="1" height="6" fill="#2a1e36"/><rect x="2" y="11" width="1" height="2" fill="#2a1e36"/><rect x="13" y="11" width="1" height="2" fill="#2a1e36"/><rect x="3" y="13" width="2" height="1" fill="#2a1e36"/><rect x="11" y="13" width="2" height="1" fill="#2a1e36"/><rect x="5" y="14" width="6" height="1" fill="#2a1e36"/><rect x="5" y="2" width="6" height="12" fill="#f2b824"/><rect x="3" y="3" width="10" height="10" fill="#f2b824"/><rect x="2" y="5" width="12" height="6" fill="#f2b824"/><rect x="5" y="2" width="5" height="2" fill="#fff3a1"/><rect x="3" y="3" width="3" height="3" fill="#fff3a1"/><rect x="2" y="5" width="2" height="3" fill="#ffe066"/><rect x="5" y="12" width="6" height="2" fill="#b87314"/><rect x="11" y="10" width="2" height="3" fill="#b87314"/><rect x="12" y="6" width="2" height="5" fill="#d48c1c"/><rect x="6" y="4" width="4" height="8" fill="#ffe878"/><rect x="7" y="5" width="2" height="6" fill="#c97d12"/><rect x="7" y="5" width="1" height="4" fill="#fff7c2"/></svg>', text: `金幣 +${goldGain}` },
+      ...hsChips
     ]);
     showToast(`👑 擊敗 ${BT.enemy.name}！獲得專屬飾品「${bossAcc.name}」並解鎖後方稀有寶箱！`);
   } else {
     showLootBanner('⚔️ 戰鬥勝利！獲得戰利品', [
       { icon: '✨', text: `EXP +${expGain}` },
       { icon: '<svg viewBox="0 0 16 16" width="15" height="15" style="vertical-align:-2px;image-rendering:pixelated;flex-shrink:0;" aria-hidden="true"><rect x="5" y="1" width="6" height="1" fill="#2a1e36"/><rect x="3" y="2" width="2" height="1" fill="#2a1e36"/><rect x="11" y="2" width="2" height="1" fill="#2a1e36"/><rect x="2" y="3" width="1" height="2" fill="#2a1e36"/><rect x="13" y="3" width="1" height="2" fill="#2a1e36"/><rect x="1" y="5" width="1" height="6" fill="#2a1e36"/><rect x="14" y="5" width="1" height="6" fill="#2a1e36"/><rect x="2" y="11" width="1" height="2" fill="#2a1e36"/><rect x="13" y="11" width="1" height="2" fill="#2a1e36"/><rect x="3" y="13" width="2" height="1" fill="#2a1e36"/><rect x="11" y="13" width="2" height="1" fill="#2a1e36"/><rect x="5" y="14" width="6" height="1" fill="#2a1e36"/><rect x="5" y="2" width="6" height="12" fill="#f2b824"/><rect x="3" y="3" width="10" height="10" fill="#f2b824"/><rect x="2" y="5" width="12" height="6" fill="#f2b824"/><rect x="5" y="2" width="5" height="2" fill="#fff3a1"/><rect x="3" y="3" width="3" height="3" fill="#fff3a1"/><rect x="2" y="5" width="2" height="3" fill="#ffe066"/><rect x="5" y="12" width="6" height="2" fill="#b87314"/><rect x="11" y="10" width="2" height="3" fill="#b87314"/><rect x="12" y="6" width="2" height="5" fill="#d48c1c"/><rect x="6" y="4" width="4" height="8" fill="#ffe878"/><rect x="7" y="5" width="2" height="6" fill="#c97d12"/><rect x="7" y="5" width="1" height="4" fill="#fff7c2"/></svg>', text: `金幣 +${goldGain}` },
-      { icon: shardIconHtml(rar.id, 18), text: `${rar.name}碎片 +${shardGain}`, border: rar.color }
+      { icon: shardIconHtml(rar.id, 18), text: `${rar.name}碎片 +${shardGain}`, border: rar.color },
+      ...hsChips
     ]);
   }
   persist();

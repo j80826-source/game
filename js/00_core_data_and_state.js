@@ -2753,6 +2753,28 @@ function createDefaultSave(username = '冒險者', pin = '1234', gender = 'male'
     },
     companions: [],
     activeCompanions: [],
+    homestead: {
+      collectibles: { oakWood: 0, linenCloth: 0, copperGear: 0, crystalLamp: 0, jadeTile: 0, starRelic: 0 },
+      furnitureCounts: { rug_cream: 1, plant_potted: 1, chair_wood: 1 },
+      discoveredFurniture: ['rug_cream', 'plant_potted', 'chair_wood'],
+      placedFurniture: [
+        { uid: 'f_init_1', id: 'rug_cream', gx: 4, gy: 2 },
+        { uid: 'f_init_2', id: 'plant_potted', gx: 2, gy: 0 },
+        { uid: 'f_init_3', id: 'chair_wood', gx: 5, gy: 2 }
+      ],
+      floorTheme: 'oak',
+      wallTheme: 'cream',
+      unlockedThemes: ['oak', 'cream'],
+      seeds: { wheat: 4, sugarcane: 2, herb: 2, firePepper: 0, frostBerry: 0, starWheat: 0 },
+      ingredients: {
+        wheat: 0, sugarcane: 0, herb: 0, firePepper: 0, frostBerry: 0, starWheat: 0,
+        egg: 0, milk: 0, honey: 0, truffle: 0, starMilk: 0
+      },
+      farmPlots: Array.from({ length: 15 }, () => ({ cropId: null, plantedAt: 0, watered: false, accelSec: 0 })),
+      animals: [
+        { uid: 'an_init_1', typeId: 'light_chicken', name: '羽光雞 #1', lastProdAt: Date.now(), accelSec: 0, fed: false, petted: false, mood: 60 }
+      ]
+    },
     stats: { quizCorrect: 0, quizTotal: 0, battlesWon: 0 },
     recentQuestions: [],
     customQuestionBanks: {},
@@ -2771,6 +2793,40 @@ function migrateSave(raw) {
     shards: { ...base.shards, ...(raw.shards || {}) },
     shardsByRarity: { ...base.shardsByRarity, ...(raw.shardsByRarity || {}) },
     items: { ...base.items, ...(raw.items || {}) },
+    homestead: (() => {
+      const dh = base.homestead;
+      const rh = (raw.homestead && typeof raw.homestead === 'object') ? raw.homestead : {};
+      const counts = { ...dh.furnitureCounts, ...(rh.furnitureCounts && typeof rh.furnitureCounts === 'object' ? rh.furnitureCounts : {}) };
+      const disc = Array.isArray(rh.discoveredFurniture)
+        ? Array.from(new Set([...rh.discoveredFurniture]))
+        : Array.from(new Set([...dh.discoveredFurniture, ...Object.keys(counts).filter(k => counts[k] > 0)]));
+      return {
+        collectibles: { ...dh.collectibles, ...(rh.collectibles && typeof rh.collectibles === 'object' ? rh.collectibles : {}) },
+        furnitureCounts: counts,
+        discoveredFurniture: disc,
+        placedFurniture: Array.isArray(rh.placedFurniture) ? rh.placedFurniture : dh.placedFurniture.map(p => ({ ...p })),
+        floorTheme: rh.floorTheme || dh.floorTheme,
+        wallTheme: rh.wallTheme || dh.wallTheme,
+        unlockedThemes: Array.isArray(rh.unlockedThemes) ? Array.from(new Set(['oak', 'cream', ...rh.unlockedThemes])) : [...dh.unlockedThemes],
+        seeds: { ...dh.seeds, ...(rh.seeds && typeof rh.seeds === 'object' ? rh.seeds : {}) },
+        ingredients: { ...dh.ingredients, ...(rh.ingredients && typeof rh.ingredients === 'object' ? rh.ingredients : {}) },
+        farmPlots: (Array.isArray(rh.farmPlots) && rh.farmPlots.length === 15)
+          ? rh.farmPlots.map(p => ({ cropId: p && p.cropId ? p.cropId : null, plantedAt: Number(p && p.plantedAt) || 0, watered: !!(p && p.watered), accelSec: Number(p && p.accelSec) || 0 }))
+          : dh.farmPlots.map(p => ({ ...p })),
+        animals: Array.isArray(rh.animals)
+          ? rh.animals.filter(a => a && a.typeId).map(a => ({
+              uid: a.uid || ('an_' + Math.random().toString(36).slice(2, 8)),
+              typeId: a.typeId,
+              name: a.name || a.typeId,
+              lastProdAt: Number(a.lastProdAt) || Date.now(),
+              accelSec: Number(a.accelSec) || 0,
+              fed: !!a.fed,
+              petted: !!a.petted,
+              mood: typeof a.mood === 'number' ? a.mood : 60
+            }))
+          : dh.animals.map(a => ({ ...a }))
+      };
+    })(),
     stats: { ...base.stats, ...(raw.stats || {}) },
     recentQuestions: Array.isArray(raw.recentQuestions) ? raw.recentQuestions.slice(-120) : [],
     customQuestionBanks: (raw.customQuestionBanks && typeof raw.customQuestionBanks === 'object') ? raw.customQuestionBanks : {},

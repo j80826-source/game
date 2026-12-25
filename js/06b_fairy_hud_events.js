@@ -239,6 +239,8 @@ function loop() {
   drawGuideFairy(animTick);
   if (MODE === 'world') renderWorldMap();
   else if (MODE === 'town' && typeof renderTown === 'function') renderTown();
+  else if (MODE === 'homestead' && typeof renderHomestead === 'function') renderHomestead();
+  else if (MODE === 'home' && typeof renderHome === 'function') renderHome();
   else if (MODE === 'dungeon') { updateDungeon(); renderDungeon(); }
   else if (MODE === 'battle') renderBattleScene();
   if (BATTLE_TRANSITION.active) renderBattleTransition();

@@ -227,7 +227,7 @@
   }
 
   /* Left-Side Virtual Analog Joystick (虛擬類比搖桿 — 防長按複製與誤觸) */
-  #joystickZone, #worldJoystickZone, #townJoystickZone {
+  #joystickZone, #worldJoystickZone, #townJoystickZone, #hsJoystickZone {
     position: absolute; left: 16px; bottom: 16px;
     width: 120px; height: 120px;
     display: flex; align-items: center; justify-content: center;
@@ -773,12 +773,14 @@
       #fairyTip { display: none !important; }
       body[data-mode="dungeon"] #fairyWidget,
       body[data-mode="town"] #fairyWidget,
+      body[data-mode="homestead"] #fairyWidget,
+      body[data-mode="home"] #fairyWidget,
       body[data-mode="world"] #fairyWidget {
         display: none !important; /* 探索與城鎮模式隱藏小妖精，避免誤觸 */
       }
 
       /* 地下城 & 城鎮上方資訊列（按鈕與十字鍵拉開間距） */
-      #dungeonUI, #townUI, #worldMapUI {
+      #dungeonUI, #townUI, #homesteadUI, #worldMapUI {
      position: relative !important;
      inset: auto !important;
      height: 100% !important;
@@ -811,7 +813,7 @@
       .dg-bottom-left { display: none !important; }
 
       /* 左下角類比搖桿放大至 132x132px（與互動鈕、奔跑鈕拉開距離防止誤觸） */
-      #joystickZone, #townJoystickZone, #worldJoystickZone {
+      #joystickZone, #townJoystickZone, #hsJoystickZone, #worldJoystickZone {
         position: absolute !important;
         left: 12px !important;
         bottom: 10px !important;
@@ -824,7 +826,7 @@
         font-size: 18px !important;
         border-radius: 10px !important;
       }
-      #btnDgRun, #btnTownRun, #btnWmRun {
+      #btnDgRun, #btnTownRun, #btnHsRun, #btnWmRun {
         position: absolute !important;
         left: 0 !important;
         top: -42px !important;
@@ -846,7 +848,7 @@
       #minimapCanvas { width: 76px !important; height: 52px !important; }
 
       /* 右下角大型互動按鈕（獨立拇指區） */
-      #btnDgInteract, #btnTownInteract, #btnWmInteract {
+      #btnDgInteract, #btnTownInteract, #btnHsInteract, #btnWmInteract {
         position: absolute !important;
         right: 8px !important;
         bottom: 14px !important;
@@ -1408,6 +1410,43 @@ body[data-mode="battle"] #battleCmdPanel {
               <div class="vjoy-knob"></div>
             </div>
           </div>
+        </div>
+
+        <!-- Homestead & Player Home UI (莊園外景・主角的家) -->
+        <div id="homesteadUI" style="position:absolute;inset:0;display:none;">
+          <div class="dg-top-left interactive">
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <strong id="hsTitleBadge" style="color:var(--accent);font-size:13px;">🌾 艾瑟利亞莊園</strong>
+            </div>
+            <div class="dg-top-actions">
+              <button id="btnHsFarm" class="dg-btn" type="button" style="display:none;background:#3a5e2c;border-color:#98e079;color:#ecffe3;">🌾 農田</button>
+              <button id="btnHsPasture" class="dg-btn" type="button" style="display:none;background:#6b4423;border-color:#f2c679;color:#fff4dc;">🐾 牧場</button>
+              <button id="btnHomeEdit" class="dg-btn" type="button" style="display:none;background:#5c4318;border-color:#ffd885;color:#fff4cc;">🛋️ 佈置家園</button>
+              <button id="btnHomeCodex" class="dg-btn" type="button" style="background:#2b4f6e;border-color:#82d0f5;color:#e6f6ff;">📖 家園圖鑑</button>
+              <button id="btnHsExit" class="dg-btn" type="button">◀ 返回</button>
+            </div>
+          </div>
+
+          <button id="btnHsInteract" class="interactive dg-btn" type="button"
+            style="display:none;position:absolute;right:14px;bottom:18px;padding:10px 14px;font-size:13px;background:#6e4e18;border-color:#ffd885;color:#fff6d6;">
+            ✨ 互動 (E)
+          </button>
+
+          <div id="homeEditTray" class="interactive"
+            style="display:none;position:absolute;left:10px;right:10px;bottom:10px;flex-direction:column;gap:4px;padding:8px;border-radius:10px;background:rgba(24,16,12,0.92);border:1.5px solid #c9933b;z-index:36;max-height:118px;overflow-y:auto;">
+          </div>
+
+          <div id="hsJoystickZone" class="interactive" aria-label="莊園虛擬類比搖桿">
+            <button id="btnHsRun" class="interactive dg-btn" type="button" style="position:absolute;left:-4px;top:-42px;">🚶 走路</button>
+            <div class="vjoy-base">
+              <div class="vjoy-ring"></div>
+              <span class="vjoy-dir-dot up"></span>
+              <span class="vjoy-dir-dot down"></span>
+              <span class="vjoy-dir-dot left"></span>
+              <span class="vjoy-dir-dot right"></span>
+              <div class="vjoy-knob"></div>
+            </div>
+          </div>
         </div>    
   <div id="dungeonUI">
           <div class="dg-top-left interactive">
@@ -1535,6 +1574,7 @@ body[data-mode="battle"] #battleCmdPanel {
   <script src="./js/01_pixel_renderer_logic.js"></script>
   <script src="./js/02_world_map.js"></script>
   <script src="./js/02b_town_system.js"></script>
+  <script src="./js/02c_homestead_system.js"></script>
   <script src="./js/03_dungeon_explore.js"></script>
   <script src="./js/03b_chest_quiz_reward.js"></script>
   <script src="./js/04_battle_engine.js"></script>
