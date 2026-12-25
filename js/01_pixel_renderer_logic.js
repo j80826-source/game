@@ -2304,29 +2304,31 @@ function drawEnemyBattleSprite(ctx, x, y, scale = 3.3, kind = 'slime', tint = '#
   ctx.save();
   ctx.fillStyle = 'rgba(12, 16, 28, 0.42)';
   ctx.beginPath(); ctx.ellipse(Math.round(pxCenter), Math.round(pyPivot + 2), 38, 10, 0, 0, Math.PI * 2); ctx.fill();
+  // 精靈底部含透明留白，故將繪製基準往下移 13px，讓所有怪物腳底穩穩貼合地面與陰影
+  const spriteFootY = pyPivot + 13;
   if (kind === 'slime') {
     const slimeId = (dpId && DP_SLIME_ROSTER[dpId]) ? dpId : (DP_SLIME_DG_MAP[Number(dgId) || 1] || 'slime_grass_hd');
-    if (drawDpCreatureSprite(ctx, slimeId, pxCenter, pyPivot, 2.0, false)) {
+    if (drawDpCreatureSprite(ctx, slimeId, pxCenter, spriteFootY, 2.0, false)) {
       ctx.restore();
       return;
     }
   }
   if (kind === 'lizard') {
     const lizId = DP_LIZARDMAN_DG_MAP[Number(dgId) || 1] || 'lizardman_grass_hd';
-    if (drawDpLizardmanSprite(ctx, lizId, pxCenter, pyPivot, 2.0, false)) {
+    if (drawDpLizardmanSprite(ctx, lizId, pxCenter, spriteFootY, 2.0, false)) {
       ctx.restore();
       return;
     }
   }
   if (kind === 'robot') {
     const robId = DP_ROBOT_DG_MAP[Number(dgId) || 1] || 'robot_grass_hd';
-    if (drawDpRobotSprite(ctx, robId, pxCenter, pyPivot, 2.0, false)) {
+    if (drawDpRobotSprite(ctx, robId, pxCenter, spriteFootY, 2.0, false)) {
       ctx.restore();
       return;
     }
   }
   const bx = Math.round(pxCenter - size * 0.5);
-  const by = Math.round(pyPivot - size * (58 / 64));
+  const by = Math.round(spriteFootY - size * (58 / 64));
   const img = getDpBattleImg(kind, dgId);
   if (img && img.complete && img.naturalWidth > 0) {
     ctx.imageSmoothingEnabled = false;
@@ -2349,7 +2351,7 @@ function drawBossBattleSprite(ctx, x, y, scale = 2.0, name = '', isBigBoss = fal
   ctx.ellipse(Math.round(footX), Math.round(footY + 2), 44, 12, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
-  drawDpBossAnySprite(ctx, dpId || name, footX, footY, scale, false);
+  drawDpBossAnySprite(ctx, dpId || name, footX, footY + 10, scale, false);
 }
 const _compOw16Cache = new Map();
 const _compBt64Cache = new Map();

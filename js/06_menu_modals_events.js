@@ -117,8 +117,8 @@ function launchSingleQuiz(semKey, onDone, modeLabel = '寶箱升級', hardOnly =
       });
       $('sqResult').style.display = 'block';
       const okMsg = modeLabel === '復活試煉' ? '✅ 答對了！奇蹟復活（恢復 60% HP/MP）！' : modeLabel === '高級寶箱難題' ? '✅ 難題破解！高級寶箱解封（必得武器碎片）！' : '✅ 答對了！寶箱成功升級！';
-      const failMsg = modeLabel === '復活試煉' ? '❌ 答錯了，將返回大地圖重整旗鼓。' : modeLabel === '高級寶箱難題' ? '❌ 難題答錯，高級寶箱維持封印。' : '❌ 答錯了，僅獲得少量金幣。';
-      const btnText = modeLabel === '復活試煉' ? (ok ? '繼續戰鬥' : '返回大地圖') : (modeLabel === '高級寶箱難題' && !ok ? '返回迷宮' : '領取獎勵');
+      const failMsg = modeLabel === '復活試煉' ? '❌ 答錯了，將返回城鎮重整旗鼓。' : modeLabel === '高級寶箱難題' ? '❌ 難題答錯，高級寶箱維持封印。' : '❌ 答錯了，僅獲得少量金幣。';
+      const btnText = modeLabel === '復活試煉' ? (ok ? '繼續戰鬥' : '返回城鎮') : (modeLabel === '高級寶箱難題' && !ok ? '返回迷宮' : '領取獎勵');
       $('sqResult').innerHTML = `
         <strong style="color:${ok ? '#68f2b8' : '#ff7b86'}">${ok ? okMsg : failMsg}</strong>
         <div style="margin:6px 0;font-size:12px;color:var(--muted);">詳解：${q.exp}</div>
@@ -956,9 +956,11 @@ function openBagModal(activeTab = 'items', preserveScroll = false) {
       <button class="skill-tab ${activeTab==='weapons'?'active':''}" id="bTabWep">⚔️ 武器 (${G.weapons.length})</button>
       <button class="skill-tab ${activeTab==='armors'?'active':''}" id="bTabArm">🛡️ 防具 (${G.armors.length})</button>
       <button class="skill-tab ${activeTab==='acc'?'active':''}" id="bTabAcc">💍 裝飾品 3格 (${G.accessories.length})</button>
+      ${typeof openMealBagModal === 'function' ? '<button class="skill-tab" id="bTabMeals" style="border-color:#f5be48;color:#ffe9a8;">🍱 料理／戰前餐</button>' : ''}
     </div>
     <div id="bagContent" style="max-height:250px;overflow-y:auto;"></div>
   `);
+  if ($('bTabMeals')) $('bTabMeals').onclick = () => { AudioSys.sfxClick(); openMealBagModal(); };
 
   const drawBagPrev = () => {
     const c = $('bagHeroPrev').getContext('2d');
@@ -2597,6 +2599,17 @@ function updateTopHud() {
   $('hudMpFill').style.width = `${Math.max(0, Math.min(100, (G.mp / mmp) * 100))}%`;
   $('hudHpTxt').textContent = `${G.hp}/${mhp}`;
   $('hudMpTxt').textContent = `${G.mp}/${mmp}`;
+  const mealPill = $('hudMealPill');
+  if (mealPill) {
+    const mTxt = (typeof getActiveMealHudText === 'function') ? getActiveMealHudText() : '';
+    if (mTxt) {
+      mealPill.style.display = 'inline-flex';
+      mealPill.textContent = mTxt;
+      mealPill.onclick = () => { if (typeof openMealBagModal === 'function') openMealBagModal(); };
+    } else {
+      mealPill.style.display = 'none';
+    }
+  }
   $('hudStamina').textContent = `${G.stamina}/${G.maxStamina}`;
   $('hudGold').textContent = G.gold;
   const hasDaily = G.daily.lastClaimDate !== todayStr();

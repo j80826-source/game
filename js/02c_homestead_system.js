@@ -99,6 +99,108 @@ const ANIMAL_CATALOG = [
 const ANIMAL_BY_ID = Object.fromEntries(ANIMAL_CATALOG.map(a => [a.id, a]));
 
 /* ============================================================
+   1C. 第三階段：廚房料理目錄（資料驅動，未來直接新增物件即可擴充）
+   ============================================================ */
+const RECIPES_CATALOG = [
+  // === 戰鬥消耗品（7 道，可在戰鬥「道具」分頁使用） ===
+  {
+    id: 'bread_wheat', name: '麥香麵包', icon: '🍞', mode: 'battle', rarity: '普通',
+    ingredients: { wheat: 2 },
+    effectText: '回復 30% HP ＋ 3 回合再生 5% HP',
+    effect: { hpPct: 0.30, regenTurns: 3, regenPct: 0.05 }
+  },
+  {
+    id: 'omelet_fluffy', name: '滑嫩歐姆蛋', icon: '🍳', mode: 'battle', rarity: '普通',
+    ingredients: { egg: 2, milk: 1 },
+    effectText: '回復 35% HP ＋ 20% MP',
+    effect: { hpPct: 0.35, mpPct: 0.20 }
+  },
+  {
+    id: 'pancake_butter', name: '奶油鬆餅', icon: '🥞', mode: 'battle', rarity: '精良',
+    ingredients: { wheat: 2, egg: 1, milk: 1 },
+    effectText: '回復 40% HP ＋ 25% MP ＋ 防禦 +15%（2回合）',
+    effect: { hpPct: 0.40, mpPct: 0.25, defTurns: 2 }
+  },
+  {
+    id: 'cake_honey', name: '蜂蜜海綿蛋糕', icon: '🍰', mode: 'battle', rarity: '稀有',
+    ingredients: { wheat: 2, egg: 1, sugarcane: 1, honey: 1 },
+    effectText: '回復 50% HP ＋ 35% MP ＋ 爆擊率 +15%（3回合）',
+    effect: { hpPct: 0.50, mpPct: 0.35, critTurns: 3 }
+  },
+  {
+    id: 'tea_herb', name: '清香薄荷草茶', icon: '🍵', mode: 'battle', rarity: '精良',
+    ingredients: { herb: 2, sugarcane: 1 },
+    effectText: '解除所有異常狀態（毒／麻痺／混亂）＋ 回復 15% MP',
+    effect: { cureAll: true, mpPct: 0.15 }
+  },
+  {
+    id: 'shake_frost', name: '冰霜莓果奶昔', icon: '🥤', mode: 'battle', rarity: '稀有',
+    ingredients: { frostBerry: 2, milk: 1, sugarcane: 1 },
+    effectText: '回復 45% MP ＋ 2 回合免疫混亂與麻痺',
+    effect: { mpPct: 0.45, immuneTurns: 2 }
+  },
+  {
+    id: 'soup_truffle', name: '蜜香松露燉湯', icon: '🍲', mode: 'battle', rarity: '史詩',
+    ingredients: { truffle: 2, milk: 1, herb: 1 },
+    effectText: '回復 70% HP ＋ 50% MP ＋ 解除中毒',
+    effect: { hpPct: 0.70, mpPct: 0.50, curePoison: true }
+  },
+
+  // === 地圖戰前餐 Buff（7 道，不可疊加，吃新的覆蓋舊的） ===
+  {
+    id: 'toast_herb', name: '香草烤吐司', icon: '🥪', mode: 'meal', rarity: '普通', battles: 3,
+    ingredients: { wheat: 2, herb: 2 },
+    effectText: '3 場戰鬥：免疫中毒狀態',
+    mealBuff: { immunePoison: true }
+  },
+  {
+    id: 'skewer_fire', name: '火焰辣醬烤串', icon: '🍢', mode: 'meal', rarity: '精良', battles: 3,
+    ingredients: { firePepper: 2, egg: 1 },
+    effectText: '3 場戰鬥：開場攻擊力 +15%',
+    mealBuff: { atkPct: 15 }
+  },
+  {
+    id: 'pie_frost', name: '冰莓果醬派', icon: '🥧', mode: 'meal', rarity: '精良', battles: 3,
+    ingredients: { frostBerry: 2, wheat: 2, sugarcane: 1 },
+    effectText: '3 場戰鬥：免疫麻痺／震懾 ＋ 防禦 +15%',
+    mealBuff: { immuneParalyze: true, defPct: 15 }
+  },
+  {
+    id: 'french_toast', name: '蜜晶法式吐司', icon: '🧈', mode: 'meal', rarity: '稀有', battles: 3,
+    ingredients: { wheat: 1, egg: 1, honey: 2 },
+    effectText: '3 場戰鬥：爆擊率 +12% ＋ 金幣 +15%',
+    mealBuff: { critAdd: 0.12, goldPct: 15 }
+  },
+  {
+    id: 'pasta_truffle', name: '松露奶油義大利麵', icon: '🍝', mode: 'meal', rarity: '稀有', battles: 4,
+    ingredients: { wheat: 2, truffle: 2, milk: 1 },
+    effectText: '4 場戰鬥：攻擊 +20%、防禦 +10%',
+    mealBuff: { atkPct: 20, defPct: 10 }
+  },
+  {
+    id: 'feast_star', name: '星光奶油大餐', icon: '🍽️', mode: 'meal', rarity: '傳說', battles: 5,
+    ingredients: { starWheat: 2, starMilk: 1, egg: 1, truffle: 1 },
+    effectText: '5 場戰鬥：攻/防 +15%、爆擊 +10%、免疫所有異常',
+    mealBuff: { atkPct: 15, defPct: 15, critAdd: 0.10, immunePoison: true, immuneParalyze: true, immuneConfuse: true }
+  },
+  {
+    id: 'sundae_star', name: '月露星塵聖代', icon: '🍨', mode: 'meal', rarity: '傳說', battles: 5,
+    ingredients: { starMilk: 2, frostBerry: 1, honey: 1, sugarcane: 1 },
+    effectText: '5 場戰鬥：經驗值 +25% ＋ 開場回復 20% MP',
+    mealBuff: { expPct: 25, startMpPct: 0.20 }
+  }
+];
+const RECIPE_BY_ID = Object.fromEntries(RECIPES_CATALOG.map(r => [r.id, r]));
+
+function renderFoodIcon(id, sizePx = 32, isSilhouette = false) {
+  const r = RECIPE_BY_ID[id];
+  const fallback = r ? r.icon : '🍽️';
+  const src = `${HOME_SPRITE_BASE}/food_${id}.png`;
+  const filt = isSilhouette ? 'filter:brightness(0) opacity(0.45);' : '';
+  return `<img src="${src}" width="${sizePx}" height="${sizePx}" style="image-rendering:pixelated;object-fit:contain;vertical-align:middle;flex-shrink:0;${filt}" alt="${fallback}" onerror="this.replaceWith(Object.assign(document.createElement('span'),{textContent:'${fallback}',style:'font-size:${Math.round(sizePx * 0.78)}px;line-height:1;display:inline-flex;align-items:center;justify-content:center;width:${sizePx}px;height:${sizePx}px;${filt}'}))">`;
+}
+
+/* ============================================================
    2. 存檔保護、收集物掉落與圖鑑統計
    ============================================================ */
 function ensureHomesteadState() {
@@ -146,7 +248,24 @@ function ensureHomesteadState() {
   if (!Array.isArray(hs.animals)) {
     hs.animals = [{ uid: 'an_init_1', typeId: 'light_chicken', name: '羽光雞 #1', lastProdAt: Date.now(), accelSec: 0, fed: false, petted: false, mood: 60 }];
   }
+  if (!hs.foodCounts || typeof hs.foodCounts !== 'object') hs.foodCounts = {};
+  if (!Array.isArray(hs.discoveredFoods)) hs.discoveredFoods = [];
+  if (hs.activeMeal && (!hs.activeMeal.id || (hs.activeMeal.battlesLeft || 0) <= 0)) hs.activeMeal = null;
   return hs;
+}
+
+function getActiveMealBuff() {
+  const hs = ensureHomesteadState();
+  if (!hs || !hs.activeMeal || (hs.activeMeal.battlesLeft || 0) <= 0) return null;
+  return hs.activeMeal;
+}
+
+function getActiveMealHudText() {
+  const m = getActiveMealBuff();
+  if (!m) return '';
+  const r = RECIPE_BY_ID[m.id];
+  const icon = r ? r.icon : (m.icon || '🍽️');
+  return `${icon} ${m.name} (${m.battlesLeft}場)`;
 }
 
 function formatDurationSec(sec) {
@@ -331,6 +450,7 @@ function getHomeSprite(file) {
   'home_kitchen_stove.png', 'house_exterior.png', 'farm_bg.png', 'pasture_bg.png',
   'animal_chick.png', 'animal_sheep.png',
   'animal_slime_bunny.png', 'animal_crystal_pig.png', 'animal_moon_deer.png',
+  ...RECIPES_CATALOG.map(r => `food_${r.id}.png`),
   ...FURNITURE_CATALOG.map(f => `${f.id}.png`),
   ...HOMESTEAD_COLLECTIBLES.map(c => `col_${c.id}.png`)
 ].forEach(getHomeSprite);
@@ -1188,7 +1308,7 @@ function updateHomesteadActor(isInterior) {
       pasture: pReady > 0 ? `🐾 採收牧場 ${pReady}隻 (E)` : '🐾 管理牧場 (E)',
       toTown: '▶ 返回城鎮 (E)',
       bed: '🛏️ 床上休息回滿 (E)',
-      kitchen: '🍳 查看廚房灶台 (E)',
+      kitchen: '🍳 烹飪料理 (E)',
       exitHome: '🚪 走出家門 (E)'
     };
     if (HS.nearObj && labelMap[HS.nearObj]) {
@@ -1529,21 +1649,208 @@ function triggerHomesteadInteract() {
     if (typeof updateTopHud === 'function') updateTopHud();
     if (typeof showToast === 'function') showToast('🛏️ 在溫馨的小床上睡了一覺，HP 與 MP 完全恢復！');
   } else if (HS.nearObj === 'kitchen') {
-    const hs = ensureHomesteadState();
-    const ingBar = INGREDIENTS_CATALOG.filter(i => (hs.ingredients[i.id] || 0) > 0)
-      .map(i => `<span style="padding:2px 7px;border-radius:999px;background:rgba(0,0,0,0.35);border:1px solid #c9933b;font-size:11px;">${i.icon} ${i.name} ×${hs.ingredients[i.id]}</span>`).join(' ');
-    openModal(`
-      <div class="modal-header">
-        <h2>🍳 廚房灶台</h2>
-        <button class="close-btn" onclick="closeModal()">關閉</button>
-      </div>
-      <p style="font-size:13px;line-height:1.6;">這裡是你的專屬廚房！<strong>第三階段</strong>將開放烹飪功能：<br>可使用農田與牧場產出的食材（例如小麥、雞蛋、香草葉）製作麵包、蛋糕與各種<strong>地圖戰前 Buff 料理／戰鬥恢復消耗品</strong>。</p>
-      <div style="margin:8px 0;font-size:12px;"><strong>目前庫存食材：</strong><div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:5px;">${ingBar || '<span style="color:#b8aa98;">尚未收成任何食材，先去農田種植或牧場照顧動物吧！</span>'}</div></div>
-      <div style="display:flex;justify-content:flex-end;">
-        <button class="btn btn-primary" onclick="closeModal()">我知道了</button>
+    openKitchenModal('battle');
+  }
+}
+
+/* ============================================================
+   4C. 第三階段互動視窗：廚房料理、烹飪演出、戰前餐 ＆ 料理圖鑑
+   ============================================================ */
+function canCraftRecipe(recipe) {
+  const hs = ensureHomesteadState();
+  if (!hs || !recipe || !recipe.ingredients) return false;
+  return Object.entries(recipe.ingredients).every(([k, v]) => (hs.ingredients[k] || 0) >= v);
+}
+
+function formatRecipeIngBadges(recipe) {
+  const hs = ensureHomesteadState();
+  return Object.entries(recipe.ingredients || {}).map(([k, v]) => {
+    const m = INGREDIENT_BY_ID[k];
+    if (!m) return '';
+    const have = (hs && hs.ingredients[k]) || 0;
+    const ok = have >= v;
+    return `<span style="display:inline-flex;align-items:center;gap:2px;padding:1px 6px;border-radius:999px;font-size:10.5px;border:1px solid ${ok ? '#5db888' : '#a85050'};background:${ok ? 'rgba(40,95,65,0.45)' : 'rgba(95,35,35,0.45)'};color:${ok ? '#c8ffe0' : '#ffb8b8'};">${m.icon}${m.name} ${have}/${v}</span>`;
+  }).join(' ');
+}
+
+function openKitchenModal(tab = 'battle') {
+  stopHsModalRefresh();
+  const hs = ensureHomesteadState();
+  if (!hs) return;
+  const discoveredCount = RECIPES_CATALOG.filter(r => hs.discoveredFoods.includes(r.id)).length;
+  const activeMeal = getActiveMealBuff();
+  const mealBanner = activeMeal
+    ? `<div style="margin-bottom:8px;padding:6px 10px;border-radius:8px;background:rgba(110,78,24,0.42);border:1px solid #f5be48;font-size:11.5px;display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+        <span>🍽️ <strong>目前戰前餐：</strong>${activeMeal.icon} ${activeMeal.name}（剩餘 <strong>${activeMeal.battlesLeft}</strong> 場戰鬥）</span>
+        <span style="color:#ffe49e;font-size:11px;">${(RECIPE_BY_ID[activeMeal.id] || {}).effectText || ''}</span>
+      </div>`
+    : `<div style="margin-bottom:8px;padding:6px 10px;border-radius:8px;background:rgba(28,18,12,0.55);border:1px solid #59442d;font-size:11px;color:#cbb18e;">🍽️ 目前沒有生效中的戰前餐（戰前餐不可疊加，食用新的會直接覆蓋）。</div>`;
+
+  let listHtml = '';
+  if (tab === 'codex') {
+    listHtml = `<div style="margin-bottom:8px;font-size:12px;">📖 <strong>料理圖鑑進度：</strong><strong style="color:#ffe066;">${discoveredCount} / ${RECIPES_CATALOG.length}</strong>（未製作過會以剪影顯示，配方一開始皆可見！）</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(138px,1fr));gap:7px;max-height:290px;overflow-y:auto;">
+        ${RECIPES_CATALOG.map(r => {
+          const disc = hs.discoveredFoods.includes(r.id);
+          const cnt = hs.foodCounts[r.id] || 0;
+          return `<div style="background:rgba(28,18,12,0.75);border:1px solid ${disc ? '#c9933b' : '#3d2f24'};border-radius:8px;padding:7px;text-align:center;font-size:10.5px;">
+            <div style="display:flex;justify-content:center;margin-bottom:3px;">${renderFoodIcon(r.id, 40, !disc)}</div>
+            <div style="font-weight:700;color:${disc ? '#ffe49e' : '#a89c92'};">${r.name}</div>
+            <div style="color:#9ad4c4;font-size:10px;">${r.mode === 'meal' ? '🍽️ 戰前餐' : '⚔️ 戰鬥'}｜${disc ? `持有×${cnt}` : '未製作'}</div>
+            <div style="margin-top:3px;color:#cbb18e;font-size:9.5px;">${r.effectText}</div>
+          </div>`;
+        }).join('')}
+      </div>`;
+  } else {
+    const filtered = RECIPES_CATALOG.filter(r => r.mode === tab);
+    listHtml = `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(235px,1fr));gap:8px;max-height:295px;overflow-y:auto;">
+      ${filtered.map(r => {
+        const disc = hs.discoveredFoods.includes(r.id);
+        const cnt = hs.foodCounts[r.id] || 0;
+        const ok = canCraftRecipe(r);
+        return `<div style="background:rgba(28,18,12,0.78);border:1.5px solid ${disc ? '#8c6230' : '#4a3b30'};border-radius:8px;padding:8px;display:flex;gap:8px;align-items:flex-start;">
+          <div style="background:rgba(255,255,255,0.05);border-radius:6px;padding:4px;flex-shrink:0;">${renderFoodIcon(r.id, 42, !disc)}</div>
+          <div style="flex:1;min-width:0;font-size:11px;">
+            <div style="display:flex;justify-content:space-between;gap:4px;">
+              <strong style="color:${disc ? '#ffe49e' : '#d6cabd'};">${r.name}</strong>
+              <span style="color:#9ad4c4;">持有 ${cnt}</span>
+            </div>
+            <div style="color:#b8f0cf;font-size:10.5px;margin:2px 0;">${r.effectText}</div>
+            <div style="display:flex;flex-wrap:wrap;gap:3px;margin:4px 0;">${formatRecipeIngBadges(r)}</div>
+            <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:4px;">
+              <button type="button" class="dg-btn" style="padding:3px 9px;font-size:10.5px;${ok ? 'background:#6e4e18;border-color:#ffe066;color:#fff6d6;' : 'opacity:0.5;'}" ${ok ? '' : 'disabled'} onclick="cookRecipe('${r.id}','${tab}')">🍳 烹飪製作</button>
+              ${(r.mode === 'meal' && cnt > 0) ? `<button type="button" class="dg-btn" style="padding:3px 8px;font-size:10.5px;background:#2a6e54;border-color:#7ef2c8;" onclick="eatMealBuff('${r.id}','kitchen')">🍽️ 享用</button>` : ''}
+            </div>
+          </div>
+        </div>`;
+      }).join('')}
+    </div>`;
+  }
+
+  showModalHtml(`
+    <div class="modal-header">
+      <h2>🍳 莊園廚房料理</h2>
+      <button class="close-btn" onclick="closeModal()">關閉</button>
+    </div>
+    ${mealBanner}
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+      <button type="button" class="dg-btn" style="${tab === 'battle' ? 'border-color:#ffe066;background:#6e4e18;' : ''}" onclick="openKitchenModal('battle')">⚔️ 戰鬥消耗品</button>
+      <button type="button" class="dg-btn" style="${tab === 'meal' ? 'border-color:#ffe066;background:#6e4e18;' : ''}" onclick="openKitchenModal('meal')">🍽️ 戰前餐 Buff</button>
+      <button type="button" class="dg-btn" style="${tab === 'codex' ? 'border-color:#ffe066;background:#6e4e18;' : ''}" onclick="openKitchenModal('codex')">📖 料理圖鑑 (${discoveredCount}/${RECIPES_CATALOG.length})</button>
+    </div>
+    ${listHtml}
+    <div style="margin-top:8px;font-size:11px;color:#cbb18e;"><strong>📦 食材庫存：</strong><div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px;">${renderIngredientsBarHtml(hs)}</div></div>
+  `);
+}
+
+function cookRecipe(recipeId, returnTab = 'battle') {
+  const hs = ensureHomesteadState();
+  const r = RECIPE_BY_ID[recipeId];
+  if (!hs || !r) return;
+  if (!canCraftRecipe(r)) {
+    if (typeof showToast === 'function') showToast('食材不足，無法烹飪！');
+    return;
+  }
+  Object.entries(r.ingredients).forEach(([k, v]) => {
+    hs.ingredients[k] = Math.max(0, (hs.ingredients[k] || 0) - v);
+  });
+  const isGreat = Math.random() < 0.15;
+  const gain = isGreat ? 2 : 1;
+  const isFirst = !hs.discoveredFoods.includes(recipeId);
+  if (isFirst) hs.discoveredFoods.push(recipeId);
+  hs.foodCounts[recipeId] = (hs.foodCounts[recipeId] || 0) + gain;
+  if (typeof AudioSys !== 'undefined') AudioSys.sfxClick();
+  if (typeof persist === 'function') persist();
+
+  // 烹飪短演出 → 料理出爐回饋卡片！
+  showModalHtml(`
+    <div style="text-align:center;padding:24px 12px;">
+      <div style="font-size:44px;margin-bottom:8px;">🍳🔥</div>
+      <div style="font-size:15px;font-weight:700;color:#ffe49e;">灶火翻炒烘焙中…</div>
+      <div style="font-size:12px;color:#cbb18e;margin-top:4px;">香氣正飄散整間小屋！</div>
+    </div>
+  `);
+  setTimeout(() => {
+    if (typeof AudioSys !== 'undefined' && AudioSys.sfxChest) AudioSys.sfxChest();
+    showModalHtml(`
+      <div style="text-align:center;padding:18px 12px;">
+        <div style="font-size:13px;font-weight:700;color:${isGreat ? '#ffe066' : '#7ef2c8'};margin-bottom:8px;">
+          ${isGreat ? '✨ 大成功！料理產出 ×2！ ✨' : '🎉 料理出爐！'}
+          ${isFirst ? '<div style="color:#ffd4f0;font-size:12px;margin-top:3px;">📖 解鎖新料理圖鑑！</div>' : ''}
+        </div>
+        <div style="display:flex;justify-content:center;margin:10px 0;">
+          <div style="padding:12px;border-radius:14px;background:rgba(255,224,102,0.12);border:2px solid ${isGreat ? '#ffe066' : '#8c6230'};">
+            ${renderFoodIcon(r.id, 64, false)}
+          </div>
+        </div>
+        <div style="font-size:18px;font-weight:800;color:#fff4cc;">${r.name} ×${gain}</div>
+        <div style="font-size:12px;color:#b8f0cf;margin:6px 0 14px;">${r.effectText}</div>
+        <div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap;">
+          ${r.mode === 'meal' ? `<button type="button" class="btn btn-primary" onclick="eatMealBuff('${r.id}','kitchen')">🍽️ 立即享用</button>` : ''}
+          <button type="button" class="btn" onclick="openKitchenModal('${returnTab}')">← 繼續烹飪</button>
+        </div>
       </div>
     `);
+  }, 650);
+}
+
+function eatMealBuff(recipeId, returnTo = 'bag') {
+  const hs = ensureHomesteadState();
+  const r = RECIPE_BY_ID[recipeId];
+  if (!hs || !r || r.mode !== 'meal') return;
+  if ((hs.foodCounts[recipeId] || 0) <= 0) {
+    if (typeof showToast === 'function') showToast('庫存不足，請先至莊園廚房烹飪！');
+    return;
   }
+  const prev = getActiveMealBuff();
+  hs.foodCounts[recipeId]--;
+  hs.activeMeal = {
+    id: r.id, name: r.name, icon: r.icon,
+    battlesLeft: r.battles || 3,
+    buff: { ...(r.mealBuff || {}) }
+  };
+  if (typeof AudioSys !== 'undefined' && AudioSys.sfxHeal) AudioSys.sfxHeal();
+  if (typeof persist === 'function') persist();
+  if (typeof updateTopHud === 'function') updateTopHud();
+  const replaceMsg = prev ? `（已覆蓋原本的「${prev.name}」）` : '';
+  if (typeof showToast === 'function') showToast(`🍽️ 享用了「${r.name}」！效果維持 ${r.battles} 場戰鬥${replaceMsg}`);
+  if (returnTo === 'kitchen') openKitchenModal('meal');
+  else openMealBagModal();
+}
+
+function openMealBagModal() {
+  const hs = ensureHomesteadState();
+  if (!hs) return;
+  const activeMeal = getActiveMealBuff();
+  const mealItems = RECIPES_CATALOG.filter(r => r.mode === 'meal');
+  const battleItems = RECIPES_CATALOG.filter(r => r.mode === 'battle' && (hs.foodCounts[r.id] || 0) > 0);
+  showModalHtml(`
+    <div class="modal-header">
+      <h2>🍱 料理便當袋（戰前餐 Buff）</h2>
+      <button class="close-btn" onclick="closeModal()">關閉</button>
+    </div>
+    ${activeMeal
+      ? `<div style="margin-bottom:8px;padding:7px 10px;border-radius:8px;background:rgba(110,78,24,0.45);border:1px solid #ffe066;font-size:12px;">
+          🍽️ <strong>目前生效中：</strong>${activeMeal.icon} ${activeMeal.name}（剩餘 <strong>${activeMeal.battlesLeft}</strong> 場戰鬥）<br>
+          <span style="color:#b8f0cf;font-size:11px;">${(RECIPE_BY_ID[activeMeal.id] || {}).effectText || ''}</span>
+        </div>`
+      : `<div style="margin-bottom:8px;font-size:11.5px;color:#cbb18e;">目前無戰前餐加成。出征前可先享用 1 道戰前餐（不可疊加，新的會覆蓋舊的）！</div>`}
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:7px;max-height:240px;overflow-y:auto;">
+      ${mealItems.map(r => {
+        const cnt = hs.foodCounts[r.id] || 0;
+        const disc = hs.discoveredFoods.includes(r.id);
+        return `<div style="background:rgba(28,18,12,0.75);border:1px solid ${cnt > 0 ? '#c9933b' : '#4a3d33'};border-radius:8px;padding:7px;display:flex;gap:8px;align-items:center;font-size:11px;">
+          ${renderFoodIcon(r.id, 34, !disc)}
+          <div style="flex:1;min-width:0;">
+            <strong style="color:${cnt > 0 ? '#ffe49e' : '#a89c92'};">${r.name}</strong> <span style="color:#9ad4c4;">×${cnt}</span>
+            <div style="color:#b8f0cf;font-size:10px;">${r.effectText}</div>
+            ${cnt > 0 ? `<button type="button" class="dg-btn" style="margin-top:4px;padding:2px 8px;font-size:10px;background:#2a6e54;border-color:#7ef2c8;" onclick="eatMealBuff('${r.id}','bag')">🍽️ 享用</button>` : ''}
+          </div>
+        </div>`;
+      }).join('')}
+    </div>
+    ${battleItems.length ? `<div style="margin-top:10px;font-size:11px;color:#cbb18e;"><strong>⚔️ 持有戰鬥料理（於戰鬥中「道具」欄使用）：</strong><div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px;">${battleItems.map(r => `<span style="padding:2px 7px;border-radius:999px;background:rgba(0,0,0,0.35);border:1px solid #8c6230;">${r.icon}${r.name} ×${hs.foodCounts[r.id]}</span>`).join('')}</div></div>` : ''}
+  `);
 }
 
 /* ============================================================

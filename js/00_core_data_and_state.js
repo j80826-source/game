@@ -2773,7 +2773,10 @@ function createDefaultSave(username = '冒險者', pin = '1234', gender = 'male'
       farmPlots: Array.from({ length: 15 }, () => ({ cropId: null, plantedAt: 0, watered: false, accelSec: 0 })),
       animals: [
         { uid: 'an_init_1', typeId: 'light_chicken', name: '羽光雞 #1', lastProdAt: Date.now(), accelSec: 0, fed: false, petted: false, mood: 60 }
-      ]
+      ],
+      foodCounts: {},
+      discoveredFoods: [],
+      activeMeal: null
     },
     stats: { quizCorrect: 0, quizTotal: 0, battlesWon: 0 },
     recentQuestions: [],
@@ -2824,7 +2827,12 @@ function migrateSave(raw) {
               petted: !!a.petted,
               mood: typeof a.mood === 'number' ? a.mood : 60
             }))
-          : dh.animals.map(a => ({ ...a }))
+          : dh.animals.map(a => ({ ...a })),
+        foodCounts: (rh.foodCounts && typeof rh.foodCounts === 'object') ? { ...rh.foodCounts } : {},
+        discoveredFoods: Array.isArray(rh.discoveredFoods) ? Array.from(new Set(rh.discoveredFoods)) : [],
+        activeMeal: (rh.activeMeal && typeof rh.activeMeal === 'object' && rh.activeMeal.id && rh.activeMeal.battlesLeft > 0)
+          ? { ...rh.activeMeal }
+          : null
       };
     })(),
     stats: { ...base.stats, ...(raw.stats || {}) },

@@ -103,23 +103,23 @@ function renderBattleTransition() {
 function drawEliteAura(c, cx, cy, rx, ry, tick = 0) {
   const pulse = 0.5 + 0.5 * Math.sin(tick * 0.14);
   c.save();
-  // 外層熾紅能量光環
+  // 外層熾紅能量光環（貼合戰鬥場地扁平透視）
   c.fillStyle = `rgba(255, 48, 86, ${(0.24 + pulse * 0.20).toFixed(2)})`;
   c.beginPath();
-  c.ellipse(cx, cy, rx + 4 + pulse * 3, ry + 3 + pulse * 2, 0, 0, Math.PI * 2);
+  c.ellipse(cx, cy, rx + 4 + pulse * 2.5, ry + 1.5 + pulse * 1, 0, 0, Math.PI * 2);
   c.fill();
   // 中層亮金氣場圈
   c.strokeStyle = `rgba(255, 200, 64, ${(0.58 + pulse * 0.34).toFixed(2)})`;
   c.lineWidth = 2;
   c.beginPath();
-  c.ellipse(cx, cy, rx + pulse * 2, ry + pulse * 1.5, 0, 0, Math.PI * 2);
+  c.ellipse(cx, cy, rx + pulse * 1.5, ry + pulse * 0.8, 0, 0, Math.PI * 2);
   c.stroke();
   // 內部上升的強化氣場光點粒子（6 顆螺旋上升）
   for (let i = 0; i < 6; i++) {
     const p = ((tick * 0.04 + i / 6) % 1);
     const ang = tick * 0.08 + i * (Math.PI / 3);
     const pxPos = cx + Math.cos(ang) * (rx * 0.85);
-    const pyPos = cy - p * (ry * 2.8 + 12);
+    const pyPos = cy - p * (ry * 3.8 + 18);
     c.fillStyle = i % 2 === 0
       ? `rgba(255, 224, 102, ${(1 - p).toFixed(2)})`
       : `rgba(255, 86, 112, ${(1 - p).toFixed(2)})`;
@@ -169,6 +169,8 @@ function startBattle(enemyEntity) {
     // 蜥蜴人等中等怪物
     eMaxHp = Math.round((180 + baseLv * 11.2) * (isLeader ? 1.2 : 1.0) * hpFactor);
   }
+  // 所有蜥蜴人（含頭目／菁英／Boss）血量調整為原本設定的 0.8 倍
+  if (kindKey === 'lizard') eMaxHp = Math.round(eMaxHp * 0.8);
   // 菁英魔物強化：血量 ×1.5
   if (isElite) eMaxHp = Math.round(eMaxHp * 1.5);
 
@@ -202,7 +204,7 @@ function startBattle(enemyEntity) {
       resist, weak,
       defDebuff: 0
     },
-    buffs: { atk: 0, def: 0, crit: 0, rally: 0, aegis: 0, itemAtk: 0, itemDef: 0 },
+    buffs: { atk: 0, def: 0, crit: 0, rally: 0, aegis: 0, itemAtk: 0, itemDef: 0, foodRegen: 0, foodDef: 0, foodCrit: 0, foodImmune: 0 },
     eBuffs: { atk: 0, def: 0, healCount: 0 },
     pStatus: { paralyze: 0, poisonStacks: [], confuse: 0 },
     eStatus: { paralyze: 0, poisonStacks: [], confuse: 0 },
@@ -234,6 +236,17 @@ function startBattle(enemyEntity) {
     : Math.min(0.68, (dgDepth - 1) * 0.02 + (flDepth - 1) * 0.055 + (isBig ? 0.12 : isMid ? 0.06 : 0));
   const pat = DUNGEON_ATTACK_PATTERNS[dgDepth] || DUNGEON_ATTACK_PATTERNS[1];
   setBattleLog(`⚔️ 遭遇 ${BT.enemy.name}（Lv.${BT.enemy.lv}｜特性：${pat.name}）！`);
+  // 戰前餐 Buff 開場生效通知與 MP 回復
+  const activeMeal = (typeof getActiveMealBuff === 'function') ? getActiveMealBuff() : null;
+  if (activeMeal && activeMeal.buff) {
+    if (activeMeal.buff.startMpPct) {
+      const rec = Math.max(1, Math.round(maxMpForLv(G.level) * activeMeal.buff.startMpPct));
+      G.mp = Math.min(maxMpForLv(G.level), G.mp + rec);
+      addFloatText(`+${rec} MP`, 162, 165, '#78c5ff');
+    }
+    const mInfo = (typeof RECIPE_BY_ID !== 'undefined' && RECIPE_BY_ID[activeMeal.id]) ? RECIPE_BY_ID[activeMeal.id].effectText : '';
+    setBattleLog(`🍽️ 戰前餐【${activeMeal.name}】生效中（剩餘 ${activeMeal.battlesLeft} 場）${mInfo ? '｜' + mInfo : ''}`, 'heal');
+  }
 
   const beginOpeningTurn = () => {
     if (!BT) return;
@@ -356,6 +369,22 @@ function applyStatusTo(targetSide, statusType) {
   const maxHp = targetSide === 'player' ? maxHpForLv(G.level) : BT.enemy.maxHp;
   const fxX = targetSide === 'player' ? 162 : 458;
   const fxY = targetSide === 'player' ? 170 : 148;
+
+  // 戰前餐與料理異常狀態免疫判定
+  if (targetSide === 'player') {
+    const meal = (typeof getActiveMealBuff === 'function') ? getActiveMealBuff() : null;
+    const mb = meal && meal.buff ? meal.buff : null;
+    const mealImm = mb && (
+      (statusType === 'poison' && mb.immunePoison) ||
+      (statusType === 'paralyze' && mb.immuneParalyze) ||
+      (statusType === 'confuse' && mb.immuneConfuse)
+    );
+    const drinkImm = BT.buffs && BT.buffs.foodImmune > 0 && (statusType === 'paralyze' || statusType === 'confuse');
+    if (mealImm || drinkImm) {
+      addFloatText('🛡️免疫異常!', fxX, fxY, '#7ef2c8');
+      return `（${mealImm ? `戰前餐【${meal.name}】` : '料理效果'}免疫了此異常狀態！）`;
+    }
+  }
 
   if (statusType === 'paralyze') {
     if (st.paralyze > 0) {
@@ -535,7 +564,8 @@ function runEnemyAction() {
     };
     const lsk = lzSkillMap[BT.entity.lizardStatus];
     const arm = getArmor();
-    const defMult = (BT.buffs.def > 0 ? 1.5 : 1) * (BT.buffs.rally > 0 ? 1.35 : 1) * (BT.buffs.itemDef > 0 ? 1.3 : 1);
+    const mealDef = (typeof getActiveMealBuff === 'function' && getActiveMealBuff() && getActiveMealBuff().buff && getActiveMealBuff().buff.defPct) ? (1 + getActiveMealBuff().buff.defPct / 100) : 1;
+    const defMult = (BT.buffs.def > 0 ? 1.5 : 1) * (BT.buffs.rally > 0 ? 1.35 : 1) * (BT.buffs.itemDef > 0 ? 1.3 : 1) * (BT.buffs.foodDef > 0 ? 1.15 : 1) * mealDef;
     let eDmg = Math.max(2, Math.round((BT.enemy.atk * 0.9) - getPlayerDef() * defMult * 0.4));
     if (BT.buffs.aegis > 0) eDmg = Math.max(1, Math.round(eDmg * 0.6));
     if (arm.defBuff === 'dmgReduce') eDmg = Math.max(1, Math.round(eDmg * 0.88));
@@ -551,7 +581,8 @@ function runEnemyAction() {
   }
   if (!BT) return;
   const arm = getArmor();
-  const defMult = (BT.buffs.def > 0 ? 1.5 : 1) * (BT.buffs.rally > 0 ? 1.35 : 1) * (BT.buffs.itemDef > 0 ? 1.3 : 1);
+  const mealDef2 = (typeof getActiveMealBuff === 'function' && getActiveMealBuff() && getActiveMealBuff().buff && getActiveMealBuff().buff.defPct) ? (1 + getActiveMealBuff().buff.defPct / 100) : 1;
+  const defMult = (BT.buffs.def > 0 ? 1.5 : 1) * (BT.buffs.rally > 0 ? 1.35 : 1) * (BT.buffs.itemDef > 0 ? 1.3 : 1) * (BT.buffs.foodDef > 0 ? 1.15 : 1) * mealDef2;
 
   // 4.5 Diverse Tactical AI: Status/Curse, Life-Drain, or Berserk Double-Strike!
   if (!BT.enemy.charged && BT.entity.kind !== 'lizard') {
@@ -706,6 +737,12 @@ function finishEnemyTurnEnd(forceEnd = false) {
   if (G.hp > 0) {
     if (arm.defBuff === 'regen') G.hp = Math.min(maxHpForLv(G.level), G.hp + Math.max(1, Math.round(maxHpForLv(G.level) * 0.06)));
     if (arm.defBuff === 'mpRegen') G.mp = Math.min(maxMpForLv(G.level), G.mp + Math.max(1, Math.round(maxMpForLv(G.level) * 0.05)));
+    if (BT.buffs.foodRegen > 0) {
+      const fHeal = Math.max(1, Math.round(maxHpForLv(G.level) * 0.05));
+      G.hp = Math.min(maxHpForLv(G.level), G.hp + fHeal);
+      addFloatText(`🍞+${fHeal}`, 162, 162, '#a8ffbc');
+      setBattleLog(`🍞 麥香麵包再生效果發動，恢復 ${fHeal} HP！`, 'heal');
+    }
   }
   // Tick Player Poison at end of round
   if (G.hp > 0) tickPoisonFor('player');
@@ -759,6 +796,12 @@ function renderBattleUI() {
   if (BT.buffs.aegis > 0) bTags.push(`護盾${BT.buffs.aegis}`);
   if (BT.buffs.itemAtk > 0) bTags.push(`藥攻+30%(${BT.buffs.itemAtk})`);
   if (BT.buffs.itemDef > 0) bTags.push(`藥防+30%(${BT.buffs.itemDef})`);
+  if (BT.buffs.foodRegen > 0) bTags.push(`🍞再生(${BT.buffs.foodRegen})`);
+  if (BT.buffs.foodDef > 0) bTags.push(`🥞食防(${BT.buffs.foodDef})`);
+  if (BT.buffs.foodCrit > 0) bTags.push(`🍰食爆(${BT.buffs.foodCrit})`);
+  if (BT.buffs.foodImmune > 0) bTags.push(`🥤免疫(${BT.buffs.foodImmune})`);
+  const _hudMeal = (typeof getActiveMealBuff === 'function') ? getActiveMealBuff() : null;
+  if (_hudMeal) bTags.push(`${_hudMeal.icon}${_hudMeal.name}(${_hudMeal.battlesLeft})`);
   formatStatusTags(BT.pStatus).forEach(t => bTags.push(t));
   $('btPlayerBuffs').textContent = bTags.join(' ');
 
@@ -814,14 +857,22 @@ function renderBattleUI() {
   const leftGrp = document.createElement('div');
   leftGrp.style.display = 'flex'; leftGrp.style.gap = '6px'; leftGrp.style.alignItems = 'center';
   if (BT.menuView !== 'main') {
+    const isItemSub = (BT.menuView === 'items_heal' || BT.menuView === 'items_atk');
     const backBtn = document.createElement('button');
     backBtn.type = 'button'; backBtn.className = 'skill-tab active';
-    backBtn.textContent = '← 返回選單';
-    backBtn.onclick = () => { BT.menuView = 'main'; renderBattleUI(); };
+    backBtn.textContent = isItemSub ? '← 返回道具分類' : '← 返回選單';
+    backBtn.onclick = () => {
+      AudioSys.sfxClick();
+      BT.menuView = isItemSub ? 'items' : 'main';
+      renderBattleUI();
+    };
     leftGrp.appendChild(backBtn);
     const titleSpan = document.createElement('span');
     titleSpan.style.fontSize = '12px'; titleSpan.style.color = 'var(--accent)'; titleSpan.style.fontWeight = '700';
-    titleSpan.textContent = BT.menuView === 'skills' ? `✨ ${getClass().name} 全部可用技能` : '🧪 戰鬥道具';
+    titleSpan.textContent = BT.menuView === 'skills' ? `✨ ${getClass().name} 全部可用技能`
+      : BT.menuView === 'items_heal' ? '💚 回復／強化／料理道具'
+      : BT.menuView === 'items_atk' ? '💥 攻擊類道具（口袋魔法）'
+      : '🧪 戰鬥道具 — 請選擇分類';
     leftGrp.appendChild(titleSpan);
   } else {
     const hint = document.createElement('span');
@@ -878,27 +929,69 @@ function renderBattleUI() {
     return;
   }
 
-  // VIEW 2: Items Submenu (includes Lv.30 Advanced Potions & Non-Stackable +30% ATK/DEF Elixirs)
-  grid.className = 'skill-grid';
+  // VIEW 2: Items Category Selector (回復類 / 攻擊類)
   if (BT.menuView === 'items') {
-    const items = [
-      { id:'hpPot',     name:'❤️ 回復藥水 (+40% HP)',       cnt:G.items.hpPot || 0 },
-      { id:'mpPot',     name:'💙 魔力藥水 (+40% MP)',       cnt:G.items.mpPot || 0 },
-      { id:'hiHpPot',   name:'💖 高級回復藥水 (+80% HP)',   cnt:G.items.hiHpPot || 0 },
-      { id:'hiMpPot',   name:'💎 高級魔力藥水 (+80% MP)',   cnt:G.items.hiMpPot || 0 },
-      { id:'atkElixir',   name:'⚔️ 攻擊強化藥 (攻+30% 3回)', cnt:G.items.atkElixir || 0 },
-      { id:'defElixir',   name:'🛡️ 防禦強化藥 (防+30% 3回)', cnt:G.items.defElixir || 0 },
-      { id:'pocketWater', name:'💧 水口袋魔法 (攻×0.2 無視防)', cnt:G.items.pocketWater || 0 },
-      { id:'pocketFire',  name:'🔥 火口袋魔法 (攻×0.2 無視防)', cnt:G.items.pocketFire || 0 },
-      { id:'pocketGrass', name:'🌿 草口袋魔法 (攻×0.2 無視防)', cnt:G.items.pocketGrass || 0 },
-      { id:'pocketLight',    name:'✨ 光口袋魔法 (攻×0.2 無視防)',     cnt:G.items.pocketLight || 0 },
-      { id:'pocketDark',     name:'🌑 暗口袋魔法 (攻×0.2 無視防)',     cnt:G.items.pocketDark || 0 },
-      { id:'pocketAoeWater', name:'💧 水全體口袋魔法 (全體攻×0.2)',    cnt:G.items.pocketAoeWater || 0 },
-      { id:'pocketAoeFire',  name:'🔥 火全體口袋魔法 (全體攻×0.2)',    cnt:G.items.pocketAoeFire || 0 },
-      { id:'pocketAoeGrass', name:'🌿 草全體口袋魔法 (全體攻×0.2)',    cnt:G.items.pocketAoeGrass || 0 },
-      { id:'pocketAoeLight', name:'✨ 光全體口袋魔法 (全體攻×0.2)',    cnt:G.items.pocketAoeLight || 0 },
-      { id:'pocketAoeDark',  name:'🌑 暗全體口袋魔法 (全體攻×0.2)',    cnt:G.items.pocketAoeDark || 0 }
+    grid.className = 'battle-main-grid';
+    const healPotTotal = (G.items.hpPot || 0) + (G.items.mpPot || 0) + (G.items.hiHpPot || 0) + (G.items.hiMpPot || 0) + (G.items.atkElixir || 0) + (G.items.defElixir || 0);
+    let foodTotal = 0;
+    if (typeof RECIPES_CATALOG !== 'undefined' && G.homestead && G.homestead.foodCounts) {
+      RECIPES_CATALOG.forEach(r => { if (r.mode === 'battle') foodTotal += (G.homestead.foodCounts[r.id] || 0); });
+    }
+    const atkTotal = ['pocketWater','pocketFire','pocketGrass','pocketLight','pocketDark','pocketAoeWater','pocketAoeFire','pocketAoeGrass','pocketAoeLight','pocketAoeDark']
+      .reduce((sum, k) => sum + (G.items[k] || 0), 0);
+
+    const catBtns = [
+      { cls:'itm', icon:'💚', label:'回復類道具', sub:`藥水／強化／料理 共 ${healPotTotal + foodTotal} 件`, disabled: BT.busy, onClick: () => { AudioSys.sfxClick(); BT.menuView = 'items_heal'; renderBattleUI(); } },
+      { cls:'atk', icon:'💥', label:'攻擊類道具', sub:`口袋魔法（單體／全體） 共 ${atkTotal} 件`, disabled: BT.busy, onClick: () => { AudioSys.sfxClick(); BT.menuView = 'items_atk'; renderBattleUI(); } }
     ];
+    catBtns.forEach(b => {
+      const el = document.createElement('button');
+      el.type = 'button';
+      el.className = 'battle-big-btn ' + b.cls;
+      el.disabled = b.disabled;
+      el.innerHTML = `<span>${b.icon} ${b.label}</span><span style="font-size:10px;font-weight:400;color:#d6d0e8;">${b.sub}</span>`;
+      el.onclick = b.onClick;
+      grid.appendChild(el);
+    });
+    return;
+  }
+
+  // VIEW 2A & 2B: Recovery Items vs Attack Items
+  grid.className = 'skill-grid';
+  if (BT.menuView === 'items_heal' || BT.menuView === 'items_atk') {
+    let items = [];
+    if (BT.menuView === 'items_heal') {
+      items = [
+        { id:'hpPot',     name:'❤️ 回復藥水 (+40% HP)',       cnt:G.items.hpPot || 0 },
+        { id:'mpPot',     name:'💙 魔力藥水 (+40% MP)',       cnt:G.items.mpPot || 0 },
+        { id:'hiHpPot',   name:'💖 高級回復藥水 (+80% HP)',   cnt:G.items.hiHpPot || 0 },
+        { id:'hiMpPot',   name:'💎 高級魔力藥水 (+80% MP)',   cnt:G.items.hiMpPot || 0 },
+        { id:'atkElixir', name:'⚔️ 攻擊強化藥 (攻+30% 3回)', cnt:G.items.atkElixir || 0 },
+        { id:'defElixir', name:'🛡️ 防禦強化藥 (防+30% 3回)', cnt:G.items.defElixir || 0 }
+      ];
+      // 動態附加廚房製作的戰鬥消耗料理（mode: 'battle'）
+      if (typeof RECIPES_CATALOG !== 'undefined' && G.homestead && G.homestead.foodCounts) {
+        RECIPES_CATALOG.forEach(r => {
+          if (r.mode !== 'battle') return;
+          const fc = G.homestead.foodCounts[r.id] || 0;
+          const fIcon = (typeof renderFoodIcon === 'function') ? renderFoodIcon(r.id, 18, false) : r.icon;
+          if (fc > 0) items.push({ id: `food:${r.id}`, name: `<span style="display:inline-flex;align-items:center;gap:4px;">${fIcon}<span>${r.name} (${r.effectText})</span></span>`, cnt: fc });
+        });
+      }
+    } else {
+      items = [
+        { id:'pocketWater',    name:'💧 水口袋魔法 (攻×0.2 無視防)',  cnt:G.items.pocketWater || 0 },
+        { id:'pocketFire',     name:'🔥 火口袋魔法 (攻×0.2 無視防)',  cnt:G.items.pocketFire || 0 },
+        { id:'pocketGrass',    name:'🌿 草口袋魔法 (攻×0.2 無視防)',  cnt:G.items.pocketGrass || 0 },
+        { id:'pocketLight',    name:'✨ 光口袋魔法 (攻×0.2 無視防)',  cnt:G.items.pocketLight || 0 },
+        { id:'pocketDark',     name:'🌑 暗口袋魔法 (攻×0.2 無視防)',  cnt:G.items.pocketDark || 0 },
+        { id:'pocketAoeWater', name:'💧 水全體口袋魔法 (全體攻×0.2)', cnt:G.items.pocketAoeWater || 0 },
+        { id:'pocketAoeFire',  name:'🔥 火全體口袋魔法 (全體攻×0.2)', cnt:G.items.pocketAoeFire || 0 },
+        { id:'pocketAoeGrass', name:'🌿 草全體口袋魔法 (全體攻×0.2)', cnt:G.items.pocketAoeGrass || 0 },
+        { id:'pocketAoeLight', name:'✨ 光全體口袋魔法 (全體攻×0.2)', cnt:G.items.pocketAoeLight || 0 },
+        { id:'pocketAoeDark',  name:'🌑 暗全體口袋魔法 (全體攻×0.2)', cnt:G.items.pocketAoeDark || 0 }
+      ];
+    }
     items.forEach(it => {
       const btn = document.createElement('button');
       btn.type = 'button'; btn.className = 'skill-btn';
@@ -1043,6 +1136,41 @@ function useBattleItem(itemId) {
       setTimeout(() => { if (BT) runCompanionAndEnemyTurn(); }, 650);
     }
     return;
+  } else if (itemId.startsWith('food:') && typeof RECIPE_BY_ID !== 'undefined') {
+    const rid = itemId.slice(5);
+    const r = RECIPE_BY_ID[rid];
+    const fc = (G.homestead && G.homestead.foodCounts && G.homestead.foodCounts[rid]) || 0;
+    if (r && r.mode === 'battle' && fc > 0) {
+      G.homestead.foodCounts[rid]--;
+      const eff = r.effect || {};
+      const parts = [];
+      if (eff.hpPct) {
+        const h = Math.max(1, Math.round(mhp * eff.hpPct));
+        G.hp = Math.min(mhp, G.hp + h);
+        parts.push(`HP +${h}`);
+        addFloatText(`+${h} HP`, 162, 174, '#68f2b8');
+      }
+      if (eff.mpPct) {
+        const m = Math.max(1, Math.round(mmp * eff.mpPct));
+        G.mp = Math.min(mmp, G.mp + m);
+        parts.push(`MP +${m}`);
+        addFloatText(`+${m} MP`, 162, 192, '#78c5ff');
+      }
+      if (eff.regenTurns) { BT.buffs.foodRegen = Math.max(BT.buffs.foodRegen || 0, eff.regenTurns); parts.push(`再生 ${eff.regenTurns} 回合`); }
+      if (eff.defTurns)   { BT.buffs.foodDef   = Math.max(BT.buffs.foodDef || 0, eff.defTurns);     parts.push(`防禦+15% ${eff.defTurns} 回合`); }
+      if (eff.critTurns)  { BT.buffs.foodCrit  = Math.max(BT.buffs.foodCrit || 0, eff.critTurns);   parts.push(`爆擊+15% ${eff.critTurns} 回合`); }
+      if (eff.immuneTurns){ BT.buffs.foodImmune= Math.max(BT.buffs.foodImmune || 0, eff.immuneTurns); parts.push(`免疫混亂／麻痺 ${eff.immuneTurns} 回合`); }
+      if (eff.cureAll) {
+        BT.pStatus = { paralyze: 0, poisonStacks: [], confuse: 0 };
+        parts.push('解除所有異常狀態');
+      } else if (eff.curePoison && BT.pStatus) {
+        BT.pStatus.poisonStacks = [];
+        parts.push('解除中毒');
+      }
+      BT.fx.push({ type:'aura', x:162, y:218, color:'#ffe066', tick:0, max:26 });
+      AudioSys.sfxHeal();
+      setBattleLog(`${r.icon} 享用了「${r.name}」：${parts.join('、')}！`, 'heal');
+    }
   }
   renderBattleUI();
   setTimeout(() => { if (BT) runCompanionAndEnemyTurn(); }, 650);
@@ -1089,7 +1217,9 @@ function executePlayerSkill(sk) {
   const wep = getWeapon();
   const cls = getClass();
   const atkBuff = (BT.buffs.atk > 0 ? 1.5 : 1.0) * (BT.buffs.rally > 0 ? 1.35 : 1.0) * (BT.buffs.itemAtk > 0 ? 1.3 : 1.0) * (1 + getAccBonus('atkPct') / 100);
-  let critRate = cls.critBase + (BT.buffs.crit > 0 ? 0.20 : 0) + (sk.bonusCrit || 0) + (wep.effect === 'crit' ? 0.12 : 0) + (getAccBonus('critBonus') / 100);
+  const mealObj = (typeof getActiveMealBuff === 'function') ? getActiveMealBuff() : null;
+  const mealCritAdd = (mealObj && mealObj.buff && mealObj.buff.critAdd) ? mealObj.buff.critAdd : 0;
+  let critRate = cls.critBase + (BT.buffs.crit > 0 ? 0.20 : 0) + (BT.buffs.foodCrit > 0 ? 0.15 : 0) + mealCritAdd + (sk.bonusCrit || 0) + (wep.effect === 'crit' ? 0.12 : 0) + (getAccBonus('critBonus') / 100);
 
   if (sk.cat === 'support') {
     AudioSys.sfxHeal();
@@ -1142,7 +1272,8 @@ function executePlayerSkill(sk) {
     const isRangedStat = sk.cat === 'magic' || sk.cat === 'tech' || (sk.id === 'normal' && (wep.style === 'staff' || wep.style === 'cannon'));
     const charAtk = isRangedStat ? getPlayerRanged() : getPlayerMelee();
     const isNormalAtk = (sk.id === 'normal');
-    const baseAtkBuff = (BT.buffs.atk > 0 ? 1.5 : 1.0) * (BT.buffs.rally > 0 ? 1.35 : 1.0) * (BT.buffs.itemAtk > 0 ? 1.3 : 1.0);
+    const mealAtk = (typeof getActiveMealBuff === 'function' && getActiveMealBuff() && getActiveMealBuff().buff && getActiveMealBuff().buff.atkPct) ? (1 + getActiveMealBuff().buff.atkPct / 100) : 1.0;
+    const baseAtkBuff = (BT.buffs.atk > 0 ? 1.5 : 1.0) * (BT.buffs.rally > 0 ? 1.35 : 1.0) * (BT.buffs.itemAtk > 0 ? 1.3 : 1.0) * mealAtk;
     const isBossTarget = !!(BT.entity && (BT.entity.isBigBoss || BT.entity.isMidBoss));
 
     let totalDmgAll = 0;
@@ -1370,14 +1501,14 @@ function openReviveQuizModal() {
       <select id="reviveSemSel">${semesterOptionsHtml(G.quizSem)}</select>
     </div>
     <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;">
-      <button class="btn btn-danger" id="btnGiveUpBattle">${wasWorldDeath ? '🏳️ 放棄並傳送至公會門前' : '🏳️ 放棄並返回大地圖'}</button>
+      <button class="btn btn-danger" id="btnGiveUpBattle">${wasWorldDeath ? '🏳️ 放棄並傳送至公會門前' : '🏳️ 放棄並返回城鎮'}</button>
       <button class="btn btn-primary" id="btnStartReviveQuiz">🧠 答題原地復活</button>
     </div>
   `);
   $('btnGiveUpBattle').onclick = () => {
     returnToSafeSpot(wasWorldDeath
       ? '已自動傳送至城鎮公會門前並回復全部狀態。'
-      : '已撤退回大地圖並回復全部狀態。');
+      : '已撤退回城鎮並回復全部狀態。');
   };
   $('btnStartReviveQuiz').onclick = () => {
     G.quizSem = $('reviveSemSel').value;
@@ -1394,7 +1525,7 @@ function openReviveQuizModal() {
       } else {
         returnToSafeSpot(wasWorldDeath
           ? '😢 答題失敗，已自動傳送至城鎮公會門前並回復全部狀態。'
-          : '😢 答題失敗，已送回大地圖並回復全部狀態。');
+          : '😢 答題失敗，已送回城鎮並回復全部狀態。');
       }
     }, '復活試煉');
   };
@@ -1426,8 +1557,20 @@ function handleBattleWin() {
   const winKind = String((BT.entity && BT.entity.kind) || '').toLowerCase();
   const tierExpMul = (isBig || isMid) ? 1.0 : (winKind === 'slime' ? 0.7 : (winKind === 'robot' ? 1.3 : 1.0));
   const eliteExpMul = (BT.entity && BT.entity.isElite) ? 2.0 : 1.0;
-  const expGain = Math.round((5 + BT.enemy.lv * 3.6 + BT.enemy.lv * BT.enemy.lv * 0.24) * (isBig ? 3.2 : isMid ? 2.0 : 1.0) * tierExpMul * eliteExpMul * (1 + getAccBonus('expBonus') / 100)) * enemyCount;
-  const goldGain = Math.round((15 + BT.enemy.lv * 5) * (isBig ? 3.5 : isMid ? 2 : 1.2) * (1 + getAccBonus('goldBonus') / 100)) * enemyCount;
+  const _winMeal = (typeof getActiveMealBuff === 'function') ? getActiveMealBuff() : null;
+  const mealExpMul = (_winMeal && _winMeal.buff && _winMeal.buff.expPct) ? (1 + _winMeal.buff.expPct / 100) : 1;
+  const mealGoldMul = (_winMeal && _winMeal.buff && _winMeal.buff.goldPct) ? (1 + _winMeal.buff.goldPct / 100) : 1;
+  const expGain = Math.round((5 + BT.enemy.lv * 3.6 + BT.enemy.lv * BT.enemy.lv * 0.24) * (isBig ? 3.2 : isMid ? 2.0 : 1.0) * tierExpMul * eliteExpMul * mealExpMul * (1 + getAccBonus('expBonus') / 100)) * enemyCount;
+  const goldGain = Math.round((15 + BT.enemy.lv * 5) * (isBig ? 3.5 : isMid ? 2 : 1.2) * mealGoldMul * (1 + getAccBonus('goldBonus') / 100)) * enemyCount;
+  // 消耗 1 場戰前餐場數
+  if (_winMeal && G.homestead && G.homestead.activeMeal) {
+    G.homestead.activeMeal.battlesLeft--;
+    if (G.homestead.activeMeal.battlesLeft <= 0) {
+      const endName = G.homestead.activeMeal.name;
+      G.homestead.activeMeal = null;
+      if (typeof showToast === 'function') showToast(`🍽️ 戰前餐【${endName}】的效果已結束。`);
+    }
+  }
   const shardGain = isBig ? 5 : isMid ? 3 : 1;
   const rar = rarityForDungeonLv(DG.dungeon.minLv, isBig || isMid);
   G.shardsByRarity[rar.id] = (G.shardsByRarity[rar.id] || 0) + shardGain;
@@ -1795,7 +1938,8 @@ function renderBattleScene() {
       drawBossBattleSprite(ctx, 394 + sx + enemyDx, 106 + enemyDy, 2.0, BT.enemy.name, BT.entity.isBigBoss, animTick, DG.dungeon.accentCol || '#ffe066', BT.enemy.dpId || BT.entity.dpId);
     } else {
       if (BT.entity && BT.entity.isElite) {
-        drawEliteAura(ctx, 458 + sx + enemyDx, 214 + enemyDy, 68, 22, animTick);
+        // 對齊戰鬥平台圓心 (458, 224) 與扁平透視比例，讓光環平貼場地
+        drawEliteAura(ctx, 458 + sx + enemyDx, 224 + enemyDy, 80, 15, animTick);
       }
       drawEnemyBattleSprite(ctx, 415 + sx + enemyDx, 148 + enemyDy, 3.3, BT.enemy.kind, BT.enemy.tint, BT.enemy.pal, BT.enemy.dgId, BT.enemy.dpId);
     }
