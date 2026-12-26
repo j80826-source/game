@@ -1088,6 +1088,33 @@
     from { box-shadow: 0 0 24px rgba(255, 45, 45, 0.55); }
     to   { box-shadow: 0 0 54px rgba(255, 85, 45, 0.95); }
   }
+  #battleChanceBanner {
+    position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%);
+    z-index: 60; display: none; flex-direction: column; align-items: center; justify-content: center;
+    background: rgba(8, 28, 16, 0.92);
+    border-top: 3px solid #38e67e; border-bottom: 3px solid #38e67e;
+    box-shadow: 0 0 40px rgba(45, 230, 120, 0.72);
+    padding: 0; pointer-events: none; overflow: hidden;
+    animation: chancePulse 0.45s ease-in-out infinite alternate;
+  }
+  #battleChanceBanner.show { display: flex; }
+  .chance-stripes {
+    width: 100%; height: 10px;
+    background: repeating-linear-gradient(-45deg, #1ea855 0 16px, #0d2115 16px 32px);
+  }
+  .chance-text {
+    font-size: clamp(32px, 6.2vw, 56px); font-weight: 900; letter-spacing: 8px;
+    color: #4cff95; text-shadow: 0 0 18px rgba(76, 255, 149, 0.95), 0 3px 0 #072914;
+    padding: 8px 16px 2px;
+  }
+  .chance-sub {
+    font-size: 13px; font-weight: 800; color: #e8ffbf; letter-spacing: 2px;
+    padding-bottom: 10px; text-shadow: 0 1px 4px #000;
+  }
+  @keyframes chancePulse {
+    from { box-shadow: 0 0 24px rgba(45, 230, 120, 0.55); }
+    to   { box-shadow: 0 0 54px rgba(76, 255, 149, 0.95); }
+  }
   #btEnemyCard { padding: 4px 8px; }
   #btEnemyCard .combatant-title { margin-bottom: 2px; font-size: 11px; }
   #btEnemyCard .bar-track { height: 6px; margin-bottom: 2px; }
@@ -1246,9 +1273,220 @@ body[data-mode="battle"] #battleCmdPanel {
     max-height: 40dvh !important;
     z-index: 30 !important;
   }
-  body[data-mode="battle"] #battleWarningBanner {
+  body[data-mode="battle"] #battleWarningBanner,
+  body[data-mode="battle"] #battleChanceBanner {
     top: 22dvh !important;
   }
+}
+
+/* === 兩段式題庫選擇器（國中 / 高中 → 科目） === */
+.qb-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+}
+.qb-current {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 6px 10px;
+  background: rgba(20, 13, 9, 0.72);
+  border: 1px solid rgba(184, 132, 53, 0.55);
+  border-radius: 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.qb-current strong {
+  color: var(--text);
+  font-size: 12.5px;
+}
+.qb-stage-badge {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  flex-shrink: 0;
+}
+.qb-stage-badge.jh {
+  background: rgba(76, 155, 232, 0.22);
+  border: 1px solid rgba(116, 185, 255, 0.7);
+  color: #a8d8ff;
+}
+.qb-stage-badge.sh {
+  background: rgba(229, 178, 76, 0.22);
+  border: 1px solid rgba(243, 210, 133, 0.75);
+  color: #ffe39e;
+}
+.qb-stage-badge.other {
+  background: rgba(95, 184, 144, 0.2);
+  border: 1px solid rgba(95, 184, 144, 0.65);
+  color: #a7f3dc;
+}
+.qb-stage-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.qb-stage-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 12px 10px;
+  border-radius: 10px;
+  border: 2px solid var(--brass-mid);
+  background: linear-gradient(180deg, #472e1e 0%, #2d1c12 100%);
+  color: var(--text);
+  cursor: pointer;
+  font-family: var(--font);
+  transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+.qb-stage-btn:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.08);
+}
+.qb-stage-btn:active {
+  transform: scale(0.97);
+}
+.qb-stage-btn.jh {
+  border-color: rgba(116, 185, 255, 0.7);
+  background: linear-gradient(180deg, #213954 0%, #152538 100%);
+}
+.qb-stage-btn.sh {
+  border-color: rgba(243, 210, 133, 0.75);
+  background: linear-gradient(180deg, #4d3518 0%, #30200d 100%);
+}
+.qb-stage-btn.has-active {
+  box-shadow: 0 0 0 1px rgba(255, 224, 102, 0.5), 0 4px 14px rgba(242, 183, 73, 0.25);
+}
+.qb-stage-btn .qb-s-icon {
+  font-size: 22px;
+  line-height: 1.1;
+}
+.qb-stage-btn .qb-s-title {
+  font-size: 14.5px;
+  font-weight: 800;
+  color: #fff3d6;
+}
+.qb-stage-btn .qb-s-sub {
+  font-size: 11px;
+  color: var(--muted);
+}
+.qb-other-btn {
+  width: 100%;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px dashed rgba(95, 184, 144, 0.65);
+  background: rgba(26, 48, 38, 0.55);
+  color: #b7f0d7;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: var(--font);
+  transition: background 0.15s ease;
+}
+.qb-other-btn:hover {
+  background: rgba(38, 72, 56, 0.72);
+}
+.qb-subject-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(184, 132, 53, 0.35);
+}
+.qb-back-btn {
+  padding: 4px 9px;
+  border-radius: 7px;
+  border: 1px solid var(--brass-mid);
+  background: #3d271a;
+  color: #ffe8b0;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: var(--font);
+  flex-shrink: 0;
+}
+.qb-back-btn:hover {
+  background: #573825;
+}
+.qb-subject-title {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--brass-light);
+}
+.qb-subject-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 230px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+.qb-subject-group {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.qb-group-label {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--accent);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.qb-unit-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 6px;
+}
+.qb-unit-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1.5px solid #6e4e2a;
+  background: #2f1e14;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+  font-family: var(--font);
+  line-height: 1.3;
+  transition: border-color 0.14s ease, background 0.14s ease, transform 0.1s ease;
+}
+.qb-unit-btn:hover {
+  border-color: var(--brass-light);
+  background: #462d1e;
+}
+.qb-unit-btn:active {
+  transform: scale(0.98);
+}
+.qb-unit-btn.selected {
+  border-color: #ffe066;
+  background: linear-gradient(180deg, #6b491b 0%, #4d3312 100%);
+  color: #fff6d1;
+  box-shadow: 0 0 8px rgba(255, 216, 102, 0.28);
+}
+.qb-unit-count {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.qb-unit-btn.selected .qb-unit-count {
+  color: #ffe39e;
 }
 </style>
 </head>
@@ -1282,7 +1520,20 @@ body[data-mode="battle"] #battleCmdPanel {
     <div class="hud-right">
       <div class="hud-pill" title="冒險體力（每日00:00重置）">⚡<span id="hudStamina">2/2</span></div>
       <div class="hud-pill" title="金幣"><svg viewBox="0 0 16 16" width="15" height="15" style="vertical-align:-2px;image-rendering:pixelated;flex-shrink:0;" aria-hidden="true"><rect x="5" y="1" width="6" height="1" fill="#2a1e36"/><rect x="3" y="2" width="2" height="1" fill="#2a1e36"/><rect x="11" y="2" width="2" height="1" fill="#2a1e36"/><rect x="2" y="3" width="1" height="2" fill="#2a1e36"/><rect x="13" y="3" width="1" height="2" fill="#2a1e36"/><rect x="1" y="5" width="1" height="6" fill="#2a1e36"/><rect x="14" y="5" width="1" height="6" fill="#2a1e36"/><rect x="2" y="11" width="1" height="2" fill="#2a1e36"/><rect x="13" y="11" width="1" height="2" fill="#2a1e36"/><rect x="3" y="13" width="2" height="1" fill="#2a1e36"/><rect x="11" y="13" width="2" height="1" fill="#2a1e36"/><rect x="5" y="14" width="6" height="1" fill="#2a1e36"/><rect x="5" y="2" width="6" height="12" fill="#f2b824"/><rect x="3" y="3" width="10" height="10" fill="#f2b824"/><rect x="2" y="5" width="12" height="6" fill="#f2b824"/><rect x="5" y="2" width="5" height="2" fill="#fff3a1"/><rect x="3" y="3" width="3" height="3" fill="#fff3a1"/><rect x="2" y="5" width="2" height="3" fill="#ffe066"/><rect x="5" y="12" width="6" height="2" fill="#b87314"/><rect x="11" y="10" width="2" height="3" fill="#b87314"/><rect x="12" y="6" width="2" height="5" fill="#d48c1c"/><rect x="6" y="4" width="4" height="8" fill="#ffe878"/><rect x="7" y="5" width="2" height="6" fill="#c97d12"/><rect x="7" y="5" width="1" height="4" fill="#fff7c2"/></svg><span id="hudGold">100</span></div>
-      <button id="btnSound" class="hud-btn" type="button" title="音效開關">🔊</button>
+      <div id="soundWrap" style="position:relative;display:inline-flex;align-items:center;">
+        <button id="btnSound" class="hud-btn" type="button" title="音量設定／靜音">🔊</button>
+        <div id="soundPopover" style="display:none;position:absolute;top:calc(100% + 6px);right:0;width:210px;padding:10px 12px;border-radius:11px;background:linear-gradient(180deg,#3b2618 0%,#20140d 100%);border:2px solid #e5b24c;box-shadow:0 12px 28px rgba(0,0,0,0.75);z-index:120;color:#fff4d2;font-size:12px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-weight:700;color:#ffe680;">
+            <span>🎵 音樂音量</span>
+            <span id="bgmVolLabel">10%</span>
+          </div>
+          <input id="bgmVolSlider" type="range" min="0" max="100" step="1" value="10" style="width:100%;accent-color:#f2b749;cursor:pointer;margin-bottom:8px;">
+          <div style="display:flex;gap:6px;">
+            <button id="btnToggleBgm" type="button" class="hud-btn" style="flex:1;padding:4px 6px;font-size:11px;">🎵 音樂：開</button>
+            <button id="btnToggleAllAudio" type="button" class="hud-btn" style="flex:1;padding:4px 6px;font-size:11px;">🔊 總音：開</button>
+          </div>
+        </div>
+      </div>
       <div id="menuWrap">
         <button id="btnMainMenu" class="hud-btn accent" type="button">☰ 主選單</button>
         <div id="menuBackdrop"></div>
@@ -1504,9 +1755,10 @@ body[data-mode="battle"] #battleCmdPanel {
                 <span id="btPlayerBuffs" style="font-size:10px;color:#8be8cb;"></span>
               </div>
               <div class="bar-track"><div id="btPlayerHpBar" class="bar-fill" style="background:var(--hp);width:100%"></div></div>
+              <div class="bar-track" style="height:6px;margin-bottom:3px;"><div id="btPlayerMpBar" class="bar-fill" style="background:var(--mp);width:100%"></div></div>
               <div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:3px;">
-                <span id="btPlayerHpTxt">HP 20/20</span>
-                <span id="btPlayerMpTxt" style="color:#8ac6ff;">MP 20/20</span>
+                <span id="btPlayerHpTxt" style="color:#ff8a93;">HP 20/20</span>
+                <span id="btPlayerMpTxt" style="color:#7cc0ff;">MP 20/20</span>
               </div>
               <div id="btCompRow" style="font-size:11px;color:#c9c2e3;"></div>
             </div>
@@ -1532,6 +1784,13 @@ body[data-mode="battle"] #battleCmdPanel {
             <div class="warn-text">⚠️ WARNING ⚠️</div>
             <div class="warn-sub" id="battleWarningSub">敵人正在呼叫增援！</div>
             <div class="warn-stripes"></div>
+          </div>
+
+          <div id="battleChanceBanner" aria-hidden="true">
+            <div class="chance-stripes"></div>
+            <div class="chance-text">✨ Chance ✨</div>
+            <div class="chance-sub" id="battleChanceSub">命中弱點！觸發追擊機會！</div>
+            <div class="chance-stripes"></div>
           </div>
 
           <div id="battleLogPanel">

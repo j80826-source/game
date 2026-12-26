@@ -53,7 +53,19 @@ const FRLG_WEAPON_URIS = {
   "W07_Daggers_ShadowSteel": "./assets/hero/weapons/W07_Daggers_ShadowSteel.png",
   "W08_Daggers_EmeraldFang": "./assets/hero/weapons/W08_Daggers_EmeraldFang.png",
   "W09_Katana_SilverUchigatana": "./assets/hero/weapons/W09_Katana_SilverUchigatana.png",
-  "W10_Katana_CrimsonGuren": "./assets/hero/weapons/W10_Katana_CrimsonGuren.png"
+  "W10_Katana_CrimsonGuren": "./assets/hero/weapons/W10_Katana_CrimsonGuren.png",
+  "W11_Daggers_CrimsonMoon": "./assets/hero/weapons/W11_Daggers_CrimsonMoon.png",
+  "W12_Daggers_FrostCrystal": "./assets/hero/weapons/W12_Daggers_FrostCrystal.png",
+  "SSR_06_Daggers_StarShadow": "./assets/hero/weapons/SSR_06_Daggers_StarShadow.png",
+  "W13_Sword_SylvanKnight": "./assets/hero/weapons/W13_Sword_SylvanKnight.png",
+  "W14_Sword_TideAzure": "./assets/hero/weapons/W14_Sword_TideAzure.png",
+  "SSR_07_Sword_Dawnbreaker": "./assets/hero/weapons/SSR_07_Sword_Dawnbreaker.png",
+  "W15_Staff_ArcaneVine": "./assets/hero/weapons/W15_Staff_ArcaneVine.png",
+  "W16_Staff_FrostGlass": "./assets/hero/weapons/W16_Staff_FrostGlass.png",
+  "W17_Staff_ShadowCrystal": "./assets/hero/weapons/W17_Staff_ShadowCrystal.png",
+  "W18_Gun_SteamRepeater": "./assets/hero/weapons/W18_Gun_SteamRepeater.png",
+  "W19_Gun_AzureArcCannon": "./assets/hero/weapons/W19_Gun_AzureArcCannon.png",
+  "SSR_08_Gun_SolarCannon": "./assets/hero/weapons/SSR_08_Gun_SolarCannon.png"
 };
 
 const FRLG_ARMOR_URIS = {
@@ -127,6 +139,24 @@ const DP_BOSS_PART2_DATA_URI = {
   "boss_08_omega_mecha_titan_hd": "./assets/creatures/bosses/boss_08_omega_mecha_titan_hd.png",
   "boss_09_blighted_treant_king_hd": "./assets/creatures/bosses/boss_09_blighted_treant_king_hd.png",
   "boss_10_abyssal_leviathan_hd": "./assets/creatures/bosses/boss_10_abyssal_leviathan_hd.png"
+};
+
+const DP_CALAMITY_DATA_URI = {
+  "angel_water_hd": "./assets/creatures/angels/angel_water_hd.png",
+  "angel_fire_hd": "./assets/creatures/angels/angel_fire_hd.png",
+  "angel_grass_hd": "./assets/creatures/angels/angel_grass_hd.png",
+  "angel_light_hd": "./assets/creatures/angels/angel_light_hd.png",
+  "angel_dark_hd": "./assets/creatures/angels/angel_dark_hd.png",
+  "mawworm_water_hd": "./assets/creatures/mawworms/mawworm_water_hd.png",
+  "mawworm_fire_hd": "./assets/creatures/mawworms/mawworm_fire_hd.png",
+  "mawworm_grass_hd": "./assets/creatures/mawworms/mawworm_grass_hd.png",
+  "mawworm_light_hd": "./assets/creatures/mawworms/mawworm_light_hd.png",
+  "mawworm_dark_hd": "./assets/creatures/mawworms/mawworm_dark_hd.png",
+  "elder_water_hd": "./assets/creatures/elders/elder_water_hd.png",
+  "elder_fire_hd": "./assets/creatures/elders/elder_fire_hd.png",
+  "elder_grass_hd": "./assets/creatures/elders/elder_grass_hd.png",
+  "elder_light_hd": "./assets/creatures/elders/elder_light_hd.png",
+  "elder_dark_hd": "./assets/creatures/elders/elder_dark_hd.png"
 };
 
 const DP_BATTLE_SPRITES_B64 = {

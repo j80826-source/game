@@ -64,7 +64,7 @@ function openChestModal(ch) {
       <div class="card-item selected" style="margin-bottom:12px;border-color:#5dade2;">
         <strong style="color:#7cc0ff;">🔒 魔導封印：無法直接開啟！</strong>
         <div style="font-size:12px;color:var(--muted);margin:5px 0 8px;">答對 1 題「進階難題」即可解開高級封印，<strong>必定獲得武器碎片與對應稀有度碎片</strong>，並有機率獲得隨機詞條裝飾品！</div>
-        <select id="advSemSelect">${semesterOptionsHtml(G.quizSem)}</select>
+        ${buildQuestionBankPickerHtml('advSemSelect', G.quizSem)}
       </div>
       <div style="display:flex;justify-content:flex-end;gap:8px;">
         <button class="btn" id="btnAdvLeave">稍後再來</button>
@@ -131,7 +131,7 @@ function openChestModal(ch) {
     <div class="card-item" style="margin-bottom:12px;border-color:var(--accent);">
       <strong style="color:var(--accent);">✨ 答題升級寶箱才能獲得碎片！</strong>
       <div style="font-size:12px;color:var(--muted);margin:4px 0 8px;">選擇年級與學期並答對 1 題自然科題目，即可升級寶箱獲得<strong>武器／裝備對應稀有度碎片</strong>、回復藥水與隨機裝飾品！</div>
-      <select id="chestSemSelect">${semesterOptionsHtml(G.quizSem)}</select>
+      ${buildQuestionBankPickerHtml('chestSemSelect', G.quizSem)}
     </div>
     <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;">
       <button class="btn" id="btnDirectClaim">直接領取 (${smallGold} 金幣)</button>

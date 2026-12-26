@@ -128,9 +128,9 @@ function openFairyHelpModal(topic = 'explore') {
     <div class="card-item selected" style="font-size:13px;line-height:1.6;margin-bottom:12px;">
       ${cur.body}
     </div>
-    <div class="card-item" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-      <div style="font-size:12px;"><strong>📚 預設自然科題庫</strong>（已答對 ${G.stats.quizCorrect}/${G.stats.quizTotal} 題｜${rate}%）</div>
-      <select id="fairySemSel" style="width:auto;padding:4px 8px;font-size:13px;">${semesterOptionsHtml(G.quizSem)}</select>
+    <div class="card-item" style="display:flex;flex-direction:column;gap:8px;">
+      <div style="font-size:12px;"><strong>📚 預設題庫</strong>（已答對 ${G.stats.quizCorrect}/${G.stats.quizTotal} 題｜${rate}%）</div>
+      ${buildQuestionBankPickerHtml('fairySemSel', G.quizSem)}
     </div>
   `);
   $('mClose').onclick = closeModal;
@@ -192,6 +192,7 @@ function logoutAccount() {
   BT = null;
   BATTLE_TRANSITION.active = false;
   G = createDefaultSave();
+  G._isGuestPlaceholder = true;
   setMode('world');
   if (typeof populateDungeonChips === 'function') populateDungeonChips();
   if ($('btnAccount') && $('btnAccount').querySelector('span')) {
@@ -202,10 +203,49 @@ function logoutAccount() {
 }
 $('btnLogout').onclick = () => { closeMenu(); AudioSys.sfxClick(); logoutAccount(); };
 $('btnStaminaQuiz').onclick = () => { AudioSys.sfxClick(); openStaminaQuizModal(); };
-$('btnSound').onclick = () => {
-  AudioSys.muted = !AudioSys.muted;
-  $('btnSound').textContent = AudioSys.muted ? '🔇' : '🔊';
-};
+(function bindAudioControls() {
+  const btnSound = $('btnSound');
+  const pop = $('soundPopover');
+  const slider = $('bgmVolSlider');
+  const volLabel = $('bgmVolLabel');
+  const btnBgm = $('btnToggleBgm');
+  const btnAll = $('btnToggleAllAudio');
+  const syncUi = () => {
+    const pct = Math.round((AudioSys.bgmVol || 0) * 100);
+    if (slider) slider.value = String(pct);
+    if (volLabel) volLabel.textContent = `${pct}%`;
+    if (btnSound) btnSound.textContent = (AudioSys.muted || (AudioSys.bgmMuted && AudioSys.muted)) ? '🔇' : (AudioSys.bgmMuted || pct === 0) ? '🔈' : '🔊';
+    if (btnBgm) btnBgm.textContent = AudioSys.bgmMuted ? '🎵 音樂：關' : '🎵 音樂：開';
+    if (btnAll) btnAll.textContent = AudioSys.muted ? '🔇 總音：關' : '🔊 總音：開';
+  };
+  if (btnSound && pop) {
+    btnSound.onclick = (e) => {
+      e.stopPropagation();
+      const willOpen = pop.style.display === 'none' || !pop.style.display;
+      pop.style.display = willOpen ? 'block' : 'none';
+      if (willOpen) syncUi();
+    };
+    pop.addEventListener('click', (e) => e.stopPropagation());
+    document.addEventListener('click', () => { pop.style.display = 'none'; });
+  } else if (btnSound) {
+    btnSound.onclick = () => {
+      if (typeof AudioSys.setMuted === 'function') AudioSys.setMuted(!AudioSys.muted);
+      else AudioSys.muted = !AudioSys.muted;
+      syncUi();
+    };
+  }
+  if (slider) {
+    slider.addEventListener('input', () => {
+      const v = Number(slider.value) / 100;
+      if (typeof AudioSys.setBgmVolume === 'function') AudioSys.setBgmVolume(v);
+      if (v > 0 && AudioSys.bgmMuted) AudioSys.toggleBgmMute();
+      syncUi();
+    });
+  }
+  if (btnBgm) btnBgm.onclick = () => { if (typeof AudioSys.toggleBgmMute === 'function') AudioSys.toggleBgmMute(); syncUi(); };
+  if (btnAll) btnAll.onclick = () => { if (typeof AudioSys.setMuted === 'function') AudioSys.setMuted(!AudioSys.muted); syncUi(); };
+  syncUi();
+})();
 $('btnExitDungeon').onclick = () => {
   AudioSys.sfxClick();
   if (DG && DG.dungeon) {
@@ -252,16 +292,52 @@ window.onload = async () => {
     await loadExternalQuestionBanks();
   }
   initJoystick();
-  const activeUser = safeGetLS(ACTIVE_KEY);
+  let activeUser = safeGetLS(ACTIVE_KEY);
   const all = loadAllLocalAccounts();
+  const isGhostAdventurer = (key, acc) => {
+    if (!acc || !acc.account) return true;
+    const uname = String(acc.account.username || '').trim();
+    if (!uname) return true;
+    if (acc._isGuestPlaceholder) return true;
+    // 自動辨識並清除舊版殘留的預設空殼帳號「冒險者」
+    const st = acc.stats || {};
+    return (
+      key === '冒險者' &&
+      (acc.level || 1) === 1 &&
+      (acc.exp || 0) === 0 &&
+      (acc.gold || 0) === 160 &&
+      (st.battlesWon || 0) === 0 &&
+      (st.quizTotal || 0) === 0
+    );
+  };
+  if (activeUser && (!all[activeUser] || isGhostAdventurer(activeUser, all[activeUser]))) {
+    if (all[activeUser] && isGhostAdventurer(activeUser, all[activeUser])) {
+      delete all[activeUser];
+      safeSetLS(STORAGE_KEY, JSON.stringify(all));
+    }
+    safeRemoveLS(ACTIVE_KEY);
+    activeUser = null;
+  }
   if (activeUser && all[activeUser]) {
     G = migrateSave(all[activeUser]);
+    delete G._isGuestPlaceholder;
     setMode('world');
     if (G.daily.lastClaimDate !== todayStr()) openDailyModal();
   } else {
-    G = createDefaultSave();
-    setMode('world');
-    openAccountModal(true);
+    // 若本機剛好只有 1 個真實帳號，自動直接登入該帳號，免除每次重複登入！
+    const realKeys = Object.keys(all).filter(k => !isGhostAdventurer(k, all[k]));
+    if (realKeys.length === 1) {
+      G = migrateSave(all[realKeys[0]]);
+      delete G._isGuestPlaceholder;
+      safeSetLS(ACTIVE_KEY, realKeys[0]);
+      setMode('world');
+      if (G.daily.lastClaimDate !== todayStr()) openDailyModal();
+    } else {
+      G = createDefaultSave();
+      G._isGuestPlaceholder = true;
+      setMode('world');
+      openAccountModal(true);
+    }
   }
   requestAnimationFrame(loop);
 };

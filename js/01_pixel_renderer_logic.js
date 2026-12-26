@@ -2263,6 +2263,9 @@ function drawDpBossPart2Sprite(ctx, id, footX, footY, scale = 2.0, flipX = false
 
 function drawDpBossAnySprite(ctx, idOrName, footX, footY, scale = 2.0, flipX = false) {
   let id = idOrName;
+  if (typeof DP_CALAMITY_ROSTER !== 'undefined' && DP_CALAMITY_ROSTER[id]) {
+    return drawDpCalamitySprite(ctx, id, footX, footY, scale, flipX);
+  }
   if (!DP_BOSS_ALL_ROSTER[id]) {
     const found = Object.values(DP_BOSS_ALL_ROSTER).find(b => b.name === idOrName);
     if (found) id = found.id;
@@ -2270,6 +2273,81 @@ function drawDpBossAnySprite(ctx, idOrName, footX, footY, scale = 2.0, flipX = f
   if (DP_BOSS_PART1_ROSTER[id]) return drawDpBossSprite(ctx, id, footX, footY, scale, flipX);
   if (DP_BOSS_PART2_ROSTER[id]) return drawDpBossPart2Sprite(ctx, id, footX, footY, scale, flipX);
   return false;
+}
+
+/* ============================================================
+   災厄種（isCalamity）15 隻精靈名冊與渲染器（3 族系 × 5 屬性）
+   ============================================================ */
+const CALAMITY_DUNGEON_ELEM_MAP = { 1:'grass', 2:'grass', 3:'water', 4:'fire', 5:'light', 6:'water', 7:'fire', 8:'dark' };
+
+const DP_CALAMITY_ROSTER = {
+  angel_water_hd:   { id:'angel_water_hd',   family:'angel',   element:'water', name:'潮汐聖使',     hp:320, atk:155, def:120, aura:'#4cb5f5', src:'./assets/creatures/angels/angel_water_hd.png' },
+  angel_fire_hd:    { id:'angel_fire_hd',    family:'angel',   element:'fire',  name:'熾羽聖使',     hp:310, atk:168, def:112, aura:'#ff5e3a', src:'./assets/creatures/angels/angel_fire_hd.png' },
+  angel_grass_hd:   { id:'angel_grass_hd',   family:'angel',   element:'grass', name:'森靈聖使',     hp:330, atk:148, def:128, aura:'#58c973', src:'./assets/creatures/angels/angel_grass_hd.png' },
+  angel_light_hd:   { id:'angel_light_hd',   family:'angel',   element:'light', name:'輝雷聖使',     hp:315, atk:165, def:118, aura:'#ffd859', src:'./assets/creatures/angels/angel_light_hd.png' },
+  angel_dark_hd:    { id:'angel_dark_hd',    family:'angel',   element:'dark',  name:'墮羽聖使',     hp:325, atk:170, def:122, aura:'#b06ef3', src:'./assets/creatures/angels/angel_dark_hd.png' },
+
+  mawworm_water_hd: { id:'mawworm_water_hd', family:'mawworm', element:'water', name:'深海吞噬蟲',   hp:360, atk:158, def:115, aura:'#38bdf8', src:'./assets/creatures/mawworms/mawworm_water_hd.png' },
+  mawworm_fire_hd:  { id:'mawworm_fire_hd',  family:'mawworm', element:'fire',  name:'熔核巨口蟲',   hp:345, atk:174, def:110, aura:'#f97316', src:'./assets/creatures/mawworms/mawworm_fire_hd.png' },
+  mawworm_grass_hd: { id:'mawworm_grass_hd', family:'mawworm', element:'grass', name:'腐孢寄宿蟲',   hp:355, atk:150, def:125, aura:'#84cc16', src:'./assets/creatures/mawworms/mawworm_grass_hd.png' },
+  mawworm_light_hd: { id:'mawworm_light_hd', family:'mawworm', element:'light', name:'雷顎電蠕蟲',   hp:340, atk:168, def:112, aura:'#fde047', src:'./assets/creatures/mawworms/mawworm_light_hd.png' },
+  mawworm_dark_hd:  { id:'mawworm_dark_hd',  family:'mawworm', element:'dark',  name:'虛空百口蟲',   hp:365, atk:172, def:120, aura:'#a855f7', src:'./assets/creatures/mawworms/mawworm_dark_hd.png' },
+
+  elder_water_hd:   { id:'elder_water_hd',   family:'elder',   element:'water', name:'溺影使者',     hp:310, atk:160, def:118, aura:'#38bdf8', src:'./assets/creatures/elders/elder_water_hd.png' },
+  elder_fire_hd:    { id:'elder_fire_hd',    family:'elder',   element:'fire',  name:'餘燼使者',     hp:305, atk:172, def:110, aura:'#fb7185', src:'./assets/creatures/elders/elder_fire_hd.png' },
+  elder_grass_hd:   { id:'elder_grass_hd',   family:'elder',   element:'grass', name:'苔蝕使者',     hp:320, atk:154, def:124, aura:'#4ade80', src:'./assets/creatures/elders/elder_grass_hd.png' },
+  elder_light_hd:   { id:'elder_light_hd',   family:'elder',   element:'light', name:'瘋鳴使者',     hp:312, atk:166, def:116, aura:'#facc15', src:'./assets/creatures/elders/elder_light_hd.png' },
+  elder_dark_hd:    { id:'elder_dark_hd',    family:'elder',   element:'dark',  name:'黃印古神使',   hp:330, atk:176, def:124, aura:'#eabf36', src:'./assets/creatures/elders/elder_dark_hd.png' }
+};
+
+const _dpCalamitySpriteCache = {};
+function getDpCalamityImage(id) {
+  if (_dpCalamitySpriteCache[id]) return _dpCalamitySpriteCache[id];
+  const cfg = DP_CALAMITY_ROSTER[id];
+  if (!cfg) return null;
+  const img = new Image();
+  img.src = (typeof DP_CALAMITY_DATA_URI !== 'undefined' && DP_CALAMITY_DATA_URI[id]) ? DP_CALAMITY_DATA_URI[id] : cfg.src;
+  _dpCalamitySpriteCache[id] = img;
+  return img;
+}
+
+function drawDpCalamitySprite(ctx, id, footX, footY, scale = 1.0, flipX = false) {
+  const img = getDpCalamityImage(id);
+  const cfg = DP_CALAMITY_ROSTER[id];
+  if (!img || !cfg || !img.complete || img.naturalWidth === 0) return false;
+  // 災厄精靈原檔為 128×128，視覺基準換算回與 64×64 Boss 一致的比例後再由呼叫端放大
+  const size = Math.round(64 * scale);
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  ctx.translate(Math.round(footX), Math.round(footY));
+  if (flipX) ctx.scale(-1, 1);
+  ctx.drawImage(img, Math.round(-size / 2), Math.round(-size + 4 * scale), size, size);
+  ctx.restore();
+  return true;
+}
+
+function drawCalamityAura(ctx, cx, cy, rx, ry, tick = 0, col = '#b06ef3') {
+  ctx.save();
+  const pulse = 0.72 + Math.sin(tick * 0.10) * 0.24;
+  ctx.translate(Math.round(cx), Math.round(cy));
+  // 暗紫底暈
+  ctx.fillStyle = `rgba(38, 8, 42, ${(0.52 * pulse).toFixed(2)})`;
+  ctx.beginPath(); ctx.ellipse(0, 0, rx * 1.15, ry * 1.2, 0, 0, Math.PI * 2); ctx.fill();
+  // 外環血金/屬性魔法陣
+  ctx.strokeStyle = col;
+  ctx.globalAlpha = 0.78 * pulse;
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); ctx.stroke();
+  // 旋轉內符文點
+  const rot = tick * 0.04;
+  for (let i = 0; i < 6; i++) {
+    const a = rot + (i * Math.PI) / 3;
+    const px0 = Math.cos(a) * rx * 0.82;
+    const py0 = Math.sin(a) * ry * 0.82;
+    ctx.fillStyle = (i % 2 === 0) ? '#ff4d6d' : col;
+    ctx.fillRect(Math.round(px0 - 1.5), Math.round(py0 - 1.5), 3, 3);
+  }
+  ctx.restore();
 }
 
 // [圖檔資源已抽離至 01_pixel_assets_data.js] DP_BATTLE_SPRITES_B64 (21,910 chars)

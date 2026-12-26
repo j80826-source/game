@@ -366,7 +366,9 @@ function launchTenPullQuiz(semKey) {
     showGachaResultModal(pulls, `🛠️ 教師測試模式（免答題）— 隨從十連抽結果！${pityTriggered ? ' 🌟 觸發五連保底 SSR！' : ''}`);
     return;
   }
-  const pool = Array.from({ length: 10 }, () => pickUniqueQuestion(semKey, false));
+  const pool = (typeof pickUniqueQuestions === 'function')
+    ? pickUniqueQuestions(semKey, 10, false)
+    : Array.from({ length: 10 }, () => pickUniqueQuestion(semKey, false));
   let idx = 0, score = 0, wrongCount = 0;
   const renderNext = () => {
     const q = pool[idx];

@@ -15,55 +15,340 @@ function closeModal() {
   $('modalBackdrop').classList.remove('open');
 }
 
-function pickUniqueQuestion(semKey, hardOnly = false) {
+// Fisher-Yates 無偏差洗牌演算法（取代有偏差的 sort(() => Math.random() - 0.5)）
+function fisherYatesShuffle(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const tmp = a[i]; a[i] = a[j]; a[j] = tmp;
+  }
+  return a;
+}
+
+// 每日答題紀錄（跨日自動重置），搭配「洗牌袋（Shuffle Bag）＋LRU 冷卻」確保同一天內盡量不重複
+function ensureDailyQuizLog() {
+  const today = (typeof todayStr === 'function') ? todayStr() : new Date().toISOString().slice(0, 10);
+  if (G) {
+    if (!G.dailyQuizLog || typeof G.dailyQuizLog !== 'object' || G.dailyQuizLog.date !== today) {
+      G.dailyQuizLog = { date: today, seen: {}, bag: {} };
+    }
+    if (!G.dailyQuizLog.seen || typeof G.dailyQuizLog.seen !== 'object') G.dailyQuizLog.seen = {};
+    if (!G.dailyQuizLog.bag || typeof G.dailyQuizLog.bag !== 'object') G.dailyQuizLog.bag = {};
+    return G.dailyQuizLog;
+  }
+  if (!window._dailyQuizFallback || window._dailyQuizFallback.date !== today) {
+    window._dailyQuizFallback = { date: today, seen: {}, bag: {} };
+  }
+  return window._dailyQuizFallback;
+}
+
+// 安全打亂選項順序（若選項含「以上皆是／A與B」等位置相依字眼則保留原順序）
+function shuffleQuestionOptions(q) {
+  if (!q || !Array.isArray(q.opts) || q.opts.length < 2) return q;
+  const positionalRe = /以上|以下|皆是|皆非|皆正確|皆錯誤|皆對|皆錯|上述|兩者皆|三者皆|都不|[A-DＡ-Ｄ]\s*[與和及、]|①|②/;
+  if (q.opts.some(opt => positionalRe.test(String(opt || '')))) return q;
+  const indexed = q.opts.map((text, idx) => ({ text, isAns: idx === q.ans }));
+  const shuffled = fisherYatesShuffle(indexed);
+  const newAns = shuffled.findIndex(x => x.isAns);
+  if (newAns < 0) return q;
+  return { ...q, opts: shuffled.map(x => x.text), ans: newAns };
+}
+
+function pickUniqueQuestion(semKey, hardOnly = false, excludeKeys = null) {
   const bank = QUESTION_BANK[semKey] || QUESTION_BANK['7-1'];
   const dgUsed = (DG && DG.usedQuestions) ? DG.usedQuestions : new Set();
   const recentList = (G && Array.isArray(G.recentQuestions)) ? G.recentQuestions : (window._recentQFallback = window._recentQFallback || []);
   const recentSet = new Set(recentList);
+  const dLog = ensureDailyQuizLog();
+  const bucketKey = `${semKey}:${hardOnly ? 'hard' : 'normal'}`;
 
   const tierItems = [];
   bank.qs.forEach((q, idx) => {
     const isHard = !!q.hard;
     if (hardOnly && !isHard) return;
     if (!hardOnly && isHard) return;
-    tierItems.push({ q, key: `${semKey}:${idx}` });
+    tierItems.push({ q, idx, key: `${semKey}:${idx}` });
   });
   if (tierItems.length === 0) {
-    bank.qs.forEach((q, idx) => tierItems.push({ q, key: `${semKey}:${idx}` }));
+    bank.qs.forEach((q, idx) => tierItems.push({ q, idx, key: `${semKey}:${idx}` }));
+  }
+  const byIdx = new Map(tierItems.map(it => [it.idx, it]));
+  const validIndices = tierItems.map(it => it.idx);
+
+  // 初始化／校驗洗牌袋（若題庫有擴充或跨日清空則以 Fisher-Yates 重新洗牌）
+  const seenArr = Array.isArray(dLog.seen[bucketKey]) ? dLog.seen[bucketKey] : [];
+  const seenToday = new Set(seenArr.filter(i => byIdx.has(i)));
+  let bag = Array.isArray(dLog.bag[bucketKey]) ? dLog.bag[bucketKey].filter(i => byIdx.has(i)) : [];
+  if (bag.length === 0) {
+    const unseen = validIndices.filter(i => !seenToday.has(i));
+    bag = fisherYatesShuffle(unseen.length > 0 ? unseen : validIndices);
   }
 
-  // 1st priority: never seen in current dungeon AND not in global recent cooldown history
-  let pool = tierItems.filter(it => !dgUsed.has(it.key) && !recentSet.has(it.key));
-  // 2nd priority: not seen in current dungeon, sorted by least-recently-asked (oldest in recentList first!)
+  const excluded = excludeKeys instanceof Set ? excludeKeys : new Set();
+  const bagItems = bag.map(i => byIdx.get(i)).filter(it => it && !excluded.has(it.key));
+  const fallbackItems = tierItems.filter(it => !excluded.has(it.key));
+  const srcItems = bagItems.length > 0 ? bagItems : (fallbackItems.length > 0 ? fallbackItems : tierItems);
+
+  // 四階去重優先序（從洗牌袋中取題，確保機率均勻且同一天內極少重複）
+  // 1. 今日未出 × 當前地下城未出 × 跨日近期冷卻(LRU)未出
+  let pool = srcItems.filter(it => !seenToday.has(it.idx) && !dgUsed.has(it.key) && !recentSet.has(it.key));
+  // 2. 今日未出 × 當前地下城未出
+  if (pool.length === 0) pool = srcItems.filter(it => !seenToday.has(it.idx) && !dgUsed.has(it.key));
+  // 3. 今日未出（放寬同場地下城限制）
+  if (pool.length === 0) pool = srcItems.filter(it => !seenToday.has(it.idx));
+  // 4. 若今日已抽完該題庫全部題目：排除剛出現的那一題，並依「最久未出現 (LRU)」取前 35% 視窗隨機抽選，同時重置洗牌袋
+  let resetBagAfter = false;
   if (pool.length === 0) {
-    const notInDg = tierItems.filter(it => !dgUsed.has(it.key));
-    const basePool = notInDg.length > 0 ? notInDg : tierItems;
-    // Sort by index in recentList (ascending: -1 or smallest index = asked longest ago)
-    const ranked = [...basePool].sort((a, b) => recentList.indexOf(a.key) - recentList.indexOf(b.key));
-    const oldestWindow = Math.max(1, Math.min(3, Math.floor(ranked.length / 3)));
+    const allBase = (fallbackItems.length > 0 ? fallbackItems : tierItems);
+    const lastKey = recentList.length > 0 ? recentList[recentList.length - 1] : null;
+    const withoutLast = (allBase.length > 1 && lastKey) ? allBase.filter(it => it.key !== lastKey) : allBase;
+    const ranked = [...withoutLast].sort((a, b) => recentList.indexOf(a.key) - recentList.indexOf(b.key));
+    const oldestWindow = Math.max(1, Math.min(ranked.length, Math.ceil(ranked.length * 0.35)));
     pool = ranked.slice(0, oldestWindow);
+    resetBagAfter = true;
   }
 
   const picked = pool[Math.floor(Math.random() * pool.length)];
+
+  // 更新當日已出題紀錄與洗牌袋
+  if (resetBagAfter) {
+    dLog.seen[bucketKey] = [picked.idx];
+    dLog.bag[bucketKey] = fisherYatesShuffle(validIndices.filter(i => i !== picked.idx));
+  } else {
+    seenToday.add(picked.idx);
+    dLog.seen[bucketKey] = Array.from(seenToday);
+    dLog.bag[bucketKey] = bag.filter(i => i !== picked.idx);
+  }
   if (DG && DG.usedQuestions) DG.usedQuestions.add(picked.key);
 
-  // Update LRU recentQuestions queue (keeps up to 120 most recent questions across all sessions!)
+  // 更新跨日 LRU 近期佇列（保留最近 200 題）
   const nextRecent = recentList.filter(k => k !== picked.key);
   nextRecent.push(picked.key);
-  while (nextRecent.length > 120) nextRecent.shift();
+  while (nextRecent.length > 200) nextRecent.shift();
   if (G) {
     G.recentQuestions = nextRecent;
     saveAccountLocal(G);
   } else {
     window._recentQFallback = nextRecent;
   }
-  return picked.q;
+  if (excluded) excluded.add(picked.key);
+  return shuffleQuestionOptions(picked.q);
+}
+
+// 批次抽取多題不重複題目（供 5 題體力測驗、10 連抽測驗共用）
+function pickUniqueQuestions(semKey, count = 5, hardOnly = false) {
+  const sessionUsed = new Set();
+  const list = [];
+  for (let i = 0; i < count; i++) {
+    list.push(pickUniqueQuestion(semKey, hardOnly, sessionUsed));
+  }
+  return fisherYatesShuffle(list);
 }
 
 function semesterOptionsHtml(selected) {
   return Object.entries(QUESTION_BANK).map(([k, v]) =>
     `<option value="${k}" ${k === selected ? 'selected' : ''}>${v.label}</option>`
   ).join('');
+}
+
+const QB_STAGE_META = {
+  jh:    { title: '國中題庫', icon: '🏫', badge: '國中' },
+  sh:    { title: '高中題庫', icon: '🎓', badge: '高中' },
+  other: { title: '其他／自訂題庫', icon: '📚', badge: '其他' }
+};
+
+function classifyQuestionBank(code, label) {
+  const c = String(code || '').toLowerCase();
+  const l = String(label || '');
+  let stage = 'other';
+  if (l.includes('高中') || /^(sh|h\d?)-/.test(c)) {
+    stage = 'sh';
+  } else if (l.includes('國中') || l.includes('國一') || l.includes('國二') || l.includes('國三') || /^[789]-/.test(c)) {
+    stage = 'jh';
+  }
+  let subject = '綜合';
+  let icon = '📚';
+  if (l.includes('生物')) {
+    subject = '生物'; icon = '🧬';
+  } else if (l.includes('理化') || l.includes('地科') || l.includes('物理') || l.includes('化學')) {
+    subject = '理化・地科'; icon = '⚗️';
+  } else if (l.includes('數學') || c.includes('math')) {
+    subject = '數學'; icon = '📐';
+  } else if (l.includes('國文') || c.includes('chi')) {
+    subject = '國文'; icon = '📖';
+  } else if (l.includes('英文') || c.includes('eng')) {
+    subject = '英文'; icon = '🔤';
+  } else if (l.includes('歷史') || l.includes('地理') || l.includes('公民') || l.includes('社會')) {
+    subject = '社會'; icon = '🌍';
+  }
+  return { stage, subject, icon };
+}
+
+function getGroupedQuestionBanks() {
+  const stages = { jh: [], sh: [], other: [] };
+  Object.entries(QUESTION_BANK).forEach(([code, bank]) => {
+    const label = (bank && bank.label) || code;
+    const count = (bank && Array.isArray(bank.qs)) ? bank.qs.length : 0;
+    const info = classifyQuestionBank(code, label);
+    stages[info.stage].push({ code, label, count, subject: info.subject, icon: info.icon });
+  });
+  return stages;
+}
+
+function buildQuestionBankPickerHtml(id, selected) {
+  const safeId = escHtml(id);
+  const stages = getGroupedQuestionBanks();
+  const safeSel = QUESTION_BANK[selected] ? selected : (Object.keys(QUESTION_BANK)[0] || '7-1');
+  const curBank = QUESTION_BANK[safeSel] || { label: safeSel, qs: [] };
+  const curInfo = classifyQuestionBank(safeSel, curBank.label);
+  const curMeta = QB_STAGE_META[curInfo.stage] || QB_STAGE_META.other;
+
+  const renderSubjectGroups = (stageKey) => {
+    const items = stages[stageKey] || [];
+    const bySub = new Map();
+    items.forEach(it => {
+      if (!bySub.has(it.subject)) bySub.set(it.subject, { icon: it.icon, list: [] });
+      bySub.get(it.subject).list.push(it);
+    });
+    return Array.from(bySub.entries()).map(([subName, grp]) => `
+      <div class="qb-subject-group">
+        <div class="qb-group-label">${grp.icon} ${escHtml(subName)}</div>
+        <div class="qb-unit-grid">
+          ${grp.list.map(it => `
+            <button type="button" class="qb-unit-btn ${it.code === safeSel ? 'selected' : ''}" data-qb-code="${escHtml(it.code)}" data-qb-stage="${stageKey}">
+              <span>${it.code === safeSel ? '✓ ' : ''}${escHtml(it.label)}</span>
+              <span class="qb-unit-count">${it.count}題</span>
+            </button>
+          `).join('')}
+        </div>
+      </div>
+    `).join('');
+  };
+
+  const otherBtnHtml = stages.other.length > 0
+    ? `<button type="button" class="qb-other-btn qb-stage-btn-trigger" data-qb-open-stage="other">📚 其他年級／自訂題庫（${stages.other.length} 個單元）${curInfo.stage === 'other' ? '・目前使用中' : ''}</button>`
+    : '';
+
+  return `
+    <div class="qb-picker" data-picker-id="${safeId}">
+      <input type="hidden" id="${safeId}" value="${escHtml(safeSel)}">
+      <div class="qb-current">
+        <span>目前選擇：</span>
+        <span class="qb-stage-badge ${curInfo.stage}" data-qb-cur-badge>${curMeta.badge}</span>
+        <strong data-qb-cur-label>${escHtml(curBank.label)}</strong>
+      </div>
+      <div class="qb-stage-view">
+        <div class="qb-stage-grid">
+          <button type="button" class="qb-stage-btn jh qb-stage-btn-trigger ${curInfo.stage === 'jh' ? 'has-active' : ''}" data-qb-open-stage="jh">
+            <span class="qb-s-icon">🏫</span>
+            <span class="qb-s-title">國中題庫</span>
+            <span class="qb-s-sub">${stages.jh.length} 個單元${curInfo.stage === 'jh' ? '・使用中' : ''}</span>
+          </button>
+          <button type="button" class="qb-stage-btn sh qb-stage-btn-trigger ${curInfo.stage === 'sh' ? 'has-active' : ''}" data-qb-open-stage="sh">
+            <span class="qb-s-icon">🎓</span>
+            <span class="qb-s-title">高中題庫</span>
+            <span class="qb-s-sub">${stages.sh.length} 個單元${curInfo.stage === 'sh' ? '・使用中' : ''}</span>
+          </button>
+        </div>
+        ${otherBtnHtml}
+      </div>
+      ${['jh', 'sh', 'other'].filter(sk => stages[sk].length > 0).map(sk => `
+        <div class="qb-subject-view" data-qb-stage-panel="${sk}" style="display:none;">
+          <div class="qb-subject-head">
+            <button type="button" class="qb-back-btn">← 返回</button>
+            <span class="qb-subject-title">${QB_STAGE_META[sk].icon} ${QB_STAGE_META[sk].title}・請選擇科目</span>
+          </div>
+          <div class="qb-subject-groups">${renderSubjectGroups(sk)}</div>
+        </div>
+      `).join('')}
+    </div>
+  `;
+}
+
+if (!window._qbPickerDelegatedBound) {
+  window._qbPickerDelegatedBound = true;
+  document.addEventListener('click', (e) => {
+    const openBtn = e.target.closest('.qb-stage-btn-trigger');
+    if (openBtn) {
+      const wrap = openBtn.closest('.qb-picker');
+      if (!wrap) return;
+      if (typeof AudioSys !== 'undefined' && AudioSys.sfxClick) AudioSys.sfxClick();
+      const targetStage = openBtn.getAttribute('data-qb-open-stage');
+      const stageView = wrap.querySelector('.qb-stage-view');
+      if (stageView) stageView.style.display = 'none';
+      wrap.querySelectorAll('.qb-subject-view').forEach(p => {
+        p.style.display = (p.getAttribute('data-qb-stage-panel') === targetStage) ? 'flex' : 'none';
+        if (p.style.display === 'flex') {
+          p.style.flexDirection = 'column';
+          p.style.gap = '7px';
+        }
+      });
+      return;
+    }
+
+    const backBtn = e.target.closest('.qb-back-btn');
+    if (backBtn) {
+      const wrap = backBtn.closest('.qb-picker');
+      if (!wrap) return;
+      if (typeof AudioSys !== 'undefined' && AudioSys.sfxClick) AudioSys.sfxClick();
+      wrap.querySelectorAll('.qb-subject-view').forEach(p => { p.style.display = 'none'; });
+      const stageView = wrap.querySelector('.qb-stage-view');
+      if (stageView) stageView.style.display = '';
+      return;
+    }
+
+    const unitBtn = e.target.closest('.qb-unit-btn');
+    if (unitBtn) {
+      const wrap = unitBtn.closest('.qb-picker');
+      if (!wrap) return;
+      if (typeof AudioSys !== 'undefined' && AudioSys.sfxClick) AudioSys.sfxClick();
+      const code = unitBtn.getAttribute('data-qb-code');
+      const stage = unitBtn.getAttribute('data-qb-stage') || 'other';
+      const pid = wrap.getAttribute('data-picker-id');
+      const inp = pid ? $(pid) : wrap.querySelector('input[type="hidden"]');
+      if (!inp || !QUESTION_BANK[code]) return;
+      inp.value = code;
+      const bank = QUESTION_BANK[code];
+      const meta = QB_STAGE_META[stage] || QB_STAGE_META.other;
+
+      // Update currently selected banner
+      const badge = wrap.querySelector('[data-qb-cur-badge]');
+      const lbl = wrap.querySelector('[data-qb-cur-label]');
+      if (badge) {
+        badge.className = `qb-stage-badge ${stage}`;
+        badge.textContent = meta.badge;
+      }
+      if (lbl) lbl.textContent = bank.label;
+
+      // Update unit button states
+      wrap.querySelectorAll('.qb-unit-btn').forEach(btn => {
+        const bCode = btn.getAttribute('data-qb-code');
+        const bBank = QUESTION_BANK[bCode];
+        const isSel = (bCode === code);
+        btn.classList.toggle('selected', isSel);
+        const span = btn.querySelector('span:first-child');
+        if (span && bBank) span.textContent = `${isSel ? '✓ ' : ''}${bBank.label}`;
+      });
+
+      // Update stage button active highlight & subtext
+      wrap.querySelectorAll('.qb-stage-btn').forEach(btn => {
+        const bStage = btn.getAttribute('data-qb-open-stage');
+        btn.classList.toggle('has-active', bStage === stage);
+        const sub = btn.querySelector('.qb-s-sub');
+        if (sub) {
+          const base = sub.textContent.replace('・使用中', '');
+          sub.textContent = `${base}${bStage === stage ? '・使用中' : ''}`;
+        }
+      });
+      const otherBtn = wrap.querySelector('.qb-other-btn');
+      if (otherBtn) {
+        const base = otherBtn.textContent.replace('・目前使用中', '');
+        otherBtn.textContent = `${base}${stage === 'other' ? '・目前使用中' : ''}`;
+      }
+
+      inp.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+  });
 }
 
 function escHtml(s) {
@@ -116,9 +401,17 @@ function launchSingleQuiz(semKey, onDone, modeLabel = '寶箱升級', hardOnly =
         else if (j === i && !ok) bb.classList.add('wrong');
       });
       $('sqResult').style.display = 'block';
-      const okMsg = modeLabel === '復活試煉' ? '✅ 答對了！奇蹟復活（恢復 60% HP/MP）！' : modeLabel === '高級寶箱難題' ? '✅ 難題破解！高級寶箱解封（必得武器碎片）！' : '✅ 答對了！寶箱成功升級！';
-      const failMsg = modeLabel === '復活試煉' ? '❌ 答錯了，將返回城鎮重整旗鼓。' : modeLabel === '高級寶箱難題' ? '❌ 難題答錯，高級寶箱維持封印。' : '❌ 答錯了，僅獲得少量金幣。';
-      const btnText = modeLabel === '復活試煉' ? (ok ? '繼續戰鬥' : '返回城鎮') : (modeLabel === '高級寶箱難題' && !ok ? '返回迷宮' : '領取獎勵');
+      const okMsg = modeLabel === '復活試煉' ? '✅ 答對了！奇蹟復活（恢復 60% HP/MP）！'
+        : modeLabel === '高級寶箱難題' ? '✅ 難題破解！高級寶箱解封（必得武器碎片）！'
+        : modeLabel === '追擊機會' ? '✅ 答對了！發動 Chance 追擊！'
+        : '✅ 答對了！寶箱成功升級！';
+      const failMsg = modeLabel === '復活試煉' ? '❌ 答錯了，將傳送回冒險者公會門前重整旗鼓。'
+        : modeLabel === '高級寶箱難題' ? '❌ 難題答錯，高級寶箱維持封印。'
+        : modeLabel === '追擊機會' ? '❌ 答錯了，錯失本次追擊機會。'
+        : '❌ 答錯了，僅獲得少量金幣。';
+      const btnText = modeLabel === '復活試煉' ? (ok ? '繼續戰鬥' : '傳送至公會門前')
+        : modeLabel === '追擊機會' ? '回到戰鬥'
+        : (modeLabel === '高級寶箱難題' && !ok ? '返回迷宮' : '領取獎勵');
       $('sqResult').innerHTML = `
         <strong style="color:${ok ? '#68f2b8' : '#ff7b86'}">${ok ? okMsg : failMsg}</strong>
         <div style="margin:6px 0;font-size:12px;color:var(--muted);">詳解：${q.exp}</div>
@@ -487,8 +780,8 @@ function openStaminaQuizModal() {
     </div>
     <p style="font-size:13px;margin-top:0;">每日預設可挑戰 2 次地下城（凌晨 00:00 重置）。完成 5 題知識測驗且答對 <strong>4 題以上（80%）</strong> 即可獲得 <strong>+1 次地下城挑戰體力</strong>！</p>
     <div class="form-row">
-      <label>選擇作答年級與學期</label>
-      <select id="stQuizSem">${semesterOptionsHtml(G.quizSem)}</select>
+      <label>選擇作答題庫（先選國中／高中，再選科目）</label>
+      ${buildQuestionBankPickerHtml('stQuizSem', G.quizSem)}
     </div>
     <div style="display:flex;justify-content:flex-end;">
       <button class="btn btn-primary" id="btnStartStQuiz">開始 5 題測驗</button>
@@ -498,7 +791,7 @@ function openStaminaQuizModal() {
   $('btnStartStQuiz').onclick = () => {
     G.quizSem = $('stQuizSem').value;
     persist();
-    const pool = [...QUESTION_BANK[G.quizSem].qs].sort(() => Math.random() - 0.5).slice(0, 5);
+    const pool = pickUniqueQuestions(G.quizSem, 5, false);
     let idx = 0, score = 0;
     const renderQ = () => {
       const q = pool[idx];
@@ -1678,7 +1971,7 @@ function openShopModal(tab = 'potions', venue = 'general') {
         <div class="card-item" style="border-color:#56c2a5;">
           <strong>🧠 考題挑戰・十連抽！</strong>
           <div style="font-size:11px;color:var(--muted);margin:4px 0;">答對 <strong>8 / 10 題</strong>以上即可進行「隨從十連抽」（未達 8 題須重新作答；教師模式免答題）。</div>
-          <select id="gachaSemSel" style="margin-bottom:6px;padding:4px 6px;font-size:12px;">${semesterOptionsHtml(G.quizSem)}</select>
+          <div style="margin-bottom:8px;">${buildQuestionBankPickerHtml('gachaSemSel', G.quizSem)}</div>
           <button class="btn btn-green" id="btnGachaTenQuiz">${window._teacherModeUnlocked ? '🛠️ 教師模式：免答題直接十連抽' : '📚 開始 10 題測驗抽十連（需對8題）'}</button>
         </div>
       </div>
@@ -1914,15 +2207,15 @@ function openQuizPrefModal() {
   const rate = G.stats.quizTotal ? Math.round((G.stats.quizCorrect / G.stats.quizTotal) * 100) : 0;
   openModal(`
     <div class="modal-header">
-      <h2>📚 自然科題庫設定（v1.0 生物・理化・地科）</h2>
+      <h2>📚 題庫設定（國中・高中多科）</h2>
       <button class="close-btn" id="mClose">✕</button>
     </div>
     <div class="card-item" style="margin-bottom:10px;">
       累積答題戰績：<strong>${G.stats.quizCorrect} / ${G.stats.quizTotal}</strong> 題（正確率 ${rate}%）
     </div>
     <div class="form-row">
-      <label>選擇預設出題年級與學期（可隨時切換）</label>
-      <select id="prefSemSel">${semesterOptionsHtml(G.quizSem)}</select>
+      <label>選擇預設出題題庫（先選國中／高中，再選科目，可隨時切換）</label>
+      ${buildQuestionBankPickerHtml('prefSemSel', G.quizSem)}
     </div>
     <div style="display:flex;justify-content:flex-end;gap:8px;">
       <button class="btn btn-primary" id="btnSaveSem">儲存題庫設定</button>
@@ -2012,6 +2305,7 @@ function openAccountModal(isFirstRun = false) {
       const r = await SaveSystem.loadCloud(uRaw, p);
       if (r && r.ok && r.saveData) {
         G = migrateSave(r.saveData);
+        delete G._isGuestPlaceholder;
         G.account.username = uRaw; G.account.pin = p;
         persist(true);
         if ($('btnAccount') && $('btnAccount').querySelector('span')) $('btnAccount').querySelector('span').textContent = '存檔已同步';
@@ -2032,6 +2326,7 @@ function openAccountModal(isFirstRun = false) {
         return showToast('密碼 (PIN) 不正確！');
       }
       G = migrateSave(all[u]);
+      delete G._isGuestPlaceholder;
       persist();
       closeModal(); populateDungeonChips();
       showToast(`✅ 歡迎回來，${G.account.username}！`);
@@ -2049,7 +2344,7 @@ function openAccountModal(isFirstRun = false) {
         <div class="form-row"><label>設定帳號名稱</label><input type="text" id="newUser" value="${initUser}" placeholder="例如：小宇"></div>
         <div class="form-row"><label>設定 4位數密碼 (PIN)</label><input type="password" id="newPin" value="${initPin}" placeholder="例如：1234"></div>
       </div>
-      <div class="grid-3">
+      <div class="grid-2">
         <div class="form-row">
           <label>角色性別</label>
           <select id="inGender"><option value="male">男冒險者</option><option value="female">女冒險者</option></select>
@@ -2062,10 +2357,10 @@ function openAccountModal(isFirstRun = false) {
             <option value="warrior">戰士（高防禦）</option>
           </select>
         </div>
-        <div class="form-row">
-          <label>自然科年級學期</label>
-          <select id="inSem">${semesterOptionsHtml('7-1')}</select>
-        </div>
+      </div>
+      <div class="form-row">
+        <label>選擇預設題庫（先選國中／高中，再選科目）</label>
+        ${buildQuestionBankPickerHtml('inSem', '7-1')}
       </div>
       <div class="card-item" style="display:flex;align-items:center;justify-content:space-around;gap:10px;margin-bottom:10px;flex-wrap:wrap;">
         <div style="display:flex;flex-direction:column;align-items:center;gap:4px;">
@@ -2099,6 +2394,7 @@ function openAccountModal(isFirstRun = false) {
       const btn = $('btnCreateStart');
       btn.disabled = true; btn.textContent = '☁️ 綁定雲端存檔中...';
       G = createDefaultSave(u, p, $('inGender').value, $('inClass').value, $('inSem').value);
+      delete G._isGuestPlaceholder;
       const r = await SaveSystem.upsertCloud();
       const cloudMsg = (r && r.ok) ? (r.opaque ? '（已送出雲端建檔！）' : '（已綁定雲端存檔！）') : '（已於本機建立）';
       persist(true);
@@ -2580,6 +2876,11 @@ function setMode(m) {
   if ($('dungeonUI')) $('dungeonUI').style.display = m === 'dungeon' ? 'block' : 'none';
   if ($('battleUI')) $('battleUI').style.display = m === 'battle' ? 'flex' : 'none';
   if (m === 'battle' && typeof closeMenu === 'function') closeMenu();
+  if (typeof AudioSys !== 'undefined' && typeof AudioSys.playBgm === 'function') {
+    if (m === 'world') AudioSys.playBgm('world');
+    else if (m === 'town' || m === 'homestead' || m === 'home') AudioSys.playBgm('town');
+    else if (m === 'dungeon') AudioSys.playBgm('dungeon');
+  }
   if (m === 'world') {
     if ((prevMode === 'town' || prevMode === 'dungeon') && typeof refreshWorldBushes === 'function') {
       refreshWorldBushes();
@@ -2650,12 +2951,14 @@ window.onload = () => {
   if ($('btnWmRun')) $('btnWmRun').onclick = (e) => { e.stopPropagation(); toggleWorldRun(); };
   const activeUser = safeGetLS(ACTIVE_KEY);
   const all = loadAllLocalAccounts();
-  if (activeUser && all[activeUser]) {
+  if (activeUser && all[activeUser] && !all[activeUser]._isGuestPlaceholder) {
     G = migrateSave(all[activeUser]);
+    delete G._isGuestPlaceholder;
     setMode('world');
     if (G.daily.lastClaimDate !== todayStr()) openDailyModal();
   } else {
     G = createDefaultSave();
+    G._isGuestPlaceholder = true;
     setMode('world');
     openAccountModal(true);
   }

@@ -2,16 +2,331 @@
 'use strict';
 
 /* ============================================================
-   1. AUDIO ENGINE (8-bit Web Audio Synth, No External Files)
+   1. AUDIO ENGINE (16-bit External BGM + Web Audio SFX & Fallback)
    ============================================================ */
+const BGM_EXTERNAL_FILES = {
+  baseDir: './assets/bgm/',
+  world: 'world_theme.mp3',
+  town: 'town_theme.mp3',
+  dungeon: 'dungeon_theme.mp3',
+  battle: 'battle_theme.mp3',
+  boss: 'boss_theme.mp3'
+};
+
+const _BGM_FALLBACK_PATTERNS = {
+  world:   { tempo: 240, wave: 'triangle', notes: [262, 330, 392, 523, 392, 330, 294, 392] },
+  town:    { tempo: 340, wave: 'sine',     notes: [262, 330, 392, 440, 392, 330, 247, 294] },
+  dungeon: { tempo: 280, wave: 'square',   notes: [147, 156, 147, 131, 147, 175, 165, 139] },
+  battle:  { tempo: 155, wave: 'sawtooth', notes: [220, 262, 330, 220, 294, 349, 392, 330] },
+  boss:    { tempo: 130, wave: 'sawtooth', notes: [147, 147, 220, 175, 156, 147, 233, 220] }
+};
+
+const _BGM_RESUME_TRACKS = new Set(['world', 'town', 'dungeon']);
+
+const _loadSavedBgmVol = () => {
+  try {
+    const raw = localStorage.getItem('game_bgm_vol_v2');
+    if (raw !== null) {
+      const v = Number(raw);
+      if (Number.isFinite(v) && v >= 0 && v <= 1) return v;
+    }
+  } catch {}
+  return 0.10;
+};
+
 const AudioSys = {
-  ctx: null, muted: false,
+  ctx: null,
+  muted: false,
+  bgmMuted: false,
+  bgmVol: _loadSavedBgmVol(),
+  currentBgm: null,
+  _pendingBgm: null,
+  _extAudio: null,
+  _bgmTracks: {},
+  _bgmFallbackTimer: null,
+  _bgmFallbackSteps: {},
+  _proximityDuck: 1.0,
+  _dreadActive: false,
+  _dreadTimer: null,
+  _dreadNodes: null,
+  _unlockBound: false,
   init() {
     if (!this.ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (AC) this.ctx = new AC();
     }
-    if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+    if (this.ctx && this.ctx.state === 'suspended') {
+      try { this.ctx.resume(); } catch {}
+    }
+    this._bindUnlock();
+  },
+  _bindUnlock() {
+    if (this._unlockBound || typeof window === 'undefined') return;
+    this._unlockBound = true;
+    const onFirstGesture = () => {
+      try {
+        if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+      } catch {}
+      // 若正在殺手怪物戰（靜音＋心跳狀態），絕不重新喚醒任何背景音樂
+      if (this._dreadActive || (typeof MODE !== 'undefined' && MODE === 'battle' && typeof BT !== 'undefined' && BT && BT.calamity && BT.calamity.active)) {
+        this._pendingBgm = null;
+        return;
+      }
+      const track = this._pendingBgm || this.currentBgm;
+      this._pendingBgm = null;
+      if (track && !this.muted && !this.bgmMuted) {
+        const el = this._bgmTracks[track];
+        if (el) {
+          if (el.paused) {
+            el.volume = this.bgmVol * this._proximityDuck;
+            this._extAudio = el;
+            el.play().catch(() => {});
+          }
+        } else {
+          this.playBgm(track);
+        }
+      }
+    };
+    window.addEventListener('pointerdown', onFirstGesture, { passive: true });
+    window.addEventListener('keydown', onFirstGesture, { passive: true });
+  },
+  _playFallbackBgm(trackName) {
+    this._stopFallbackBgm();
+    const pat = _BGM_FALLBACK_PATTERNS[trackName] || _BGM_FALLBACK_PATTERNS.world;
+    if (typeof this._bgmFallbackSteps[trackName] !== 'number') this._bgmFallbackSteps[trackName] = 0;
+    const stepFn = () => {
+      if (this.muted || this.bgmMuted || this.currentBgm !== trackName) return;
+      const idx = this._bgmFallbackSteps[trackName] % pat.notes.length;
+      const freq = pat.notes[idx];
+      this.tone(freq, pat.tempo * 0.00075, pat.wave, Math.max(0.005, 0.06 * this.bgmVol));
+      this._bgmFallbackSteps[trackName]++;
+    };
+    stepFn();
+    this._bgmFallbackTimer = setInterval(stepFn, pat.tempo);
+  },
+  _stopFallbackBgm() {
+    if (this._bgmFallbackTimer) {
+      clearInterval(this._bgmFallbackTimer);
+      this._bgmFallbackTimer = null;
+    }
+  },
+  pauseBgm() {
+    this._stopFallbackBgm();
+    if (this._extAudio) {
+      try { this._extAudio.pause(); } catch {}
+    }
+  },
+  stopBgm(resetTime = false) {
+    this._stopFallbackBgm();
+    if (this._extAudio) {
+      try {
+        this._extAudio.pause();
+        if (resetTime) this._extAudio.currentTime = 0;
+      } catch {}
+    }
+  },
+  playHeartbeat(intensity = 0.8) {
+    if (this.muted || this.bgmMuted) return;
+    this.init();
+    if (!this.ctx) return;
+    const scale = Math.max(0.25, Math.min(1, intensity)) * Math.max(0.25, this.bgmVol);
+    const t = this.ctx.currentTime;
+    const thump = (offset, fStart, fEnd, dur, vol) => {
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(fStart, t + offset);
+      osc.frequency.exponentialRampToValueAtTime(fEnd, t + offset + dur);
+      g.gain.setValueAtTime(0.001, t + offset);
+      g.gain.linearRampToValueAtTime(vol * scale, t + offset + 0.016);
+      g.gain.exponentialRampToValueAtTime(0.001, t + offset + dur);
+      osc.connect(g); g.connect(this.ctx.destination);
+      osc.start(t + offset); osc.stop(t + offset + dur + 0.02);
+    };
+    thump(0,    84, 42, 0.15, 0.52); // lub
+    thump(0.18, 68, 36, 0.18, 0.36); // dub
+  },
+  playTvStatic(durSec = 1.4, intensity = 0.75) {
+    if (this.muted || this.bgmMuted) return;
+    this.init();
+    if (!this.ctx) return;
+    try {
+      const sr = this.ctx.sampleRate || 44100;
+      const len = Math.max(1, Math.floor(sr * Math.max(0.15, durSec)));
+      const buf = this.ctx.createBuffer(1, len, sr);
+      const data = buf.getChannelData(0);
+      // 產生帶輕微爆裂感（斷續雜訊）的老電視白雜訊
+      for (let i = 0; i < len; i++) {
+        const crackle = (i % 1400 < 90) ? 1.35 : 1.0;
+        data[i] = (Math.random() * 2 - 1) * crackle;
+      }
+      const src = this.ctx.createBufferSource();
+      src.buffer = buf;
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(1950, this.ctx.currentTime);
+      filter.Q.setValueAtTime(0.65, this.ctx.currentTime);
+      const gain = this.ctx.createGain();
+      const peak = Math.max(0.02, Math.min(0.28, 0.20 * intensity * Math.max(0.15, this.bgmVol)));
+      const t = this.ctx.currentTime;
+      gain.gain.setValueAtTime(0.001, t);
+      gain.gain.linearRampToValueAtTime(peak, t + 0.03);
+      gain.gain.setValueAtTime(peak * 0.65, t + durSec * 0.28);
+      gain.gain.linearRampToValueAtTime(peak * 0.95, t + durSec * 0.42);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + durSec);
+      src.connect(filter); filter.connect(gain); gain.connect(this.ctx.destination);
+      src.start(t);
+      src.stop(t + durSec + 0.04);
+    } catch {}
+  },
+  setProximityDuck(factor = 1.0) {
+    const f = Math.max(0, Math.min(1, Number(factor)));
+    if (!Number.isFinite(f)) return;
+    this._proximityDuck = f;
+    if (this._extAudio && !this._dreadActive) {
+      try { this._extAudio.volume = this.bgmVol * f; } catch {}
+    }
+  },
+  startKillerDread() {
+    this._bindUnlock();
+    this.stopKillerDread();
+    this._stopFallbackBgm();
+    this._pendingBgm = null;
+    this._dreadActive = true;
+    this._proximityDuck = 1.0;
+    // 強制暫停所有已載入的 BGM 音軌（保留場地進度以便戰後無縫接續），確保完全無背景音樂
+    Object.values(this._bgmTracks).forEach(el => {
+      try { el.pause(); } catch {}
+    });
+    if (this._extAudio) {
+      try { this._extAudio.pause(); } catch {}
+    }
+    if (this.muted || this.bgmMuted) return;
+    this.init();
+    // 純靜音＋清晰沉重雙拍心跳聲（無背景音樂、無嗡鳴長音）
+    this.playHeartbeat(1.0);
+    this._dreadTimer = setInterval(() => {
+      if (!this._dreadActive || this.muted || this.bgmMuted) return;
+      this.playHeartbeat(1.0);
+    }, 980);
+  },
+  stopKillerDread() {
+    this._dreadActive = false;
+    if (this._dreadTimer) {
+      clearInterval(this._dreadTimer);
+      this._dreadTimer = null;
+    }
+    if (this._dreadNodes) {
+      try { this._dreadNodes.o1.stop(); this._dreadNodes.o2.stop(); this._dreadNodes.gain.disconnect(); } catch {}
+      this._dreadNodes = null;
+    }
+  },
+  setBgmVolume(val) {
+    const clamped = Math.max(0, Math.min(1, Number(val)));
+    if (!Number.isFinite(clamped)) return;
+    this.bgmVol = clamped;
+    Object.values(this._bgmTracks).forEach(el => {
+      try { el.volume = clamped * (el === this._extAudio ? this._proximityDuck : 1); } catch {}
+    });
+    if (this._extAudio) {
+      try { this._extAudio.volume = clamped * this._proximityDuck; } catch {}
+    }
+    if (this._dreadNodes && this.ctx) {
+      try { this._dreadNodes.gain.gain.setValueAtTime(Math.max(0.001, 0.09 * clamped), this.ctx.currentTime); } catch {}
+    }
+    try { localStorage.setItem('game_bgm_vol_v2', String(clamped.toFixed(2))); } catch {}
+  },
+  playBgm(trackName, forceRestart = false) {
+    if (!trackName) return;
+    this._bindUnlock();
+    this.stopKillerDread();
+    this._proximityDuck = 1.0;
+    const isFieldResume = _BGM_RESUME_TRACKS.has(trackName);
+    if (!forceRestart && this.currentBgm === trackName) {
+      const curEl = this._bgmTracks[trackName];
+      if (curEl && !this.muted && !this.bgmMuted && curEl.paused) {
+        curEl.volume = this.bgmVol;
+        this._extAudio = curEl;
+        curEl.play().catch(() => { this._pendingBgm = trackName; });
+      } else if (curEl) {
+        curEl.volume = this.bgmVol;
+      }
+      return;
+    }
+    // 切換曲目前：場地音樂只 pause() 保留進度；戰鬥音樂可重設回開頭
+    if (this.currentBgm && this.currentBgm !== trackName) {
+      const prevShouldReset = !_BGM_RESUME_TRACKS.has(this.currentBgm);
+      this.stopBgm(prevShouldReset);
+    }
+    this.currentBgm = trackName;
+    if (this.muted || this.bgmMuted) {
+      this._pendingBgm = trackName;
+      return;
+    }
+    const extFile = BGM_EXTERNAL_FILES[trackName];
+    if (!extFile) {
+      if (!isFieldResume || forceRestart) this._bgmFallbackSteps[trackName] = 0;
+      this._playFallbackBgm(trackName);
+      return;
+    }
+    let audio = this._bgmTracks[trackName];
+    if (!audio) {
+      const src = BGM_EXTERNAL_FILES.baseDir + extFile;
+      try {
+        audio = new Audio(src);
+        audio.loop = true;
+        audio.preload = 'auto';
+        audio.volume = this.bgmVol;
+        audio.onerror = () => {
+          if (this._bgmTracks[trackName] === audio) {
+            delete this._bgmTracks[trackName];
+            if (this.currentBgm === trackName) {
+              this._extAudio = null;
+              this._playFallbackBgm(trackName);
+            }
+          }
+        };
+        this._bgmTracks[trackName] = audio;
+      } catch {
+        this._playFallbackBgm(trackName);
+        return;
+      }
+    }
+    audio.volume = this.bgmVol;
+    if (forceRestart || !isFieldResume) {
+      try { audio.currentTime = 0; } catch {}
+    }
+    this._extAudio = audio;
+    const playPromise = audio.play();
+    if (playPromise && typeof playPromise.then === 'function') {
+      playPromise.then(() => {
+        if (this._pendingBgm === trackName) this._pendingBgm = null;
+      }).catch(() => {
+        if (this._extAudio === audio) this._pendingBgm = trackName;
+      });
+    }
+  },
+  toggleBgmMute() {
+    this.bgmMuted = !this.bgmMuted;
+    if (this.bgmMuted || this.muted) {
+      this.pauseBgm();
+      this.stopKillerDread();
+    } else if (typeof BT !== 'undefined' && BT && BT.calamity && BT.calamity.active) {
+      this.startKillerDread();
+    } else if (this.currentBgm) {
+      this.playBgm(this.currentBgm, false);
+    }
+    return this.bgmMuted;
+  },
+  setMuted(flag) {
+    this.muted = !!flag;
+    if (this.muted) {
+      this.pauseBgm();
+      this.stopKillerDread();
+    } else if (!this.bgmMuted) {
+      if (typeof BT !== 'undefined' && BT && BT.calamity && BT.calamity.active) this.startKillerDread();
+      else if (this.currentBgm) this.playBgm(this.currentBgm, false);
+    }
   },
   tone(freq, dur = 0.1, type = 'square', vol = 0.08, delay = 0) {
     if (this.muted) return;
@@ -275,14 +590,21 @@ const SHOP_WEAPONS = [
   { id:'sw_11', reqLv:65, name:'白銀打刀',       rarity:'史詩', style:'sword',  element:'light', atk:205, effect:'lifesteal', gold:6500, shardCost:11, spriteKey:'W09_Katana_SilverUchigatana' },
   { id:'sw_12', reqLv:75, name:'熔岩龍鱗巨劍',   rarity:'傳說', style:'sword',  element:'fire',  atk:250, effect:'burn',      gold:7500, shardCost:13, spriteKey:'SSR_02_Sword_MagmaDragon' },
   { id:'sw_13', reqLv:85, name:'虛空龍焰魔導砲', rarity:'傳說', style:'cannon', element:'dark',  atk:295, effect:'pen',       gold:8500, shardCost:15, spriteKey:'SSR_03_Gun_VoidDragon' },
-  // 補充法杖（法師／牧師共用，維持 6 把可用武器）
-  { id:'sw_14', reqLv:14, name:'奧術藤蔓法杖',   rarity:'精良', style:'staff',  element:'light', atk:44,  effect:'mpLeech',   gold:1400, shardCost:6,  spriteKey:'Common_01_Staff_ForestWood' },
-  { id:'sw_15', reqLv:40, name:'冰霜琉璃法杖',   rarity:'稀有', style:'staff',  element:'water', atk:120, effect:'mpLeech',   gold:4000, shardCost:8,  spriteKey:'Rare_01_Staff_TidePearl' },
+  // 補充法杖（法師／牧師共用，維持 6 把可用武器）— 獨立新貼圖
+  { id:'sw_14', reqLv:14, name:'奧術藤蔓法杖',   rarity:'精良', style:'staff',  element:'light', atk:44,  effect:'mpLeech',   gold:1400, shardCost:6,  spriteKey:'W15_Staff_ArcaneVine' },
+  { id:'sw_15', reqLv:40, name:'冰霜琉璃法杖',   rarity:'稀有', style:'staff',  element:'water', atk:120, effect:'mpLeech',   gold:4000, shardCost:8,  spriteKey:'W16_Staff_FrostGlass' },
   { id:'sw_16', reqLv:80, name:'星界銀河法杖',   rarity:'傳說', style:'staff',  element:'light', atk:272, effect:'mpLeech',   gold:8000, shardCost:14, spriteKey:'SSR_01_Staff_AstralGalaxy' },
-  // 補充槍械（砲師專用，維持 6 把可用武器）
-  { id:'sw_17', reqLv:28, name:'蒸氣連發火銃',   rarity:'稀有', style:'cannon', element:'fire',  atk:84,  effect:'pen',       gold:2800, shardCost:7,  spriteKey:'W05_Gun_BrassFlintlock' },
-  { id:'sw_18', reqLv:62, name:'蒼穹電磁魔砲',   rarity:'史詩', style:'cannon', element:'water', atk:194, effect:'pen',       gold:6200, shardCost:11, spriteKey:'W06_Gun_MithrilRevolver' },
-  { id:'sw_19', reqLv:72, name:'熾焰星辰加農砲', rarity:'傳說', style:'cannon', element:'fire',  atk:238, effect:'pen',       gold:7200, shardCost:13, spriteKey:'SSR_03_Gun_VoidDragon' }
+  // 補充槍械（砲師專用，維持 6 把可用武器）— 獨立新貼圖
+  { id:'sw_17', reqLv:28, name:'蒸氣連發火銃',   rarity:'稀有', style:'cannon', element:'fire',  atk:84,  effect:'pen',       gold:2800, shardCost:7,  spriteKey:'W18_Gun_SteamRepeater' },
+  { id:'sw_18', reqLv:62, name:'蒼穹電磁魔砲',   rarity:'史詩', style:'cannon', element:'water', atk:194, effect:'pen',       gold:6200, shardCost:11, spriteKey:'W19_Gun_AzureArcCannon' },
+  { id:'sw_19', reqLv:72, name:'熾焰星辰加農砲', rarity:'傳說', style:'cannon', element:'fire',  atk:238, effect:'pen',       gold:7200, shardCost:13, spriteKey:'SSR_08_Gun_SolarCannon' },
+  // 新增雙匕首與劍類（獨立新貼圖）
+  { id:'sw_20', reqLv:20, name:'緋月彎匕',       rarity:'精良', style:'dagger', element:'fire',  atk:62,  effect:'crit',      gold:2000, shardCost:6,  spriteKey:'W11_Daggers_CrimsonMoon' },
+  { id:'sw_21', reqLv:44, name:'寒霜晶牙匕',     rarity:'稀有', style:'dagger', element:'water', atk:132, effect:'crit',      gold:4400, shardCost:8,  spriteKey:'W12_Daggers_FrostCrystal' },
+  { id:'sw_22', reqLv:88, name:'星影雙刃匕',     rarity:'傳說', style:'dagger', element:'dark',  atk:305, effect:'crit',      gold:8800, shardCost:15, spriteKey:'SSR_06_Daggers_StarShadow' },
+  { id:'sw_23', reqLv:18, name:'翠林騎士劍',     rarity:'精良', style:'sword',  element:'grass', atk:56,  effect:'lifesteal', gold:1800, shardCost:6,  spriteKey:'W13_Sword_SylvanKnight' },
+  { id:'sw_24', reqLv:58, name:'潮汐蔚藍聖劍',   rarity:'史詩', style:'sword',  element:'water', atk:180, effect:'pen',       gold:5800, shardCost:10, spriteKey:'W14_Sword_TideAzure' },
+  { id:'sw_25', reqLv:90, name:'聖耀光紋巨劍',   rarity:'傳說', style:'sword',  element:'light', atk:318, effect:'lifesteal', gold:9000, shardCost:16, spriteKey:'SSR_07_Sword_Dawnbreaker' }
 ];
 
 const WEAPON_GACHA_POOL = {
@@ -302,33 +624,39 @@ const WEAPON_GACHA_POOL = {
     { name:'暗影鋼雙匕', style:'dagger', element:'dark',  effect:'crit',    spriteKey:'W07_Daggers_ShadowSteel' },
     { name:'秘銀符文劍', style:'sword',  element:'light', effect:'pen',     spriteKey:'W04_Sword_MithrilRune' },
     { name:'森木魔導杖', style:'staff',  element:'grass', effect:'mpLeech', spriteKey:'Common_01_Staff_ForestWood' },
-    { name:'奧術藤蔓杖', style:'staff',  element:'light', effect:'mpLeech', spriteKey:'Common_01_Staff_ForestWood' }
+    { name:'奧術藤蔓杖', style:'staff',  element:'light', effect:'mpLeech', spriteKey:'W15_Staff_ArcaneVine' },
+    { name:'緋月彎匕',   style:'dagger', element:'fire',  effect:'crit',    spriteKey:'W11_Daggers_CrimsonMoon' },
+    { name:'翠林騎士劍', style:'sword',  element:'grass', effect:'lifesteal', spriteKey:'W13_Sword_SylvanKnight' }
   ],
   rare: [
     { name:'潮汐珍珠法杖', style:'staff',  element:'water', effect:'mpLeech', spriteKey:'Rare_01_Staff_TidePearl' },
-    { name:'冰霜琉璃法杖', style:'staff',  element:'light', effect:'mpLeech', spriteKey:'Rare_01_Staff_TidePearl' },
+    { name:'冰霜琉璃法杖', style:'staff',  element:'water', effect:'mpLeech', spriteKey:'W16_Staff_FrostGlass' },
     { name:'霜紋符文劍',   style:'sword',  element:'water', effect:'crit',    spriteKey:'Rare_02_Sword_FrostRune' },
     { name:'劇毒雙牙匕',   style:'dagger', element:'grass', effect:'crit',    spriteKey:'Rare_04_Daggers_VenomFang' },
+    { name:'寒霜晶牙匕',   style:'dagger', element:'water', effect:'crit',    spriteKey:'W12_Daggers_FrostCrystal' },
     { name:'雷紫太刀',     style:'sword',  element:'light', effect:'burn',    spriteKey:'Rare_05_Katana_ThunderViolet' },
     { name:'秘銀左輪銃',   style:'cannon', element:'light', effect:'pen',     spriteKey:'W06_Gun_MithrilRevolver' },
-    { name:'蒸氣連發火銃', style:'cannon', element:'fire',  effect:'pen',     spriteKey:'W05_Gun_BrassFlintlock' }
+    { name:'蒸氣連發火銃', style:'cannon', element:'fire',  effect:'pen',     spriteKey:'W18_Gun_SteamRepeater' }
   ],
   epic: [
     { name:'天界紅寶石法杖', style:'staff',  element:'fire',  effect:'mpLeech',   spriteKey:'W02_Staff_CelestialRuby' },
-    { name:'幽影水晶法杖',   style:'staff',  element:'dark',  effect:'mpLeech',   spriteKey:'Rare_01_Staff_TidePearl' },
+    { name:'幽影水晶法杖',   style:'staff',  element:'dark',  effect:'mpLeech',   spriteKey:'W17_Staff_ShadowCrystal' },
     { name:'翡翠毒牙雙匕',   style:'dagger', element:'grass', effect:'crit',      spriteKey:'W08_Daggers_EmeraldFang' },
     { name:'白銀打刀',       style:'sword',  element:'light', effect:'lifesteal', spriteKey:'W09_Katana_SilverUchigatana' },
+    { name:'潮汐蔚藍聖劍',   style:'sword',  element:'water', effect:'pen',       spriteKey:'W14_Sword_TideAzure' },
     { name:'秘銀左輪銃',     style:'cannon', element:'light', effect:'pen',       spriteKey:'W06_Gun_MithrilRevolver' },
-    { name:'蒼穹電磁魔砲',   style:'cannon', element:'water', effect:'pen',       spriteKey:'W06_Gun_MithrilRevolver' },
+    { name:'蒼穹電磁魔砲',   style:'cannon', element:'water', effect:'pen',       spriteKey:'W19_Gun_AzureArcCannon' },
     { name:'霜紋符文劍',     style:'sword',  element:'water', effect:'crit',      spriteKey:'Rare_02_Sword_FrostRune' }
   ],
   legend: [
     { name:'星界銀河法杖',   style:'staff',  element:'light', effect:'mpLeech',   spriteKey:'SSR_01_Staff_AstralGalaxy' },
     { name:'創世蒼穹聖杖',   style:'staff',  element:'water', effect:'mpLeech',   spriteKey:'W02_Staff_CelestialRuby' },
     { name:'熔岩龍鱗巨劍',   style:'sword',  element:'fire',  effect:'burn',      spriteKey:'SSR_02_Sword_MagmaDragon' },
+    { name:'聖耀光紋巨劍',   style:'sword',  element:'light', effect:'lifesteal', spriteKey:'SSR_07_Sword_Dawnbreaker' },
     { name:'虛空龍焰魔導砲', style:'cannon', element:'dark',  effect:'pen',       spriteKey:'SSR_03_Gun_VoidDragon' },
-    { name:'熾焰星辰加農砲', style:'cannon', element:'fire',  effect:'pen',       spriteKey:'SSR_03_Gun_VoidDragon' },
+    { name:'熾焰星辰加農砲', style:'cannon', element:'fire',  effect:'pen',       spriteKey:'SSR_08_Gun_SolarCannon' },
     { name:'熾天使符文雙匕', style:'dagger', element:'light', effect:'crit',      spriteKey:'SSR_04_Daggers_SeraphRune_PixelFix' },
+    { name:'星影雙刃匕',     style:'dagger', element:'dark',  effect:'crit',      spriteKey:'SSR_06_Daggers_StarShadow' },
     { name:'日輪炎刀',       style:'sword',  element:'fire',  effect:'lifesteal', spriteKey:'SSR_05_Katana_SolarFlame' },
     { name:'紅蓮太刀',       style:'sword',  element:'fire',  effect:'lifesteal', spriteKey:'W10_Katana_CrimsonGuren' }
   ]
@@ -2780,6 +3108,7 @@ function createDefaultSave(username = '冒險者', pin = '1234', gender = 'male'
     },
     stats: { quizCorrect: 0, quizTotal: 0, battlesWon: 0 },
     recentQuestions: [],
+    dailyQuizLog: { date: '', seen: {}, bag: {} },
     customQuestionBanks: {},
     customPlugins: []
   };
@@ -2836,7 +3165,14 @@ function migrateSave(raw) {
       };
     })(),
     stats: { ...base.stats, ...(raw.stats || {}) },
-    recentQuestions: Array.isArray(raw.recentQuestions) ? raw.recentQuestions.slice(-120) : [],
+    recentQuestions: Array.isArray(raw.recentQuestions) ? raw.recentQuestions.slice(-200) : [],
+    dailyQuizLog: (raw.dailyQuizLog && typeof raw.dailyQuizLog === 'object')
+      ? {
+          date: typeof raw.dailyQuizLog.date === 'string' ? raw.dailyQuizLog.date : '',
+          seen: (raw.dailyQuizLog.seen && typeof raw.dailyQuizLog.seen === 'object') ? { ...raw.dailyQuizLog.seen } : {},
+          bag:  (raw.dailyQuizLog.bag && typeof raw.dailyQuizLog.bag === 'object') ? { ...raw.dailyQuizLog.bag } : {}
+        }
+      : { date: '', seen: {}, bag: {} },
     customQuestionBanks: (raw.customQuestionBanks && typeof raw.customQuestionBanks === 'object') ? raw.customQuestionBanks : {},
     customPlugins: Array.isArray(raw.customPlugins) ? raw.customPlugins : []
   };
@@ -2901,10 +3237,14 @@ function loadAllLocalAccounts() {
   try { return JSON.parse(raw) || {}; } catch { return {}; }
 }
 function saveAccountLocal(saveObj) {
+  if (!saveObj || saveObj._isGuestPlaceholder) return;
+  const uname = saveObj.account && saveObj.account.username ? String(saveObj.account.username).trim() : '';
+  if (!uname) return;
   const all = loadAllLocalAccounts();
-  all[saveObj.account.username.toLowerCase()] = saveObj;
+  const key = uname.toLowerCase();
+  all[key] = saveObj;
   safeSetLS(STORAGE_KEY, JSON.stringify(all));
-  safeSetLS(ACTIVE_KEY, saveObj.account.username.toLowerCase());
+  safeSetLS(ACTIVE_KEY, key);
 }
 
 /* ============================================================
@@ -3111,11 +3451,11 @@ const SaveSystem = {
 };
 
 function persist(skipCloud = false) {
-  if (!G) return;
+  if (!G || G._isGuestPlaceholder) return;
   saveAccountLocal(G);
   updateTopHud();
   if (!skipCloud) {
-    if($('btnAccount').querySelector('span')) $('btnAccount').querySelector('span').textContent = '同步中...';
+    if($('btnAccount') && $('btnAccount').querySelector('span')) $('btnAccount').querySelector('span').textContent = '同步中...';
     SaveSystem.scheduleAutoSync();
   }
 }

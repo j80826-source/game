@@ -21,6 +21,11 @@
       "file": "./data/questions/8-2.json"
     },
     {
+      "code": "8-2-math",
+      "label": "國二下數學（等差數列與級數）",
+      "file": "./data/questions/8-2-math.json"
+    },
+    {
       "code": "9-1",
       "label": "國三上（理化・地科）",
       "file": "./data/questions/9-1.json"

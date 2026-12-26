@@ -249,7 +249,7 @@
       const validIds = new Set(pool.map(c => c.id));
       if (Array.isArray(G.companions)) G.companions = G.companions.filter(id => validIds.has(id));
       if (Array.isArray(G.activeCompanions)) G.activeCompanions = G.activeCompanions.filter(id => validIds.has(id));
-      if (typeof saveAccountLocal === 'function') saveAccountLocal(G);
+      if (typeof saveAccountLocal === 'function' && !G._isGuestPlaceholder) saveAccountLocal(G);
     }
 
     console.log(`🧹 [FRLGCompSprites] 已移除 ${removedCompanions.length} 隻無圖檔隨從（保留 ${pool.length} 隻）：`, removedCompanions);

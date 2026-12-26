@@ -188,6 +188,94 @@ const RECIPES_CATALOG = [
     ingredients: { starMilk: 2, frostBerry: 1, honey: 1, sugarcane: 1 },
     effectText: '5 場戰鬥：經驗值 +25% ＋ 開場回復 20% MP',
     mealBuff: { expPct: 25, startMpPct: 0.20 }
+  },
+
+  // === 擴充戰鬥消耗品（#15～#21：原版強化與全新戰鬥機制） ===
+  {
+    id: 'bread_honey_herb', name: '蜜晶香草餐包', icon: '🥐', mode: 'battle', rarity: '精良',
+    ingredients: { wheat: 2, herb: 1, honey: 1 },
+    effectText: '回復 45% HP ＋ 3 回合再生 8% HP ＋ 解除中毒',
+    effect: { hpPct: 0.45, regenTurns: 3, regenPct: 0.08, curePoison: true }
+  },
+  {
+    id: 'omelet_truffle', name: '松露厚蛋捲', icon: '🥚', mode: 'battle', rarity: '稀有',
+    ingredients: { egg: 2, milk: 1, truffle: 1 },
+    effectText: '回復 55% HP ＋ 40% MP ＋ 3 回合回魔 6% MP',
+    effect: { hpPct: 0.55, mpPct: 0.40, mpRegenTurns: 3 }
+  },
+  {
+    id: 'soup_fire_cream', name: '火焰辣椒奶油濃湯', icon: '🌶️', mode: 'battle', rarity: '精良',
+    ingredients: { firePepper: 2, milk: 1, egg: 1 },
+    effectText: '回復 25% HP ＋ 攻擊 +25% & 吸血 15%（3回合）',
+    effect: { hpPct: 0.25, atkTurns: 3, lifestealTurns: 3 }
+  },
+  {
+    id: 'soda_frost_mint', name: '冰霜薄荷蘇打', icon: '🧊', mode: 'battle', rarity: '精良',
+    ingredients: { frostBerry: 1, herb: 2, sugarcane: 1 },
+    effectText: '回復 35% MP ＋ 解除混亂／麻痺 ＋ 3 回合免疫混亂',
+    effect: { mpPct: 0.35, cureConfuse: true, cureParalyze: true, immConfuseTurns: 3 }
+  },
+  {
+    id: 'pudding_honey', name: '焦糖蜜晶布丁', icon: '🍮', mode: 'battle', rarity: '稀有',
+    ingredients: { egg: 2, milk: 1, sugarcane: 1, honey: 1 },
+    effectText: '回復 40% HP ＋ 減傷護盾（2 回合受到傷害 -25%）',
+    effect: { hpPct: 0.40, shieldTurns: 2, shieldPct: 0.25 }
+  },
+  {
+    id: 'cake_star_layer', name: '星光蜂蜜千層蛋糕', icon: '🎂', mode: 'battle', rarity: '史詩',
+    ingredients: { starWheat: 2, starMilk: 2, egg: 3, honey: 2, truffle: 1, sugarcane: 2 },
+    effectText: '回復 65% HP ＋ 50% MP ＋ 下次攻擊必爆 ＋ 爆擊 +15%（3回合）',
+    effect: { hpPct: 0.65, mpPct: 0.50, guaranteeCrit: true, critTurns: 3 }
+  },
+  {
+    id: 'elixir_star_soup', name: '星塵靈泉聖湯', icon: '🥣', mode: 'battle', rarity: '傳說',
+    ingredients: { starMilk: 1, truffle: 2, starWheat: 1, herb: 1 },
+    effectText: '回 100% HP ＋ 80% MP ＋ 解全異常 ＋ 2 回合減傷 20% & 全異常免疫',
+    effect: { hpPct: 1.0, mpPct: 0.80, cureAll: true, shieldTurns: 2, shieldPct: 0.20, immAllTurns: 2 }
+  },
+
+  // === 擴充地圖戰前餐 Buff（#22～#28：不可疊加，吃新的覆蓋舊的） ===
+  {
+    id: 'drink_mint_honey', name: '清爽薄荷蜂蜜飲', icon: '🍹', mode: 'meal', rarity: '精良', battles: 3,
+    ingredients: { herb: 2, honey: 1, sugarcane: 1 },
+    effectText: '3 場戰鬥：免疫混亂狀態 ＋ 開場回復 10% HP',
+    mealBuff: { immuneConfuse: true, startHpPct: 0.10 }
+  },
+  {
+    id: 'porridge_herb_milk', name: '香草牛奶燕麥粥', icon: '🍚', mode: 'meal', rarity: '普通', battles: 4,
+    ingredients: { wheat: 2, milk: 1, herb: 1 },
+    effectText: '4 場戰鬥：每回合自動再生 4% HP',
+    mealBuff: { regenPct: 0.04 }
+  },
+  {
+    id: 'sandwich_fire', name: '烈焰鬆餅三明治', icon: '🍔', mode: 'meal', rarity: '稀有', battles: 4,
+    ingredients: { firePepper: 2, wheat: 2, egg: 1, honey: 1 },
+    effectText: '4 場戰鬥：攻擊 +20% ＋ 弱點屬性傷害額外 +15%',
+    mealBuff: { atkPct: 20, weakDmgPct: 15 }
+  },
+  {
+    id: 'tart_frost_cheese', name: '冰莓乳酪塔', icon: '🧁', mode: 'meal', rarity: '稀有', battles: 4,
+    ingredients: { frostBerry: 2, milk: 2, wheat: 1, sugarcane: 1 },
+    effectText: '4 場戰鬥：免疫麻痺與混亂 ＋ 防禦 +20%',
+    mealBuff: { immuneParalyze: true, immuneConfuse: true, defPct: 20 }
+  },
+  {
+    id: 'quiche_truffle', name: '松露奶油鹹派', icon: '🥟', mode: 'meal', rarity: '史詩', battles: 4,
+    ingredients: { truffle: 2, egg: 2, milk: 1, wheat: 1 },
+    effectText: '4 場戰鬥：受到傷害 -12% ＋ 反彈 15% 傷害給敵人',
+    mealBuff: { dmgReducePct: 12, thornsPct: 15 }
+  },
+  {
+    id: 'toast_star_herb', name: '星辰香草烤麵包', icon: '🥖', mode: 'meal', rarity: '史詩', battles: 5,
+    ingredients: { starWheat: 2, herb: 2, honey: 1 },
+    effectText: '5 場戰鬥：弱點震懾機率 25%→40% ＋ 金幣 +20% ＋ 收集物額外掉落率 +15%',
+    mealBuff: { weakStunBonus: 0.15, goldPct: 20, collectibleBonusPct: 15 }
+  },
+  {
+    id: 'banquet_moon_star', name: '月光星塵皇家全餐', icon: '👑', mode: 'meal', rarity: '傳說', battles: 6,
+    ingredients: { starWheat: 2, starMilk: 2, truffle: 1, honey: 1, frostBerry: 1, firePepper: 1 },
+    effectText: '6 場戰鬥：攻/防 +20%、爆擊 +15%、經驗/金幣 +25%、全異常免疫 & 減傷 10%',
+    mealBuff: { atkPct: 20, defPct: 20, critAdd: 0.15, expPct: 25, goldPct: 25, dmgReducePct: 10, immunePoison: true, immuneParalyze: true, immuneConfuse: true }
   }
 ];
 const RECIPE_BY_ID = Object.fromEntries(RECIPES_CATALOG.map(r => [r.id, r]));
@@ -1062,12 +1150,13 @@ function drawHomesteadPastureArea(c, tick) {
       px(c, p - 2, py0 + ph - 6, 5, 10, '#9c683d');
     }
   }
-  px(c, px0 + 28, py0 - 18, 180, 18, 'rgba(30, 20, 12, 0.9)');
+  // 牧場告示牌改置於圍欄頂緣內側（避免壓在上方石板路上，主角與隨從絕不會踩到字幕）
+  px(c, px0 + 28, py0 - 1, 180, 17, 'rgba(30, 20, 12, 0.92)');
   c.strokeStyle = readyCnt > 0 ? '#7ef2c8' : '#e5b24c'; c.lineWidth = 1.2;
-  c.strokeRect(px0 + 28, py0 - 18, 180, 18);
+  c.strokeRect(px0 + 28, py0 - 1, 180, 17);
   c.font = 'bold 10.5px sans-serif'; c.textAlign = 'center';
   c.fillStyle = readyCnt > 0 ? '#a8ffd6' : '#ffe9a8';
-  c.fillText(`🐾 奇幻牧場 (${animals.length}/${PASTURE_MAX_ANIMALS}${readyCnt > 0 ? `｜可採 ${readyCnt}!` : ''})`, px0 + 118, py0 - 5);
+  c.fillText(`🐾 奇幻牧場 (${animals.length}/${PASTURE_MAX_ANIMALS}${readyCnt > 0 ? `｜可採 ${readyCnt}!` : ''})`, px0 + 118, py0 + 11);
 }
 
 /** 室內固定床鋪（免費回滿 HP/MP） */
@@ -1320,6 +1409,144 @@ function updateHomesteadActor(isInterior) {
   }
 }
 
+function drawHomesteadGroundAndRoads(c) {
+  // 1. 層次草地底色與自然像素草叢／野花點綴
+  px(c, 0, 0, HS_W, HS_H, '#5f9446');
+  // 柔和深淺草坪帶（營造日照起伏感）
+  for (let gy = 0; gy < HS_H; gy += 36) {
+    if ((gy / 36) % 2 === 0) px(c, 0, gy, HS_W, 18, 'rgba(130, 190, 92, 0.14)');
+  }
+  for (let gx = 10; gx < HS_W; gx += 28) {
+    for (let gy = 8; gy < HS_H; gy += 24) {
+      const h = ((gx * 73 + gy * 139) >>> 0) % 17;
+      const ox = (h * 5) % 14;
+      const oy = (h * 9) % 12;
+      if (h < 5) {
+        px(c, gx + ox, gy + oy, 3, 2, '#73ad55');
+        px(c, gx + ox + 2, gy + oy + 1, 2, 2, '#84bf63');
+      } else if (h < 9) {
+        px(c, gx + ox, gy + oy, 4, 2, '#4d7e36');
+        px(c, gx + ox + 1, gy + oy - 1, 2, 1, '#68a34c');
+      } else if (h === 12) {
+        // 小白花
+        px(c, gx + ox, gy + oy, 2, 2, '#fffbe6');
+        px(c, gx + ox + 1, gy + oy + 1, 1, 1, '#ffd95e');
+      } else if (h === 15) {
+        // 小黃花／藍花
+        px(c, gx + ox, gy + oy, 2, 2, ((gx + gy) % 2 === 0) ? '#ffe066' : '#a8d8ff');
+      }
+    }
+  }
+
+  // 輔助：繪製單塊立體石板磚（深縫邊框＋本體＋左上亮邊＋右下暗面＋風化裂紋）
+  const drawFlagstone = (x, y, w, h, seed) => {
+    const shade = seed % 3;
+    const base = shade === 0 ? '#d8c7a8' : shade === 1 ? '#cdb998' : '#e0d2b6';
+    const hi   = shade === 0 ? '#eee2c9' : shade === 1 ? '#e3d3b6' : '#f2e8d4';
+    const sh   = '#9c8664';
+    // 磚縫底影
+    px(c, x - 1, y - 1, w + 2, h + 2, '#7a6445');
+    // 磚體
+    px(c, x, y, w, h, base);
+    // 左上受光切邊
+    px(c, x, y, w - 1, 2, hi);
+    px(c, x, y, 2, h - 1, hi);
+    // 右下背光面
+    px(c, x + 1, y + h - 2, w - 1, 2, sh);
+    px(c, x + w - 2, y + 1, 2, h - 1, sh);
+    // 偶發小裂紋／斑點
+    if (seed % 5 === 0 && w >= 12) {
+      px(c, x + Math.floor(w * 0.45), y + 2, 1, Math.min(4, h - 4), '#947e5d');
+    }
+    if (seed % 7 === 0) {
+      px(c, x + 2, y + h - 3, 2, 2, '#5a8f43'); // 磚角小青苔
+    }
+  };
+
+  // 2. 主幹道土路基底（連接家門、農田、牧場與東側城鎮出口）
+  const rx0 = 128, ry0 = 180, rw = 512, rh = 34;
+  // 草皮壓邊陰影
+  px(c, rx0 - 2, ry0 - 3, rw + 2, 3, '#487633');
+  px(c, rx0 - 2, ry0 + rh, rw + 2, 3, '#487633');
+  px(c, rx0 - 3, ry0 - 1, 3, rh + 2, '#487633');
+  // 暖褐土路邊緣與夯實土底
+  px(c, rx0, ry0, rw, rh, '#8c704c');
+  px(c, rx0 + 1, ry0 + 2, rw - 1, rh - 4, '#b89a6f');
+  px(c, rx0 + 1, ry0 + 6, rw - 1, rh - 12, '#c5a97f');
+
+  // 房屋門前小石板廣場（銜接小屋大門與主路）
+  px(c, 134, 204, 68, 22, '#487633');
+  px(c, 136, 202, 64, 22, '#8c704c');
+  px(c, 138, 204, 60, 18, '#b89a6f');
+
+  // 農田與牧場入口小岔路（南北兩側自然延伸）
+  px(c, 440, 174, 42, 10, '#8c704c');
+  px(c, 442, 176, 38, 8, '#b89a6f');
+  px(c, 440, 210, 42, 10, '#8c704c');
+  px(c, 442, 210, 38, 8, '#b89a6f');
+
+  // 3. 路面不規則交錯邊石（軟化直邊）
+  for (let ex = rx0 + 4; ex < HS_W - 6; ex += 14) {
+    const jTop = ((ex * 19) % 5) === 0 ? 1 : 0;
+    const jBot = ((ex * 31) % 5) === 0 ? 1 : 0;
+    px(c, ex, ry0 - 1 - jTop, 8, 3, '#a69170');
+    px(c, ex + 1, ry0 - 1 - jTop, 5, 1, '#d6c6aa');
+    px(c, ex + 4, ry0 + rh - 2 + jBot, 8, 3, '#9a8463');
+    px(c, ex + 5, ry0 + rh - 2 + jBot, 5, 1, '#cbb99a');
+  }
+
+  // 4. 兩排錯縫精細石板鋪面
+  let sIdx = 1;
+  for (let sx = 136; sx < 596; ) {
+    const w1 = 15 + ((sIdx * 7) % 9);
+    const yOff1 = (sIdx % 3) - 1;
+    drawFlagstone(sx, ry0 + 5 + yOff1, w1, 10, sIdx * 3);
+    sx += w1 + 4;
+    sIdx++;
+  }
+  sIdx = 11;
+  for (let sx = 144; sx < 596; ) {
+    const w2 = 14 + ((sIdx * 11) % 10);
+    const yOff2 = (sIdx % 3) - 1;
+    drawFlagstone(sx, ry0 + 19 + yOff2, w2, 10, sIdx * 5);
+    sx += w2 + 4;
+    sIdx++;
+  }
+  // 門前廣場石板
+  drawFlagstone(142, 206, 16, 11, 41);
+  drawFlagstone(162, 206, 18, 11, 43);
+  drawFlagstone(184, 206, 12, 11, 47);
+  // 農田／牧場岔路踏石
+  drawFlagstone(444, 176, 14, 7, 53);
+  drawFlagstone(462, 176, 14, 7, 59);
+  drawFlagstone(444, 211, 14, 7, 61);
+  drawFlagstone(462, 211, 14, 7, 67);
+
+  // 5. 碎石粒與草地轉角野花
+  for (let px0 = 132; px0 < 598; px0 += 17) {
+    const seed = ((px0 * 29) % 11);
+    px(c, px0, ry0 + 3 + (seed % 4), 2, 2, '#e3d5bc');
+    px(c, px0 + 6, ry0 + 28 - (seed % 5), 2, 2, '#8a7250');
+    if (seed === 3) px(c, px0 + 3, ry0 + 16, 2, 1, '#f2e6cf');
+  }
+  // 路旁小叢草與點綴野花（不擋路線）
+  [[214, 219], [268, 174], [312, 220], [520, 175], [526, 219], [238, 174]].forEach(([fx, fy], i) => {
+    px(c, fx, fy, 4, 2, '#426e2d');
+    px(c, fx + 1, fy - 1, 2, 2, '#78b856');
+    px(c, fx + 2, fy - 2, 2, 2, i % 2 === 0 ? '#ffe066' : '#ffb3c6');
+  });
+
+  // 6. 往東返回城鎮地標（木框路牌石門檻）
+  px(c, 596, 179, 42, 36, '#487633');
+  px(c, 598, 181, 38, 32, '#8a6226');
+  px(c, 600, 183, 34, 28, '#cf9c42');
+  px(c, 600, 183, 34, 3, '#f0cc75');
+  px(c, 600, 208, 34, 3, '#a67428');
+  c.font = 'bold 10px sans-serif'; c.textAlign = 'center'; c.fillStyle = '#24160b';
+  c.fillText('▶', 617, 195);
+  c.fillText('城鎮', 617, 206);
+}
+
 function renderHomestead() {
   if (!HS || typeof ctx === 'undefined') return;
   updateHomesteadActor(false);
@@ -1336,46 +1563,46 @@ function renderHomestead() {
   ctx.translate(rc.offsetX, rc.offsetY);
   ctx.imageSmoothingEnabled = false;
 
-  // 草地底色與細緻像素草紋
-  px(ctx, 0, 0, HS_W, HS_H, '#5f9446');
-  for (let gx = 16; gx < HS_W; gx += 34) {
-    for (let gy = 14; gy < HS_H; gy += 30) {
-      px(ctx, gx, gy, 4, 2, '#73ab57');
-      px(ctx, gx + 12, gy + 14, 3, 2, '#4f7f38');
-    }
-  }
-  // 石板小路（連接東側城鎮出口、家門、農田與牧場）
-  px(ctx, 148, 182, 492, 28, '#c2ad8a');
-  px(ctx, 148, 182, 492, 3, '#a69170');
-  px(ctx, 148, 207, 492, 3, '#9c8664');
-  for (let sx = 158; sx < 630; sx += 26) px(ctx, sx, 190 + (sx % 3), 18, 10, '#d1be9c');
-  // 往東返回城鎮地標
-  px(ctx, 598, 178, 38, 36, '#c7963e');
-  ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#24160b';
-  ctx.fillText('▶', 618, 194);
-  ctx.fillText('城鎮', 618, 206);
+  // 細緻草地與精細石板道路（連接東側城鎮出口、家門、農田與牧場）
+  drawHomesteadGroundAndRoads(ctx);
 
-  // 農田與牧場預留區
+  // 農田與牧場區域
   drawHomesteadFarmArea(ctx, HS.tick);
   drawHomesteadPastureArea(ctx, HS.tick);
 
-  // 裝飾樹木（邊界）
+  // 裝飾大樹（套用大地圖立體樹建模並適度放大比例 1.18×～1.36×）
   const trees = [
-    [32, 36], [82, 24], [250, 32], [298, 40], [608, 40],
-    [32, 278], [76, 322], [174, 330], [274, 320], [608, 314]
+    { x: 32,  y: 54,  s: 1.22, b: 'forest' },
+    { x: 84,  y: 48,  s: 1.18, b: 'plain'  },
+    { x: 250, y: 50,  s: 1.20, b: 'plain'  },
+    { x: 300, y: 58,  s: 1.28, b: 'forest' },
+    { x: 608, y: 60,  s: 1.28, b: 'plain'  },
+    { x: 32,  y: 274, s: 1.32, b: 'plain'  },
+    { x: 76,  y: 324, s: 1.36, b: 'forest' },
+    { x: 174, y: 334, s: 1.26, b: 'plain'  },
+    { x: 274, y: 326, s: 1.34, b: 'forest' },
+    { x: 608, y: 318, s: 1.32, b: 'forest' }
   ];
-  // Y 排序圖層：房屋、樹、隨從、主角
+  // Y 排序圖層：房屋、大地圖大樹、隨從、主角
   const drawList = [];
   drawList.push({ y: 204, fn: () => drawHomesteadHouseExterior(ctx, 78, 76, HS.tick) });
-  trees.forEach(([tx, ty]) => {
+  trees.forEach(({ x: tx, y: ty, s, b }) => {
     drawList.push({
-      y: ty + 18,
+      y: ty + 6,
       fn: () => {
-        cFillEllipse(ctx, tx, ty + 16, 18, 7, 'rgba(18,30,14,0.34)');
-        px(ctx, tx - 5, ty, 10, 16, '#5c3c24');
-        px(ctx, tx - 18, ty - 22, 36, 26, '#276131');
-        px(ctx, tx - 14, ty - 28, 28, 20, '#3a8742');
-        px(ctx, tx - 8, ty - 25, 14, 9, '#62bd5b');
+        if (typeof drawDetailedTreeOrProp === 'function') {
+          ctx.save();
+          ctx.translate(tx, ty);
+          ctx.scale(s, s);
+          drawDetailedTreeOrProp(ctx, 0, 0, b);
+          ctx.restore();
+        } else {
+          cFillEllipse(ctx, tx, ty + 4, 22 * s, 8 * s, 'rgba(18,30,14,0.34)');
+          px(ctx, tx - 6, ty - 12, 12, 18, '#5c3c24');
+          px(ctx, tx - 22, ty - 38, 44, 30, '#276131');
+          px(ctx, tx - 17, ty - 45, 34, 24, '#3a8742');
+          px(ctx, tx - 10, ty - 42, 16, 10, '#62bd5b');
+        }
       }
     });
   });
@@ -1743,6 +1970,609 @@ function openKitchenModal(tab = 'battle') {
   `);
 }
 
+const COOK_ANIM_STYLE = {
+  // 翻炒／煎烤（平底鍋大火翻炒）
+  omelet_fluffy: 'stir',
+  omelet_truffle: 'stir',
+  pancake_butter: 'stir',
+  french_toast: 'stir',
+  pasta_truffle: 'stir',
+  skewer_fire: 'stir',
+  sandwich_fire: 'stir',
+  // 烤箱烘焙（磚窯木門烤箱）
+  bread_wheat: 'bake',
+  bread_honey_herb: 'bake',
+  cake_honey: 'bake',
+  cake_star_layer: 'bake',
+  toast_herb: 'bake',
+  toast_star_herb: 'bake',
+  pie_frost: 'bake',
+  tart_frost_cheese: 'bake',
+  quiche_truffle: 'bake',
+  feast_star: 'bake',
+  banquet_moon_star: 'bake',
+  // 湯鍋燉煮（冒泡陶鍋＋木勺攪拌）
+  soup_truffle: 'simmer',
+  soup_fire_cream: 'simmer',
+  elixir_star_soup: 'simmer',
+  porridge_herb_milk: 'simmer',
+  pudding_honey: 'simmer',
+  // 沖泡／冰鎮（茶壺注茶／冰鎮搖杯）
+  tea_herb: 'tea',
+  shake_frost: 'chill',
+  soda_frost_mint: 'chill',
+  drink_mint_honey: 'chill',
+  sundae_star: 'chill'
+};
+
+function getRecipeCookStyle(recipeId) {
+  return COOK_ANIM_STYLE[recipeId] || 'simmer';
+}
+
+function getCookPalette(recipe) {
+  const ing = (recipe && recipe.ingredients) || {};
+  const colors = [];
+  if (ing.firePepper) colors.push('#ff5a36', '#ff9b42');
+  if (ing.frostBerry) colors.push('#7ce0ff', '#a29bfe');
+  if (ing.herb) colors.push('#68db7a', '#b6f59e');
+  if (ing.truffle) colors.push('#8f5f3c', '#d4a679');
+  if (ing.honey) colors.push('#ffcf3f', '#fff0a6');
+  if (ing.starWheat || ing.starMilk) colors.push('#ffe875', '#a6d8ff');
+  if (ing.egg) colors.push('#ffe066', '#fff7d6');
+  if (ing.milk) colors.push('#fff8eb', '#e8dfd1');
+  if (ing.wheat) colors.push('#e0ad58', '#f5d48a');
+  if (ing.sugarcane) colors.push('#d4f2b8', '#f5fff0');
+  if (colors.length < 3) colors.push('#ffd166', '#fff3cc', '#ff8c42');
+  return colors;
+}
+
+function getCookPhaseText(style, p) {
+  if (style === 'bake') {
+    if (p < 0.24) return '放入磚窯烤箱中…';
+    if (p < 0.78) return '金黃膨脹烘焙中！';
+    return '叮！香噴噴出爐！';
+  }
+  if (style === 'stir') {
+    if (p < 0.35) return '熱鍋下料、大火快炒…';
+    if (p < 0.80) return '俐落翻鍋！香氣四溢！';
+    return '完美起鍋！';
+  }
+  if (style === 'tea') {
+    if (p < 0.35) return '溫壺注水、舒展香草…';
+    if (p < 0.80) return '清香緩緩注杯中！';
+    return '花草茶沖泡完成！';
+  }
+  if (style === 'chill') {
+    if (p < 0.35) return '加入碎冰與果露…';
+    if (p < 0.80) return '冰鎮搖勻、星光起泡！';
+    return '清涼特調完成！';
+  }
+  if (p < 0.35) return '慢火加熱、拌入食材…';
+  if (p < 0.80) return '咕嚕咕嚕熬煮入味！';
+  return '濃郁佳餚完成！';
+}
+
+function drawCookSparkle(ctx, x, y, r, color) {
+  ctx.save();
+  ctx.fillStyle = color;
+  ctx.translate(x, y);
+  ctx.beginPath();
+  ctx.moveTo(0, -r);
+  ctx.lineTo(r * 0.28, -r * 0.28);
+  ctx.lineTo(r, 0);
+  ctx.lineTo(r * 0.28, r * 0.28);
+  ctx.lineTo(0, r);
+  ctx.lineTo(-r * 0.28, r * 0.28);
+  ctx.lineTo(-r, 0);
+  ctx.lineTo(-r * 0.28, -r * 0.28);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawCookScene(ctx, W, H, p, elapsed, style, palette, isGreat) {
+  // 1. Cozy kitchen wall & wooden counter
+  const bg = ctx.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, '#2b1b13');
+  bg.addColorStop(0.75, '#42291c');
+  bg.addColorStop(1, '#261710');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  // Subtle tile backsplash
+  ctx.fillStyle = 'rgba(255, 224, 178, 0.04)';
+  for (let ty = 22; ty < 138; ty += 22) {
+    const off = ((ty / 22) % 2) * 18;
+    for (let tx = -18 + off; tx < W + 18; tx += 36) {
+      ctx.fillRect(tx, ty, 33, 19);
+    }
+  }
+
+  // Warm ambient glow behind appliance
+  const glowR = 95 + Math.sin(elapsed * 8) * 8;
+  const gCol = style === 'chill' ? 'rgba(110, 210, 255, 0.24)'
+    : style === 'tea' ? 'rgba(115, 235, 165, 0.22)'
+    : 'rgba(255, 170, 72, 0.28)';
+  const rad = ctx.createRadialGradient(160, 108, 12, 160, 108, glowR);
+  rad.addColorStop(0, gCol);
+  rad.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = rad;
+  ctx.fillRect(0, 0, W, H);
+
+  // Wooden counter
+  ctx.fillStyle = '#7a4f2d';
+  ctx.fillRect(0, 146, W, 8);
+  ctx.fillStyle = '#52331b';
+  ctx.fillRect(0, 154, W, 36);
+  ctx.fillStyle = 'rgba(255,230,180,0.16)';
+  ctx.fillRect(0, 146, W, 2);
+
+  // 2. Method-specific cooking animation
+  if (style === 'stir') {
+    // Brick stove base
+    ctx.fillStyle = '#382a26';
+    ctx.fillRect(102, 134, 116, 16);
+    ctx.fillStyle = '#59423a';
+    ctx.fillRect(108, 130, 104, 6);
+    // Animated flames
+    for (let i = 0; i < 5; i++) {
+      const fx = 118 + i * 21;
+      const fh = 12 + Math.sin(elapsed * 22 + i * 1.4) * 5 + Math.sin(p * Math.PI) * 5;
+      ctx.fillStyle = '#ff5e1f';
+      ctx.beginPath();
+      ctx.moveTo(fx - 9, 132);
+      ctx.quadraticCurveTo(fx, 132 - fh * 1.35, fx + 9, 132);
+      ctx.fill();
+      ctx.fillStyle = '#ffd95e';
+      ctx.beginPath();
+      ctx.moveTo(fx - 5, 132);
+      ctx.quadraticCurveTo(fx, 132 - fh * 0.85, fx + 5, 132);
+      ctx.fill();
+    }
+
+    // Frying pan toss rhythm
+    const toss = (elapsed * 1.8) % 1;
+    const tossLift = toss < 0.45 ? Math.sin((toss / 0.45) * Math.PI) : 0;
+    const panX = 160 - tossLift * 5;
+    const panY = 116 - tossLift * 14;
+    const panRot = -tossLift * 0.24;
+
+    ctx.save();
+    ctx.translate(panX, panY);
+    ctx.rotate(panRot);
+    // Wooden handle
+    ctx.fillStyle = '#754624';
+    ctx.fillRect(-108, -6, 48, 9);
+    ctx.fillStyle = '#a36b3d';
+    ctx.fillRect(-106, -4, 42, 3);
+    ctx.fillStyle = '#3b3536';
+    ctx.fillRect(-62, -7, 16, 11);
+    // Pan body
+    ctx.fillStyle = '#262326';
+    ctx.beginPath();
+    ctx.moveTo(-50, -8);
+    ctx.lineTo(54, -8);
+    ctx.lineTo(44, 14);
+    ctx.lineTo(-42, 14);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#5c5559';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = '#474245';
+    ctx.fillRect(-46, -10, 96, 4);
+    ctx.restore();
+
+    // Tossed ingredients on parabolic arcs
+    for (let i = 0; i < 7; i++) {
+      const cyc = (elapsed * 1.8 + i * 0.085) % 1;
+      const u = Math.max(0, Math.min(1, (cyc - 0.08) / 0.72));
+      const arc = Math.sin(u * Math.PI);
+      const ix = 132 + i * 10 + Math.sin(elapsed * 4 + i * 1.9) * 14 * arc;
+      const iy = 104 - arc * (46 + (i % 3) * 16);
+      ctx.save();
+      ctx.translate(ix, iy);
+      ctx.rotate(elapsed * (3 + (i % 3)) + i);
+      ctx.fillStyle = palette[i % palette.length];
+      ctx.fillRect(-5, -5, 10, 10);
+      ctx.fillStyle = 'rgba(255,255,255,0.35)';
+      ctx.fillRect(-4, -4, 4, 3);
+      ctx.restore();
+    }
+
+    // Rising steam wisps
+    for (let i = 0; i < 4; i++) {
+      const sp = (elapsed * 0.9 + i * 0.25) % 1;
+      ctx.fillStyle = `rgba(255, 248, 232, ${(1 - sp) * 0.38})`;
+      ctx.beginPath();
+      ctx.arc(135 + i * 18 + Math.sin(elapsed * 3 + i) * 6, 90 - sp * 62, 6 + sp * 9, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (style === 'bake') {
+    // Chimney
+    ctx.fillStyle = '#5c3c2e';
+    ctx.fillRect(142, 6, 36, 34);
+    ctx.fillStyle = '#40281f';
+    ctx.fillRect(138, 12, 44, 6);
+
+    // Aroma steam from chimney
+    for (let i = 0; i < 3; i++) {
+      const sp = (elapsed * 0.75 + i * 0.33) % 1;
+      ctx.fillStyle = `rgba(255, 240, 210, ${(1 - sp) * 0.42})`;
+      ctx.beginPath();
+      ctx.arc(160 + Math.sin(elapsed * 3 + i) * 10, 10 - sp * 10, 7 + sp * 6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Brick oven body
+    ctx.fillStyle = '#6b4231';
+    ctx.fillRect(88, 36, 144, 114);
+    ctx.strokeStyle = '#3b2219';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(88, 36, 144, 114);
+
+    // Decorative bricks
+    ctx.fillStyle = '#85533e';
+    for (let by = 44; by < 142; by += 14) {
+      const off = ((by / 14) % 2) * 10;
+      for (let bx = 94 + off; bx < 224; bx += 22) {
+        if (bx > 110 && bx < 200 && by > 58 && by < 134) continue;
+        ctx.fillRect(bx, by, 18, 10);
+      }
+    }
+
+    // Oven inner cavity
+    const firePulse = 0.72 + Math.sin(elapsed * 10) * 0.22;
+    ctx.fillStyle = '#24120c';
+    ctx.beginPath();
+    ctx.moveTo(114, 138);
+    ctx.lineTo(114, 88);
+    ctx.arc(160, 88, 46, Math.PI, 0, false);
+    ctx.lineTo(206, 138);
+    ctx.closePath();
+    ctx.fill();
+
+    // Inner glow
+    const ig = ctx.createRadialGradient(160, 116, 8, 160, 110, 52);
+    ig.addColorStop(0, `rgba(255, 200, 80, ${0.85 * firePulse})`);
+    ig.addColorStop(0.6, `rgba(235, 95, 25, ${0.55 * firePulse})`);
+    ig.addColorStop(1, 'rgba(30, 10, 6, 0)');
+    ctx.fillStyle = ig;
+    ctx.fillRect(114, 46, 92, 92);
+
+    // Baking tray & puffing dough inside
+    const slideIn = p < 0.22 ? (1 - p / 0.22) : 0;
+    const puff = p < 0.22 ? 0 : Math.min(1, (p - 0.22) / 0.56);
+    const trayX = 160 + slideIn * 78;
+    const doughCol = p < 0.45 ? '#f5dfad' : (palette[0] || '#e39a3b');
+    ctx.fillStyle = '#474245';
+    ctx.fillRect(trayX - 28, 126, 56, 6);
+    ctx.fillStyle = doughCol;
+    ctx.beginPath();
+    ctx.ellipse(trayX, 122 - puff * 6, 22 + puff * 5, 10 + puff * 10, 0, Math.PI, 0, false);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,245,205,0.45)';
+    ctx.beginPath();
+    ctx.ellipse(trayX - 5, 117 - puff * 6, 9 + puff * 2, 3 + puff * 2, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Oven door open/close factor (0 = wide open, 1 = closed)
+    let doorClosed = 1;
+    if (p < 0.24) doorClosed = Math.max(0, (p - 0.14) / 0.10);
+    else if (p > 0.78) doorClosed = Math.max(0, 1 - (p - 0.78) / 0.12);
+
+    if (doorClosed > 0.04) {
+      ctx.save();
+      ctx.translate(114, 92);
+      ctx.scale(doorClosed, 1);
+      ctx.fillStyle = '#332d2b';
+      ctx.beginPath();
+      ctx.moveTo(0, 46);
+      ctx.lineTo(0, -4);
+      ctx.arc(46, -4, 46, Math.PI, 0, false);
+      ctx.lineTo(92, 46);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#735a42';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      // Glowing glass window
+      ctx.fillStyle = `rgba(255, 175, 55, ${0.72 * firePulse})`;
+      ctx.beginPath();
+      ctx.roundRect(22, 0, 48, 28, 8);
+      ctx.fill();
+      ctx.strokeStyle = '#5c4636';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      // Window bars
+      ctx.beginPath();
+      ctx.moveTo(46, 0); ctx.lineTo(46, 28);
+      ctx.stroke();
+      // Brass handle
+      ctx.fillStyle = '#e0b34c';
+      ctx.fillRect(78, 12, 8, 16);
+      ctx.restore();
+    }
+
+    // Small brass timer dial on right side of oven
+    ctx.fillStyle = '#2b1e16';
+    ctx.beginPath(); ctx.arc(217, 62, 10, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#e5b856'; ctx.lineWidth = 2; ctx.stroke();
+    const ang = -Math.PI / 2 + Math.min(1, p / 0.78) * Math.PI * 2;
+    ctx.strokeStyle = '#fff0b3'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(217, 62); ctx.lineTo(217 + Math.cos(ang) * 7, 62 + Math.sin(ang) * 7); ctx.stroke();
+
+    // Sunburst rays on "DING!"
+    if (p > 0.78) {
+      const rayA = Math.min(1, (p - 0.78) / 0.14);
+      ctx.save();
+      ctx.translate(160, 112);
+      for (let i = 0; i < 8; i++) {
+        const ra = (i / 8) * Math.PI * 2 + elapsed * 1.4;
+        ctx.strokeStyle = `rgba(255, 232, 120, ${rayA * 0.55})`;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(ra) * 28, Math.sin(ra) * 22);
+        ctx.lineTo(Math.cos(ra) * 62, Math.sin(ra) * 48);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  } else if (style === 'tea') {
+    // Teacup on right
+    const cupX = 200, cupY = 128;
+    ctx.fillStyle = '#f2e8d5';
+    ctx.beginPath();
+    ctx.ellipse(cupX, cupY + 18, 28, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fff7e8';
+    ctx.beginPath();
+    ctx.moveTo(cupX - 18, cupY - 8);
+    ctx.lineTo(cupX + 18, cupY - 8);
+    ctx.quadraticCurveTo(cupX + 16, cupY + 16, cupX, cupY + 17);
+    ctx.quadraticCurveTo(cupX - 16, cupY + 16, cupX - 18, cupY - 8);
+    ctx.fill();
+    ctx.strokeStyle = '#c9a97c'; ctx.lineWidth = 2; ctx.stroke();
+    // Handle
+    ctx.beginPath(); ctx.arc(cupX + 19, cupY + 3, 7, -Math.PI * 0.5, Math.PI * 0.5); ctx.stroke();
+    // Rising tea liquid inside cup
+    const fillPct = Math.min(1, p * 1.25);
+    ctx.fillStyle = palette[0] || '#58c97a';
+    ctx.beginPath();
+    ctx.ellipse(cupX, cupY - 7 + (1 - fillPct) * 8, 16, 4.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Tilting teapot pouring stream
+    const tilt = Math.min(0.68, Math.sin(Math.min(1, p) * Math.PI) * 0.85);
+    ctx.save();
+    ctx.translate(114, 72);
+    ctx.rotate(tilt);
+    ctx.fillStyle = '#3b8c6e';
+    ctx.beginPath(); ctx.ellipse(0, 0, 26, 20, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#8ef0c8'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = '#3b8c6e';
+    ctx.beginPath(); ctx.moveTo(22, -4); ctx.lineTo(40, -14); ctx.lineTo(38, -2); ctx.lineTo(24, 6); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#ffe285';
+    ctx.beginPath(); ctx.arc(0, -21, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+
+    // Pouring stream arc
+    if (p > 0.10 && p < 0.86) {
+      ctx.strokeStyle = palette[0] || '#7ef2a6';
+      ctx.lineWidth = 4 + Math.sin(elapsed * 18) * 1;
+      ctx.beginPath();
+      ctx.moveTo(150, 84);
+      ctx.quadraticCurveTo(188, 92, cupX - 1, cupY - 5);
+      ctx.stroke();
+    }
+
+    // Fragrant steam & floating leaves
+    for (let i = 0; i < 4; i++) {
+      const sp = (elapsed * 0.8 + i * 0.25) % 1;
+      ctx.fillStyle = `rgba(220, 255, 228, ${(1 - sp) * 0.48})`;
+      ctx.beginPath();
+      ctx.arc(cupX - 10 + i * 7 + Math.sin(elapsed * 4 + i) * 5, cupY - 14 - sp * 46, 4 + sp * 6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (style === 'chill') {
+    // Chilled shaker / sparkling goblet shaking vigorously
+    const shake = p < 0.8 ? Math.sin(elapsed * 34) * 5 : 0;
+    const bounce = p < 0.8 ? Math.abs(Math.sin(elapsed * 17)) * 8 : 0;
+    const gx = 160 + shake;
+    const gy = 104 - bounce;
+
+    // Frosty aura
+    ctx.strokeStyle = `rgba(140, 230, 255, ${0.4 + Math.sin(elapsed * 10) * 0.2})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(160, 102, 42 + Math.sin(elapsed * 9) * 5, 0, Math.PI * 2); ctx.stroke();
+
+    // Tall crystal glass / shaker
+    ctx.save();
+    ctx.translate(gx, gy);
+    ctx.rotate(shake * 0.025);
+    ctx.fillStyle = palette[0] || '#6fd8ff';
+    ctx.beginPath();
+    ctx.moveTo(-22, -26);
+    ctx.lineTo(22, -26);
+    ctx.lineTo(17, 36);
+    ctx.lineTo(-17, 36);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#e0f7ff';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    // Ice cubes bobbing inside
+    for (let i = 0; i < 3; i++) {
+      const ix = -8 + i * 8 + Math.sin(elapsed * 12 + i) * 2;
+      const iy = -10 + Math.cos(elapsed * 10 + i * 2) * 5;
+      ctx.fillStyle = 'rgba(235, 252, 255, 0.85)';
+      ctx.fillRect(ix - 5, iy - 5, 10, 10);
+    }
+
+    // Glass shine highlight
+    ctx.fillStyle = 'rgba(255,255,255,0.45)';
+    ctx.fillRect(-15, -22, 4, 52);
+    ctx.restore();
+
+    // Fizz & frost sparkles orbiting
+    for (let i = 0; i < 8; i++) {
+      const a = elapsed * 2.8 + (i / 8) * Math.PI * 2;
+      const r = 46 + Math.sin(elapsed * 5 + i) * 8;
+      drawCookSparkle(ctx, 160 + Math.cos(a) * r, 100 + Math.sin(a) * r * 0.65, 5 + (i % 2) * 2, i % 2 === 0 ? '#d8f8ff' : (palette[1] || '#ffe066'));
+    }
+  } else {
+    // 'simmer': Bubbling cast-iron soup pot + wooden ladle stirring
+    // Coals / embers below
+    for (let i = 0; i < 5; i++) {
+      const fx = 122 + i * 19;
+      const fh = 9 + Math.sin(elapsed * 18 + i * 1.7) * 4;
+      ctx.fillStyle = '#ff6524';
+      ctx.beginPath(); ctx.arc(fx, 144, fh, Math.PI, 0, false); ctx.fill();
+      ctx.fillStyle = '#ffe066';
+      ctx.beginPath(); ctx.arc(fx, 144, fh * 0.5, Math.PI, 0, false); ctx.fill();
+    }
+
+    // Stirring wooden ladle handle behind pot rim
+    const ladleAngle = elapsed * 3.8;
+    const lx = 160 + Math.cos(ladleAngle) * 26;
+    const ly = 86 + Math.sin(ladleAngle) * 6;
+    ctx.strokeStyle = '#a86b3a';
+    ctx.lineWidth = 6;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(lx, ly + 8);
+    ctx.lineTo(lx + 18, ly - 38);
+    ctx.stroke();
+
+    // Pot body
+    ctx.fillStyle = '#383034';
+    ctx.beginPath();
+    ctx.moveTo(106, 86);
+    ctx.lineTo(214, 86);
+    ctx.quadraticCurveTo(218, 140, 160, 142);
+    ctx.quadraticCurveTo(102, 140, 106, 86);
+    ctx.fill();
+    ctx.strokeStyle = '#6e6068';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+    // Side handles
+    ctx.strokeStyle = '#5c5058'; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.arc(104, 102, 8, Math.PI * 0.5, Math.PI * 1.5); ctx.stroke();
+    ctx.beginPath(); ctx.arc(216, 102, 8, -Math.PI * 0.5, Math.PI * 0.5); ctx.stroke();
+
+    // Simmering soup surface
+    ctx.fillStyle = palette[0] || '#e8a24a';
+    ctx.beginPath(); ctx.ellipse(160, 86, 52, 11, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.22)';
+    ctx.beginPath(); ctx.ellipse(148, 84, 24, 4, 0, 0, Math.PI * 2); ctx.fill();
+
+    // Popping bubbles
+    for (let i = 0; i < 6; i++) {
+      const bp = (elapsed * 1.4 + i * 0.17) % 1;
+      const bx = 126 + i * 14 + Math.sin(i * 2.1) * 5;
+      const by = 86 - bp * 12;
+      const br = 3 + Math.sin(bp * Math.PI) * 5;
+      ctx.fillStyle = `rgba(255, 246, 214, ${(1 - bp) * 0.72})`;
+      ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // Steam clouds
+    for (let i = 0; i < 5; i++) {
+      const sp = (elapsed * 0.75 + i * 0.2) % 1;
+      ctx.fillStyle = `rgba(255, 245, 228, ${(1 - sp) * 0.42})`;
+      ctx.beginPath();
+      ctx.arc(128 + i * 16 + Math.sin(elapsed * 3 + i) * 7, 74 - sp * 54, 7 + sp * 9, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // 3. Great success golden burst preview during final phase
+  if (isGreat && p > 0.72) {
+    const gp = (p - 0.72) / 0.28;
+    ctx.save();
+    ctx.strokeStyle = `rgba(255, 224, 102, ${(1 - gp) * 0.9})`;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(160, 102, 24 + gp * 92, 0, Math.PI * 2);
+    ctx.stroke();
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 + elapsed * 3;
+      drawCookSparkle(ctx, 160 + Math.cos(a) * (36 + gp * 55), 100 + Math.sin(a) * (28 + gp * 38), 8 + (1 - gp) * 4, '#ffe66d');
+    }
+    ctx.restore();
+  }
+}
+
+function playCookingAnimation(recipe, isGreat, onDone) {
+  stopHsModalRefresh();
+  _cookAnimState.cancelled = false;
+  const style = getRecipeCookStyle(recipe.id);
+  const palette = getCookPalette(recipe);
+  const titleMap = {
+    stir: '🍳 大火翻炒中…',
+    bake: '🔥 磚窯烤箱烘焙中…',
+    simmer: '🍲 慢火熬煮中…',
+    tea: '🍵 香氣沖泡中…',
+    chill: '🧊 冰鎮特調中…'
+  };
+  const durationMs = 2000;
+  let finished = false;
+  const finish = () => {
+    if (finished || _cookAnimState.cancelled) return;
+    finished = true;
+    if (_cookAnimState.raf) { cancelAnimationFrame(_cookAnimState.raf); _cookAnimState.raf = null; }
+    if (_cookAnimState.timer) { clearTimeout(_cookAnimState.timer); _cookAnimState.timer = null; }
+    onDone();
+  };
+
+  showModalHtml(`
+    <div style="text-align:center;padding:14px 10px;">
+      <div style="font-size:16px;font-weight:800;color:#ffe49e;margin-bottom:8px;">${titleMap[style] || titleMap.simmer}</div>
+      <div style="display:flex;justify-content:center;margin-bottom:8px;">
+        <canvas id="cookAnimCanvas" width="320" height="190" style="width:100%;max-width:340px;height:auto;aspect-ratio:320/190;border-radius:10px;border:2px solid #9c6d2c;box-shadow:0 6px 20px rgba(0,0,0,0.45);background:#24160e;"></canvas>
+      </div>
+      <div style="width:100%;max-width:340px;height:8px;margin:0 auto 6px;border-radius:999px;background:#1c120d;border:1px solid #825a28;overflow:hidden;">
+        <div id="cookAnimBar" style="width:0%;height:100%;background:linear-gradient(90deg,#e5b24c,#ffe878);transition:width 0.06s linear;"></div>
+      </div>
+      <div id="cookAnimSub" style="font-size:12px;color:#cbb18e;margin-bottom:10px;">${getCookPhaseText(style, 0)}</div>
+      <button type="button" class="dg-btn" id="btnSkipCookAnim" style="padding:4px 12px;font-size:11.5px;">⏭️ 跳過動畫</button>
+    </div>
+  `);
+
+  const skipBtn = $('btnSkipCookAnim');
+  if (skipBtn) skipBtn.onclick = finish;
+
+  const cvs = $('cookAnimCanvas');
+  const ctx = cvs ? cvs.getContext('2d') : null;
+  const bar = $('cookAnimBar');
+  const sub = $('cookAnimSub');
+  const start = performance.now();
+  let dingPlayed = false;
+
+  const tick = (now) => {
+    if (finished || _cookAnimState.cancelled) return;
+    const elapsedMs = now - start;
+    const p = Math.min(1, elapsedMs / durationMs);
+    if (ctx) drawCookScene(ctx, cvs.width, cvs.height, p, elapsedMs / 1000, style, palette, isGreat);
+    if (bar) bar.style.width = `${Math.round(p * 100)}%`;
+    if (sub) sub.textContent = getCookPhaseText(style, p);
+    if (!dingPlayed && p >= 0.78) {
+      dingPlayed = true;
+      if (typeof AudioSys !== 'undefined' && AudioSys.tone) {
+        AudioSys.tone(style === 'bake' ? 1046 : 784, 0.14, 'triangle', 0.07);
+        if (isGreat) AudioSys.tone(1318, 0.18, 'triangle', 0.08, 0.09);
+      }
+    }
+    if (p < 1) {
+      _cookAnimState.raf = requestAnimationFrame(tick);
+    } else {
+      _cookAnimState.timer = setTimeout(finish, 180);
+    }
+  };
+  _cookAnimState.raf = requestAnimationFrame(tick);
+}
+
 function cookRecipe(recipeId, returnTab = 'battle') {
   const hs = ensureHomesteadState();
   const r = RECIPE_BY_ID[recipeId];
@@ -1762,24 +2592,17 @@ function cookRecipe(recipeId, returnTab = 'battle') {
   if (typeof AudioSys !== 'undefined') AudioSys.sfxClick();
   if (typeof persist === 'function') persist();
 
-  // 烹飪短演出 → 料理出爐回饋卡片！
-  showModalHtml(`
-    <div style="text-align:center;padding:24px 12px;">
-      <div style="font-size:44px;margin-bottom:8px;">🍳🔥</div>
-      <div style="font-size:15px;font-weight:700;color:#ffe49e;">灶火翻炒烘焙中…</div>
-      <div style="font-size:12px;color:#cbb18e;margin-top:4px;">香氣正飄散整間小屋！</div>
-    </div>
-  `);
-  setTimeout(() => {
+  // 播放專屬料理動畫（翻炒 / 烤箱烘焙 / 燉煮 / 沖泡 / 冰鎮）→ 出爐回饋卡片
+  playCookingAnimation(r, isGreat, () => {
     if (typeof AudioSys !== 'undefined' && AudioSys.sfxChest) AudioSys.sfxChest();
     showModalHtml(`
-      <div style="text-align:center;padding:18px 12px;">
+      <div class="gacha-card-anim" style="text-align:center;padding:18px 12px;">
         <div style="font-size:13px;font-weight:700;color:${isGreat ? '#ffe066' : '#7ef2c8'};margin-bottom:8px;">
           ${isGreat ? '✨ 大成功！料理產出 ×2！ ✨' : '🎉 料理出爐！'}
           ${isFirst ? '<div style="color:#ffd4f0;font-size:12px;margin-top:3px;">📖 解鎖新料理圖鑑！</div>' : ''}
         </div>
         <div style="display:flex;justify-content:center;margin:10px 0;">
-          <div style="padding:12px;border-radius:14px;background:rgba(255,224,102,0.12);border:2px solid ${isGreat ? '#ffe066' : '#8c6230'};">
+          <div style="padding:12px;border-radius:14px;background:rgba(255,224,102,${isGreat ? '0.2' : '0.12'});border:2px solid ${isGreat ? '#ffe066' : '#8c6230'};${isGreat ? 'box-shadow:0 0 24px rgba(255,224,102,0.45);' : ''}">
             ${renderFoodIcon(r.id, 64, false)}
           </div>
         </div>
@@ -1791,7 +2614,7 @@ function cookRecipe(recipeId, returnTab = 'battle') {
         </div>
       </div>
     `);
-  }, 650);
+  });
 }
 
 function eatMealBuff(recipeId, returnTo = 'bag') {
@@ -1859,8 +2682,13 @@ function openMealBagModal() {
 let _selectedSeedId = 'wheat';
 let _hsModalTimer = null;
 
+const _cookAnimState = { raf: null, timer: null, cancelled: false };
+
 function stopHsModalRefresh() {
   if (_hsModalTimer) { clearInterval(_hsModalTimer); _hsModalTimer = null; }
+  _cookAnimState.cancelled = true;
+  if (_cookAnimState.raf) { cancelAnimationFrame(_cookAnimState.raf); _cookAnimState.raf = null; }
+  if (_cookAnimState.timer) { clearTimeout(_cookAnimState.timer); _cookAnimState.timer = null; }
 }
 
 function renderIngredientsBarHtml(hs) {
@@ -1871,6 +2699,13 @@ function renderIngredientsBarHtml(hs) {
 }
 
 function openFarmModal() {
+  // 保留種子列水平捲動位置與視窗垂直捲動位置，避免購買種子或自動刷新時跳回最左邊／最上方
+  const prevSeedBar = $('farmSeedScroll');
+  const preserveScroll = !!prevSeedBar;
+  const prevSeedScrollLeft = prevSeedBar ? prevSeedBar.scrollLeft : 0;
+  const modalCard = $('modalCard');
+  const prevModalScrollTop = (preserveScroll && modalCard) ? modalCard.scrollTop : 0;
+
   stopHsModalRefresh();
   const hs = ensureHomesteadState();
   if (!hs) return;
@@ -1879,7 +2714,7 @@ function openFarmModal() {
   const seedBtns = CROPS_CATALOG.map(c => {
     const cnt = hs.seeds[c.id] || 0;
     const sel = _selectedSeedId === c.id;
-    return `<div style="display:flex;flex-direction:column;gap:3px;padding:5px 7px;border-radius:8px;border:1.5px solid ${sel ? '#ffe066' : '#6b4b24'};background:${sel ? 'rgba(110,78,24,0.65)' : 'rgba(28,18,12,0.72)'};min-width:112px;">
+    return `<div style="display:flex;flex-direction:column;gap:3px;padding:5px 7px;border-radius:8px;border:1.5px solid ${sel ? '#ffe066' : '#6b4b24'};background:${sel ? 'rgba(110,78,24,0.65)' : 'rgba(28,18,12,0.72)'};min-width:112px;flex-shrink:0;">
       <button type="button" class="dg-btn" style="padding:2px 5px;font-size:11px;border:none;background:transparent;color:#fff4cc;justify-content:flex-start;" onclick="selectFarmSeed('${c.id}')">${c.icon} <strong>${c.name}</strong> (種子×${cnt})</button>
       <div style="font-size:10px;color:#cbb18e;">${formatDurationSec(c.growSec)}｜收成×${c.yield}</div>
       <button type="button" class="dg-btn" style="padding:2px 6px;font-size:10.5px;background:#4a3318;border-color:#c9933b;" onclick="buyFarmSeed('${c.id}',1)">買1粒 (${c.seedPrice}💰)</button>
@@ -1927,10 +2762,15 @@ function openFarmModal() {
       <button type="button" class="dg-btn" style="padding:4px 9px;font-size:11px;background:#2a6e54;border-color:#7ef2c8;" onclick="harvestAllFarmPlots()">🌾 一鍵全收成</button>
       <button type="button" class="dg-btn" style="padding:4px 9px;font-size:11px;background:#5c4318;border-color:#ffd885;" onclick="openPastureModal()">🐾 切換牧場</button>
     </div>
-    <div style="display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:8px;">${seedBtns}</div>
+    <div id="farmSeedScroll" style="display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:8px;">${seedBtns}</div>
     <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:8px;">${plotsHtml}</div>
     <div style="font-size:11px;color:#cbb18e;"><strong>📦 食材庫存：</strong><div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px;">${renderIngredientsBarHtml(hs)}</div></div>
   `);
+  if (preserveScroll) {
+    const nextSeedBar = $('farmSeedScroll');
+    if (nextSeedBar) nextSeedBar.scrollLeft = prevSeedScrollLeft;
+    if (modalCard) modalCard.scrollTop = prevModalScrollTop;
+  }
   _hsModalTimer = setInterval(() => {
     if ($('modalBackdrop') && $('modalBackdrop').classList.contains('open')) openFarmModal();
     else stopHsModalRefresh();
@@ -2068,6 +2908,7 @@ function openPastureModal() {
           ${an.fed ? '' : `<button type="button" class="dg-btn" style="padding:2px 6px;font-size:10px;background:#5c4318;" onclick="feedPastureAnimal('${an.uid}')">🌾 餵食</button>`}
           ${an.petted ? '' : `<button type="button" class="dg-btn" style="padding:2px 6px;font-size:10px;background:#7a3854;" onclick="petPastureAnimal('${an.uid}')">💗 撫摸</button>`}
           ${prog.ready ? `<button type="button" class="dg-btn" style="padding:2px 8px;font-size:10.5px;background:#2a6e54;border-color:#7ef2c8;" onclick="collectPastureAnimal('${an.uid}')">${prod.icon} 採收</button>` : ''}
+          <button type="button" class="dg-btn" style="padding:2px 6px;font-size:10px;background:#592626;border-color:#c96e6e;color:#ffd6d6;" onclick="confirmSellPastureAnimal('${an.uid}')">💰 出售</button>
         </div>
       </div>
     </div>`;
@@ -2212,6 +3053,58 @@ function adoptPastureAnimal(typeId) {
   if (typeof persist === 'function') persist();
   if (typeof updateTopHud === 'function') updateTopHud();
   if (typeof showToast === 'function') showToast(`🎉 成功領養「${sp.name}」！牠已經在牧場裡快樂散步囉！`);
+  updateHomesteadHud();
+  openPastureModal();
+}
+
+function getPastureAnimalSellPrice(typeId) {
+  const sp = ANIMAL_BY_ID[typeId];
+  return sp ? Math.max(10, Math.round((sp.goldCost || 100) * 0.5)) : 50;
+}
+
+function confirmSellPastureAnimal(uid) {
+  stopHsModalRefresh();
+  const hs = ensureHomesteadState();
+  const an = hs && hs.animals.find(a => a.uid === uid);
+  if (!an) return;
+  const sp = ANIMAL_BY_ID[an.typeId];
+  const price = getPastureAnimalSellPrice(an.typeId);
+  const prog = getAnimalProgress(an);
+  const warnReady = prog.ready ? `<div style="margin-top:6px;padding:5px 8px;border-radius:6px;background:rgba(120,80,20,0.35);border:1px solid #f5be48;color:#ffe699;font-size:11.5px;">⚠️ 此動物目前有尚未採收的產物，出售後將一併放棄。</div>` : '';
+  showModalHtml(`
+    <div class="modal-header">
+      <h2>💰 確認出售牧場動物</h2>
+      <button class="close-btn" onclick="openPastureModal()">返回</button>
+    </div>
+    <div style="display:flex;align-items:center;gap:12px;padding:10px;border-radius:8px;background:rgba(28,18,12,0.75);border:1px solid #6b4b24;margin-bottom:10px;">
+      ${sp ? renderAnimalIcon(sp, 44) : ''}
+      <div style="font-size:12.5px;line-height:1.5;">
+        <div>確定要出售 <strong style="color:#ffe49e;">${an.name}</strong> 嗎？</div>
+        <div style="color:#cbb18e;font-size:11.5px;">親密度：${Math.min(100, an.mood || 60)}/100｜可獲得：<strong style="color:#ffe066;">💰 ${price} 金幣</strong></div>
+      </div>
+    </div>
+    <div style="font-size:11.5px;color:#d6baba;">※ 出售後無法復原（不含當初領養消耗的家園收集物）。</div>
+    ${warnReady}
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
+      <button type="button" class="dg-btn" onclick="openPastureModal()">取消</button>
+      <button type="button" class="dg-btn" style="background:#7a2626;border-color:#ff8f8f;color:#fff;" onclick="sellPastureAnimal('${an.uid}')">💰 確認出售 (+${price})</button>
+    </div>
+  `);
+}
+
+function sellPastureAnimal(uid) {
+  const hs = ensureHomesteadState();
+  if (!hs) return;
+  const idx = hs.animals.findIndex(a => a.uid === uid);
+  if (idx < 0) return;
+  const an = hs.animals[idx];
+  const price = getPastureAnimalSellPrice(an.typeId);
+  hs.animals.splice(idx, 1);
+  G.gold = (G.gold || 0) + price;
+  if (typeof AudioSys !== 'undefined' && AudioSys.sfxChest) AudioSys.sfxChest();
+  if (typeof persist === 'function') persist();
+  if (typeof updateTopHud === 'function') updateTopHud();
+  if (typeof showToast === 'function') showToast(`💰 已出售「${an.name}」，獲得 ${price} 金幣！`);
   updateHomesteadHud();
   openPastureModal();
 }
