@@ -247,6 +247,7 @@ $('btnStaminaQuiz').onclick = () => { AudioSys.sfxClick(); openStaminaQuizModal(
     slider.addEventListener('input', () => {
       const v = Number(slider.value) / 100;
       if (typeof AudioSys.setBgmVolume === 'function') AudioSys.setBgmVolume(v);
+      if (v > 0 && AudioSys.muted) AudioSys.setMuted(false);
       if (v > 0 && AudioSys.bgmMuted) AudioSys.toggleBgmMute();
       syncUi();
     });

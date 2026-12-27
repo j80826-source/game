@@ -10,7 +10,7 @@ function beginBattleTransition(enemyEntity) {
   if (isCalEnter) {
     if (AudioSys && typeof AudioSys.pauseBgm === 'function') AudioSys.pauseBgm();
     if (AudioSys && typeof AudioSys.playTvStatic === 'function') AudioSys.playTvStatic(2.25, 0.92);
-    if (AudioSys && typeof AudioSys.playHeartbeat === 'function') AudioSys.playHeartbeat(1.0);
+    if (AudioSys && typeof AudioSys.playHeartbeat === 'function') AudioSys.playHeartbeat(1.6);
   } else {
     if (AudioSys && typeof AudioSys.sfxEncounter === 'function') AudioSys.sfxEncounter();
   }
@@ -1399,12 +1399,20 @@ function renderBattleUI() {
           setBattleLog('🏃 準備逃離殺手怪物！答對題目即可無傷脫身…');
           launchSingleQuiz(G.quizSem, (correct) => {
             if (!BT) return;
-            if (calEnt) { calEnt.fleeCooldown = 480; calEnt.chasing = false; calEnt.aggroDelay = 0; }
+            if (typeof AudioSys !== 'undefined' && typeof AudioSys.stopKillerDread === 'function') {
+              AudioSys.stopKillerDread();
+            }
             if ($('battleWarningBanner')) $('battleWarningBanner').classList.remove('show');
             if ($('battleChanceBanner')) $('battleChanceBanner').classList.remove('show');
             if (correct) {
-              showToast('💨 看破破綻！你無傷逃離了殺手怪物！');
+              // 逃離成功：將該殺手怪物直接從當前樓層移除消失
+              if (DG && Array.isArray(DG.enemies) && calEnt) {
+                DG.enemies = DG.enemies.filter(e => e !== calEnt);
+                if (typeof saveDungeonProgress === 'function') saveDungeonProgress();
+              }
+              showToast('💨 看破破綻！你無傷逃離了，殺手怪物隨之消散！');
             } else {
+              if (calEnt) { calEnt.fleeCooldown = 480; calEnt.chasing = false; calEnt.aggroDelay = 0; }
               const graze = Math.max(1, Math.round(maxHpForLv(G.level) * 0.15));
               G.hp = Math.max(1, G.hp - graze);
               updateTopHud();
@@ -1412,7 +1420,7 @@ function renderBattleUI() {
             }
             if (DG && DG.spawn) { DG.player.x = DG.spawn.x; DG.player.y = DG.spawn.y; }
             BT = null; setMode('dungeon');
-          });
+          }, '逃離殺手', false);
           return;
         }
         if ($('battleWarningBanner')) $('battleWarningBanner').classList.remove('show');
@@ -2229,7 +2237,12 @@ function handleBattleWin() {
     showToast(`🏆 擊敗中 Boss ${BT.enemy.name}！通往下一層的樓梯已解鎖！${midNote}`);
   } else if (isBig) {
     DG.bossDefeated = true;
+    const isFirstClearD8 = (DG.dungeon.id === 8 && !G.clearedDungeons.includes(8));
     if (!G.clearedDungeons.includes(DG.dungeon.id)) G.clearedDungeons.push(DG.dungeon.id);
+    if (isFirstClearD8 && typeof ensureStoryState === 'function') {
+      const st = ensureStoryState();
+      if (!st.seenEnding) st.pendingEnding = true;
+    }
     const bossAcc = createDungeonBossAccessory(DG.dungeon);
     G.accessories.push(bossAcc);
     const accRarCol = rarityByName(bossAcc.rarity).color;

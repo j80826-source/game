@@ -36,7 +36,7 @@ const _loadSavedBgmVol = () => {
 
 const AudioSys = {
   ctx: null,
-  muted: false,
+  muted: true,
   bgmMuted: false,
   bgmVol: _loadSavedBgmVol(),
   currentBgm: null,
@@ -98,7 +98,10 @@ const AudioSys = {
       if (this.muted || this.bgmMuted || this.currentBgm !== trackName) return;
       const idx = this._bgmFallbackSteps[trackName] % pat.notes.length;
       const freq = pat.notes[idx];
-      this.tone(freq, pat.tempo * 0.00075, pat.wave, Math.max(0.005, 0.06 * this.bgmVol));
+      const duck = (typeof this._proximityDuck === 'number') ? this._proximityDuck : 1.0;
+      if (duck > 0.01) {
+        this.tone(freq, pat.tempo * 0.00075, pat.wave, Math.max(0.001, 0.06 * this.bgmVol * duck));
+      }
       this._bgmFallbackSteps[trackName]++;
     };
     stepFn();
@@ -129,22 +132,37 @@ const AudioSys = {
     if (this.muted || this.bgmMuted) return;
     this.init();
     if (!this.ctx) return;
-    const scale = Math.max(0.25, Math.min(1, intensity)) * Math.max(0.25, this.bgmVol);
+    const effInt = Math.max(0.20, Math.min(1.6, intensity));
+    const baseVol = Math.max(0.55, Math.min(1.0, this.bgmVol * 1.8));
+    const scale = effInt * baseVol;
     const t = this.ctx.currentTime;
     const thump = (offset, fStart, fEnd, dur, vol) => {
+      const peak = Math.min(0.88, vol * scale);
+      // 深沉低頻主體
       const osc = this.ctx.createOscillator();
       const g = this.ctx.createGain();
       osc.type = 'sine';
       osc.frequency.setValueAtTime(fStart, t + offset);
       osc.frequency.exponentialRampToValueAtTime(fEnd, t + offset + dur);
       g.gain.setValueAtTime(0.001, t + offset);
-      g.gain.linearRampToValueAtTime(vol * scale, t + offset + 0.016);
+      g.gain.linearRampToValueAtTime(peak, t + offset + 0.015);
       g.gain.exponentialRampToValueAtTime(0.001, t + offset + dur);
       osc.connect(g); g.connect(this.ctx.destination);
       osc.start(t + offset); osc.stop(t + offset + dur + 0.02);
+      // 補強中低頻泛音，讓手機／筆電喇叭也能清楚聽見厚重鼓動
+      const body = this.ctx.createOscillator();
+      const bg = this.ctx.createGain();
+      body.type = 'triangle';
+      body.frequency.setValueAtTime(fStart * 1.75, t + offset);
+      body.frequency.exponentialRampToValueAtTime(fEnd * 1.65, t + offset + dur * 0.72);
+      bg.gain.setValueAtTime(0.001, t + offset);
+      bg.gain.linearRampToValueAtTime(Math.min(0.42, peak * 0.34), t + offset + 0.012);
+      bg.gain.exponentialRampToValueAtTime(0.001, t + offset + dur * 0.78);
+      body.connect(bg); bg.connect(this.ctx.destination);
+      body.start(t + offset); body.stop(t + offset + dur + 0.02);
     };
-    thump(0,    84, 42, 0.15, 0.52); // lub
-    thump(0.18, 68, 36, 0.18, 0.36); // dub
+    thump(0,    88, 42, 0.16, 0.68); // lub
+    thump(0.18, 72, 36, 0.19, 0.50); // dub
   },
   playTvStatic(durSec = 1.4, intensity = 0.75) {
     if (this.muted || this.bgmMuted) return;
@@ -167,7 +185,7 @@ const AudioSys = {
       filter.frequency.setValueAtTime(1950, this.ctx.currentTime);
       filter.Q.setValueAtTime(0.65, this.ctx.currentTime);
       const gain = this.ctx.createGain();
-      const peak = Math.max(0.02, Math.min(0.28, 0.20 * intensity * Math.max(0.15, this.bgmVol)));
+      const peak = Math.max(0.004, Math.min(0.30, 0.22 * intensity * Math.max(0.15, this.bgmVol)));
       const t = this.ctx.currentTime;
       gain.gain.setValueAtTime(0.001, t);
       gain.gain.linearRampToValueAtTime(peak, t + 0.03);
@@ -204,10 +222,10 @@ const AudioSys = {
     if (this.muted || this.bgmMuted) return;
     this.init();
     // 純靜音＋清晰沉重雙拍心跳聲（無背景音樂、無嗡鳴長音）
-    this.playHeartbeat(1.0);
+    this.playHeartbeat(1.6);
     this._dreadTimer = setInterval(() => {
       if (!this._dreadActive || this.muted || this.bgmMuted) return;
-      this.playHeartbeat(1.0);
+      this.playHeartbeat(1.6);
     }, 980);
   },
   stopKillerDread() {
@@ -3107,6 +3125,7 @@ function createDefaultSave(username = '冒險者', pin = '1234', gender = 'male'
       activeMeal: null
     },
     stats: { quizCorrect: 0, quizTotal: 0, battlesWon: 0 },
+    story: { seenF1: [], seenF8: [], seenEnding: false, pendingEnding: false, enteredD7: false },
     recentQuestions: [],
     dailyQuizLog: { date: '', seen: {}, bag: {} },
     customQuestionBanks: {},
@@ -3165,6 +3184,15 @@ function migrateSave(raw) {
       };
     })(),
     stats: { ...base.stats, ...(raw.stats || {}) },
+    story: (raw.story && typeof raw.story === 'object')
+      ? {
+          seenF1: Array.isArray(raw.story.seenF1) ? [...raw.story.seenF1] : [],
+          seenF8: Array.isArray(raw.story.seenF8) ? [...raw.story.seenF8] : [],
+          seenEnding: !!raw.story.seenEnding,
+          pendingEnding: !!raw.story.pendingEnding,
+          enteredD7: !!raw.story.enteredD7
+        }
+      : { seenF1: [], seenF8: [], seenEnding: false, pendingEnding: false, enteredD7: false },
     recentQuestions: Array.isArray(raw.recentQuestions) ? raw.recentQuestions.slice(-200) : [],
     dailyQuizLog: (raw.dailyQuizLog && typeof raw.dailyQuizLog === 'object')
       ? {

@@ -3,6 +3,7 @@
    9. RPG MAKER-STYLE LARGE MULTI-SCREEN DUNGEON & EXPLORATION
    ============================================================ */
 const TILE = 32;
+const KILLER_DREAD_RANGE = TILE * 10; // 殺手怪物影響範圍（BGM 漸弱至消失＋老電視雜訊隨距離加劇）
 let MW = 45, MH = 33; // 1440 x 1056 px per floor (> 2.25x width, > 2.9x height of 640x360)
 
 function saveDungeonProgress(skipPersist = false) {
@@ -78,6 +79,13 @@ function enterDungeon(dungeon) {
     midBossDefeated: false,
     isRunning: false
   };
+  if (dungeon && Number(dungeon.id) === 7 && G && typeof ensureStoryState === 'function') {
+    const st = ensureStoryState();
+    if (!st.enteredD7) {
+      st.enteredD7 = true;
+      if (typeof persist === 'function') persist();
+    }
+  }
   generateFloor(1);
   setMode('dungeon');
   showToast(`進入 ${dungeon.name} 第 1 層！探索各房間尋找寶箱與樓梯`);
@@ -169,6 +177,8 @@ function generateFloor(floorNum) {
   DG.idleFloorMs = 0;
   DG.killerWarned = false;
   DG.killerSpawnedByTimer = false;
+  DG._calamityAlertDist = 9999;
+  DG._lastKillerStaticMs = 0;
   DG._lastDungeonTickMs = performance.now();
   const isFinal = (floorNum === DG.dungeon.floors);
   const isMidBossFloor = (!isFinal && floorNum === 4);
@@ -656,6 +666,9 @@ const DUNGEON_MOB_ROSTERS = {
   updateDungeonHeader();
   revealAroundPlayer();
   saveDungeonProgress();
+  if (typeof maybeTriggerDungeonStory === 'function' && DG && DG.dungeon) {
+    maybeTriggerDungeonStory(DG.dungeon.id, DG.floor);
+  }
 }
 
 function updateDungeonHeader() {
@@ -707,7 +720,7 @@ function canWalk(nx, ny) {
 }
 
 function updateDungeon() {
-  if (!DG || BATTLE_TRANSITION.active || $('modalBackdrop').classList.contains('open')) return;
+  if (!DG || BATTLE_TRANSITION.active || $('modalBackdrop').classList.contains('open') || (typeof isStoryDialogueOpen === 'function' && isStoryDialogueOpen())) return;
   // 同層未進戰鬥計時（超過 2 分鐘必定刷出 1 隻該地下城主屬性的殺手怪物；中/大 Boss 層除外）
   const _nowMs = performance.now();
   const _dtMs = Math.min(250, Math.max(0, _nowMs - (DG._lastDungeonTickMs || _nowMs)));
@@ -942,19 +955,32 @@ function updateDungeon() {
     }
   }
 
-  // 殺手怪物接近音效壓迫：5 格內地下城 BGM 漸弱，並依距離加快低頻心跳
+  // 殺手怪物接近音效壓迫：擴至 10 格內 BGM 漸弱至完全消失，並依距離加快心跳與加劇雜訊聲
   if (typeof AudioSys !== 'undefined' && typeof AudioSys.setProximityDuck === 'function') {
-    if (DG._calamityAlertDist < TILE * 5) {
-      const closeness = Math.max(0, Math.min(1, 1 - DG._calamityAlertDist / (TILE * 5)));
-      AudioSys.setProximityDuck(1 - closeness * 0.88);
-      const hbInterval = 1320 - closeness * 780; // 5格約 1.3s，貼臉約 0.54s
-      const hbNow = performance.now();
-      if (!DG._lastHeartbeatMs || (hbNow - DG._lastHeartbeatMs) >= hbInterval) {
-        DG._lastHeartbeatMs = hbNow;
-        if (typeof AudioSys.playHeartbeat === 'function') AudioSys.playHeartbeat(0.45 + closeness * 0.55);
+    if (DG._calamityAlertDist < KILLER_DREAD_RANGE) {
+      const closeness = Math.max(0, Math.min(1, 1 - DG._calamityAlertDist / KILLER_DREAD_RANGE));
+      // 約 2.5 格內（closeness >= 0.75）地下城 BGM 完全消失
+      const duck = closeness >= 0.75 ? 0 : Math.pow(1 - closeness / 0.75, 1.15);
+      AudioSys.setProximityDuck(duck);
+      const nowMs = performance.now();
+      const hbInterval = 1520 - closeness * 1000; // 10格約 1.52s，貼臉約 0.52s
+      if (!DG._lastHeartbeatMs || (nowMs - DG._lastHeartbeatMs) >= hbInterval) {
+        DG._lastHeartbeatMs = nowMs;
+        if (typeof AudioSys.playHeartbeat === 'function') AudioSys.playHeartbeat(0.32 + closeness * 0.68);
+      }
+      // 持續性距離雜訊聲：愈近越頻繁、越重、越長
+      const staticInterval = Math.max(220, 2100 - Math.pow(closeness, 0.85) * 1860);
+      if (!DG._lastKillerStaticMs || (nowMs - DG._lastKillerStaticMs) >= staticInterval) {
+        DG._lastKillerStaticMs = nowMs;
+        if (typeof AudioSys.playTvStatic === 'function') {
+          const stDur = 0.16 + closeness * 0.30;
+          const stInt = 0.08 + Math.pow(closeness, 1.25) * 0.88;
+          AudioSys.playTvStatic(stDur, stInt);
+        }
       }
     } else {
       AudioSys.setProximityDuck(1.0);
+      DG._lastKillerStaticMs = 0;
     }
   }
 
@@ -1068,6 +1094,93 @@ function getDungeonZoom() {
   return isMobile ? 1.8 : 1.0;
 }
 
+function drawDungeonWallBrassPipe(c, sx, sy, tx, ty, dgId, isFinalFloor, tick) {
+  const id = Number(dgId) || 1;
+  // 確保每個地下城保有既有風格：僅局部區段出現黃銅管線（蒸氣工坊與各關卡第 8 層「不存在的房間」密度較高）
+  const isWorkshop = (id === 5);
+  const segHash = ((tx * 31 + ty * 73 + id * 19) >>> 0) % 100;
+  const runBand = ((Math.floor(tx / 3) * 43 + ty * 29 + id * 11) >>> 0) % 10;
+  const hasPipe = isFinalFloor ? (runBand < 7) : isWorkshop ? (runBand < 6) : (runBand < 3);
+  if (!hasPipe) return;
+
+  const pipeY = sy + 15;
+  const leftIsWallFront = (tx > 0 && DG.grid[ty][tx - 1] === 1 && ty + 1 < MH && DG.grid[ty + 1][tx - 1] === 0);
+  const rightIsWallFront = (tx + 1 < MW && DG.grid[ty][tx + 1] === 1 && ty + 1 < MH && DG.grid[ty + 1][tx + 1] === 0);
+  const drawStart = leftIsWallFront ? sx : sx + 3;
+  const drawEnd = rightIsWallFront ? sx + TILE : sx + TILE - 3;
+  const pw = Math.max(0, drawEnd - drawStart);
+  if (pw <= 0) return;
+
+  // 黃銅橫管（深銅底影 → 古銅 → 主黃銅 → 上緣高光）
+  px(c, drawStart, pipeY - 1, pw, 7, 'rgba(30, 18, 8, 0.55)');
+  px(c, drawStart, pipeY, pw, 5, '#8c5e22');
+  px(c, drawStart, pipeY + 1, pw, 3, '#c9933b');
+  px(c, drawStart, pipeY + 1, pw, 1, '#f0d082');
+
+  // 管線接合環與鉚釘
+  if (tx % 2 === 0 || !leftIsWallFront) {
+    const jx = !leftIsWallFront ? drawStart : sx + 1;
+    px(c, jx, pipeY - 1, 4, 7, '#5c3c16');
+    px(c, jx + 1, pipeY, 2, 5, '#d9ab52');
+    px(c, jx + 1, pipeY, 2, 1, '#fff0b8');
+  }
+  if (!rightIsWallFront) {
+    // 末端向下折入牆基的彎頭銅管
+    const ex = drawEnd - 5;
+    px(c, ex, pipeY, 6, 17, '#4f3212');
+    px(c, ex + 1, pipeY + 1, 4, 15, '#c9933b');
+    px(c, ex + 1, pipeY + 1, 1, 15, '#f0d082');
+    px(c, ex - 1, sy + TILE - 4, 8, 4, '#6e471b');
+  }
+
+  // 局部迷你壓力錶（僅少數管節）
+  if (segHash % 13 === 0) {
+    const gx = sx + 16, gy = pipeY - 4;
+    px(c, gx - 4, gy - 4, 8, 8, '#4a2f12');
+    px(c, gx - 3, gy - 3, 6, 6, '#e0b354');
+    px(c, gx - 2, gy - 2, 4, 4, '#f5ebd6');
+    const needleX = Math.sin(tick * 0.08 + tx + ty) > 0 ? 1 : -1;
+    px(c, gx + (needleX > 0 ? 0 : -1), gy - 1, 2, 1, '#c9302c');
+    px(c, gx, gy, 1, 1, '#3b2410');
+  }
+
+  // 局部洩壓閥與間歇性白蒸氣噴出特效（每 ~4 秒循環噴發一次）
+  const isVent = isFinalFloor ? (segHash % 6 === 0) : isWorkshop ? (segHash % 7 === 0) : (segHash % 9 === 0);
+  if (isVent) {
+    const vx = sx + 16;
+    // 小型黃銅噴嘴與紅銅轉閥
+    px(c, vx - 3, pipeY - 5, 6, 5, '#593916');
+    px(c, vx - 2, pipeY - 4, 4, 4, '#d6a449');
+    px(c, vx - 4, pipeY - 2, 8, 2, '#b8422b');
+
+    // 間歇蒸氣循環（各噴嘴錯開相位，自然不整齊劃一）
+    const cycle = ((tick * 0.014 + (tx * 0.37 + ty * 0.61 + id * 0.23)) % 1);
+    if (cycle < 0.34) {
+      const sp = cycle / 0.34;
+      const puffCount = 4;
+      c.save();
+      for (let i = 0; i < puffCount; i++) {
+        const sub = sp - i * 0.14;
+        if (sub <= 0 || sub >= 1) continue;
+        const alpha = (1 - sub) * 0.58;
+        const pxPos = vx + Math.sin(sub * 5 + i * 1.4 + tx) * (2.5 + sub * 5.5);
+        const pyPos = (pipeY - 6) - sub * 20;
+        const rad = 2.4 + sub * 5.2;
+        c.fillStyle = `rgba(242, 246, 250, ${alpha.toFixed(2)})`;
+        c.beginPath();
+        c.arc(pxPos, pyPos, rad, 0, Math.PI * 2);
+        c.fill();
+      }
+      // 噴口瞬間淡白氣絲閃光
+      if (sp < 0.28) {
+        c.fillStyle = `rgba(255, 255, 255, ${((1 - sp / 0.28) * 0.65).toFixed(2)})`;
+        c.fillRect(vx - 1, pipeY - 9, 2, 4);
+      }
+      c.restore();
+    }
+  }
+}
+
 function renderDungeon() {
   if (!DG) return;
   const zoom = getDungeonZoom();
@@ -1115,6 +1228,8 @@ function renderDungeon() {
           if ((x * 7 + y * 3) % 5 === 0) {
             px(ctx, sx + 11, sy + 12, 10, 3, d.accentCol || '#7ef2c8');
           }
+          // 蒸氣龐克世界觀共通裝飾：不更動既有地城主題配色，局部嵌設黃銅管線、壓力錶與間歇噴氣閥
+          drawDungeonWallBrassPipe(ctx, sx, sy, x, y, d.id, DG.floor === DG.dungeon.floors, animTick);
         } else {
           // Deep shaded dungeon wall roof with crisp beveled stone rims bordering walkable rooms
           px(ctx, sx, sy, TILE, TILE, '#0d0a17');
@@ -1636,70 +1751,116 @@ function renderDungeon() {
   ctx.fillStyle = vig;
   ctx.fillRect(0, 0, 960, 540);
 
-  // 災厄種接近預警（5 格內）：脈動暗紅／深紫暗角＋警訊
-  if (typeof DG._calamityAlertDist === 'number' && DG._calamityAlertDist < TILE * 5) {
-    const closeness = Math.max(0, Math.min(1, 1 - DG._calamityAlertDist / (TILE * 5)));
-    const pulse = 0.55 + Math.sin(animTick * (0.14 + closeness * 0.14)) * 0.45;
-    const calVig = ctx.createRadialGradient(480, 270, 180 - closeness * 70, 480, 270, 560);
+  // 災厄種接近預警（10 格內）：脈動暗紅／深紫暗角＋警訊＋隨距離加劇的持續性老電視雜訊
+  const proxCloseness = (typeof DG._calamityAlertDist === 'number' && DG._calamityAlertDist < KILLER_DREAD_RANGE)
+    ? Math.max(0, Math.min(1, 1 - DG._calamityAlertDist / KILLER_DREAD_RANGE))
+    : 0;
+  if (proxCloseness > 0) {
+    const pulse = 0.55 + Math.sin(animTick * (0.12 + proxCloseness * 0.18)) * 0.45;
+    const innerR = Math.max(95, 250 - proxCloseness * 135);
+    const calVig = ctx.createRadialGradient(480, 270, innerR, 480, 270, 560);
     calVig.addColorStop(0, 'rgba(0,0,0,0)');
-    calVig.addColorStop(1, `rgba(125, 10, 46, ${(0.22 + closeness * 0.36 * pulse).toFixed(2)})`);
+    calVig.addColorStop(1, `rgba(125, 10, 46, ${(0.14 + proxCloseness * 0.50 * pulse).toFixed(2)})`);
     ctx.fillStyle = calVig;
     ctx.fillRect(0, 0, 960, 540);
     ctx.save();
     ctx.font = 'bold 12px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillStyle = `rgba(255, 115, 138, ${(0.65 + pulse * 0.35).toFixed(2)})`;
-    ctx.fillText('⚠ 殺手怪物氣息逼近…', 480, 26);
+    const warnJitX = proxCloseness > 0.55 ? (Math.random() - 0.5) * (proxCloseness * 6) : 0;
+    const warnJitY = proxCloseness > 0.72 ? (Math.random() - 0.5) * (proxCloseness * 2.5) : 0;
+    const warnText = proxCloseness > 0.72 ? '⚠ 殺手怪物就在眼前！' : '⚠ 殺手怪物氣息逼近…';
+    ctx.fillStyle = `rgba(255, 115, 138, ${(0.38 + proxCloseness * 0.34 + pulse * 0.28).toFixed(2)})`;
+    ctx.fillText(warnText, 480 + warnJitX, 26 + warnJitY);
     ctx.restore();
   }
 
-  // 殺手怪物出場／鎖定時的螢幕周圍老電視雜訊特效（中央保持清晰方便玩家判斷逃跑方向）
+  // 殺手怪物出場／鎖定及接近時的老電視雜訊特效（距離愈近雜訊愈重並向內蔓延，中央仍保留辨識通道）
   const _gNow = performance.now();
+  let gFade = 0;
   if (DG._killerGlitchUntil && _gNow < DG._killerGlitchUntil) {
     const gStart = DG._killerGlitchStart || (_gNow - 100);
     const gDur = Math.max(1, DG._killerGlitchUntil - gStart);
     const gProg = Math.max(0, Math.min(1, (_gNow - gStart) / gDur));
-    const gFade = Math.max(0, 1 - Math.pow(gProg, 1.5));
-    const edge = 128; // 四周雜訊帶寬度（中央留空）
+    gFade = Math.max(0, 1 - Math.pow(gProg, 1.5));
+  }
+  const proxStatic = proxCloseness > 0 ? Math.pow(proxCloseness, 1.05) : 0;
+  const staticPower = Math.max(gFade, proxStatic);
+  if (staticPower > 0.02) {
+    const edgeX = 76 + staticPower * 195; // 遠：約 95px，貼臉：約 271px（中央仍保留約 418px 清晰通道）
+    const edgeY = 46 + staticPower * 115; // 遠：約 57px，貼臉：約 161px
     ctx.save();
-    // 1. 四周像素雪花雜訊顆粒
-    const speckCount = Math.floor(140 * gFade) + 30;
+    // 1. 四周像素雪花雜訊顆粒（隨接近度大幅增多與變粗）
+    const speckCount = Math.floor(28 + Math.pow(staticPower, 1.35) * 420);
     for (let i = 0; i < speckCount; i++) {
       const band = i % 4;
-      let gx = 0, gy = 0, gw = 4 + Math.floor(Math.random() * 14), gh = 2 + Math.floor(Math.random() * 5);
-      if (band === 0) { gx = Math.random() * 960; gy = Math.random() * edge * 0.72; }
-      else if (band === 1) { gx = Math.random() * 960; gy = 540 - Math.random() * edge * 0.72; }
-      else if (band === 2) { gx = Math.random() * edge; gy = Math.random() * 540; }
-      else { gx = 960 - Math.random() * edge; gy = Math.random() * 540; }
+      const gw = 3 + Math.floor(Math.random() * (9 + staticPower * 18));
+      const gh = 1 + Math.floor(Math.random() * (3 + staticPower * 5));
+      let gx = 0, gy = 0;
+      if (band === 0) { gx = Math.random() * 960; gy = Math.random() * edgeY; }
+      else if (band === 1) { gx = Math.random() * 960; gy = 540 - Math.random() * edgeY; }
+      else if (band === 2) { gx = Math.random() * edgeX; gy = Math.random() * 540; }
+      else { gx = 960 - Math.random() * edgeX; gy = Math.random() * 540; }
       const rRoll = Math.random();
-      ctx.fillStyle = rRoll < 0.62
-        ? `rgba(235,235,245,${(Math.random() * 0.55 * gFade).toFixed(2)})`
-        : rRoll < 0.85
-          ? `rgba(255,48,96,${(Math.random() * 0.48 * gFade).toFixed(2)})`
-          : `rgba(72,240,255,${(Math.random() * 0.36 * gFade).toFixed(2)})`;
+      ctx.fillStyle = rRoll < 0.60
+        ? `rgba(235,235,245,${(Math.random() * (0.18 + staticPower * 0.56)).toFixed(2)})`
+        : rRoll < 0.84
+          ? `rgba(255,48,96,${(Math.random() * (0.14 + staticPower * 0.50)).toFixed(2)})`
+          : `rgba(72,240,255,${(Math.random() * (0.10 + staticPower * 0.36)).toFixed(2)})`;
       ctx.fillRect(Math.round(gx), Math.round(gy), gw, gh);
     }
-    // 2. 橫向撕裂掃描線條
-    const barCount = Math.floor(9 * gFade) + 2;
-    for (let b = 0; b < barCount; b++) {
-      const by = (Math.random() < 0.5) ? Math.random() * 110 : (540 - Math.random() * 110);
-      const bh = 2 + Math.floor(Math.random() * 6);
-      const isLeft = (b % 2 === 0);
-      ctx.fillStyle = (b % 3 === 0)
-        ? `rgba(255,50,90,${(0.32 * gFade).toFixed(2)})`
-        : `rgba(255,255,255,${(0.28 * gFade).toFixed(2)})`;
-      ctx.fillRect(isLeft ? 0 : 960 - (120 + Math.random() * 200), Math.round(by), 120 + Math.random() * 200, bh);
+    // 2. 中高強度時加入稀疏全畫面微干擾雪點（保持低透明度不遮擋視線）
+    if (staticPower > 0.32) {
+      const midAlphaBase = (staticPower - 0.32) / 0.68;
+      const midCount = Math.floor(14 + midAlphaBase * 78);
+      for (let m = 0; m < midCount; m++) {
+        const mx = Math.random() * 960;
+        const my = Math.random() * 540;
+        const mw = 4 + Math.floor(Math.random() * (8 + midAlphaBase * 22));
+        const mh = 1 + Math.floor(Math.random() * 2);
+        ctx.fillStyle = (m % 5 === 0)
+          ? `rgba(255,55,95,${(Math.random() * 0.24 * midAlphaBase).toFixed(2)})`
+          : `rgba(240,240,255,${(Math.random() * 0.22 * midAlphaBase).toFixed(2)})`;
+        ctx.fillRect(Math.round(mx), Math.round(my), mw, mh);
+      }
     }
-    // 3. 邊緣淡淡掃描暗線閃爍
-    if (Math.random() < 0.65 * gFade) {
-      ctx.strokeStyle = `rgba(255,255,255,${(0.18 * gFade).toFixed(2)})`;
+    // 3. 橫向撕裂掃描線條
+    const barCount = Math.floor(1 + staticPower * 17);
+    for (let b = 0; b < barCount; b++) {
+      const isBandMid = (staticPower > 0.65 && Math.random() < 0.28);
+      const by = isBandMid
+        ? Math.random() * 540
+        : (Math.random() < 0.5) ? Math.random() * (edgeY + 40) : (540 - Math.random() * (edgeY + 40));
+      const bh = 1 + Math.floor(Math.random() * (3 + staticPower * 6));
+      const bw = isBandMid ? (140 + Math.random() * 480) : (85 + Math.random() * (140 + staticPower * 220));
+      const isLeft = (b % 2 === 0);
+      const bx = isBandMid ? Math.random() * (960 - bw) : (isLeft ? 0 : 960 - bw);
+      ctx.fillStyle = (b % 3 === 0)
+        ? `rgba(255,50,90,${((0.12 + staticPower * 0.34) * (isBandMid ? 0.55 : 1)).toFixed(2)})`
+        : (b % 5 === 0)
+          ? `rgba(60,235,255,${((0.08 + staticPower * 0.24) * (isBandMid ? 0.5 : 1)).toFixed(2)})`
+          : `rgba(255,255,255,${((0.10 + staticPower * 0.30) * (isBandMid ? 0.45 : 1)).toFixed(2)})`;
+      ctx.fillRect(Math.round(bx), Math.round(by), Math.round(bw), bh);
+    }
+    // 4. 邊緣掃描線閃爍（隨距離擴大掃描覆蓋寬度）
+    if (Math.random() < 0.28 + 0.62 * staticPower) {
+      const scanW = Math.round(52 + staticPower * 120);
+      const stepY = staticPower > 0.7 ? 8 : 12;
+      ctx.strokeStyle = `rgba(255,255,255,${(0.06 + 0.18 * staticPower).toFixed(2)})`;
       ctx.lineWidth = 1;
-      for (let sy = 4; sy < 540; sy += 12) {
+      for (let sy = 4; sy < 540; sy += stepY) {
         ctx.beginPath();
-        ctx.moveTo(0, sy); ctx.lineTo(90, sy);
-        ctx.moveTo(870, sy); ctx.lineTo(960, sy);
+        ctx.moveTo(0, sy); ctx.lineTo(scanW, sy);
+        ctx.moveTo(960 - scanW, sy); ctx.lineTo(960, sy);
         ctx.stroke();
       }
+    }
+    // 5. 極近距離短暫全螢幕雜訊微閃
+    if (staticPower > 0.72 && Math.random() < (staticPower - 0.68) * 0.45) {
+      const fAlpha = Math.min(0.14, (staticPower - 0.7) * 0.38);
+      ctx.fillStyle = Math.random() < 0.5
+        ? `rgba(255,255,255,${fAlpha.toFixed(2)})`
+        : `rgba(180,20,60,${fAlpha.toFixed(2)})`;
+      ctx.fillRect(0, 0, 960, 540);
     }
     ctx.restore();
   }

@@ -21,41 +21,53 @@ function getTownAssetImg(file) {
   return rec;
 }
 
-// 背景預載所有城鎮場景貼圖
-['town_bg.jpg', 'fountain.png', 'b_potion_shop.png', 'b_blacksmith.png', 'b_guild.png', 'b_minigame.png']
+// 背景預載所有城鎮場景貼圖（含餐廳）
+['town_bg.jpg', 'fountain.png', 'b_potion_shop.png', 'b_blacksmith.png', 'b_guild.png', 'b_minigame.png', 'b_restaurant.png']
   .forEach(getTownAssetImg);
 
 const TOWN_BUILDING_IMGS = {
   potion_shop: 'b_potion_shop.png',
   blacksmith:  'b_blacksmith.png',
+  restaurant:  'b_restaurant.png',
   guild:       'b_guild.png',
   minigame:    'b_minigame.png'
 };
 
+// 重新整頓 5 棟建築配置：北側中央為餐廳「黃銅小館」地標，四角對稱配置其餘設施，保留寬敞十字大道與莊園入口
 const TOWN_BUILDINGS = [
   // hitbox 僅涵蓋建築「下半部牆基／地基」，屋頂上方可自由走過並被建築自然遮住
-  { id: 'potion_shop', name: '煉金藥店',   icon: '🧪', x: 46,  y: 36,  w: 152, h: 96, roof: '#2d7a64', wall: '#d8cfb8', doorX: 122, doorY: 132, npcId: 'npc_alchemist',
-    baseY: 110, hitbox: { x: 76,  y: 78,  w: 90,  h: 32 } },
-  { id: 'blacksmith',  name: '蒸氣打鐵舖', icon: '⚒️', x: 442, y: 36,  w: 152, h: 96, roof: '#8c3b2b', wall: '#c7b8a3', doorX: 518, doorY: 132, npcId: 'npc_smith',
-    baseY: 113, hitbox: { x: 474, y: 80,  w: 88,  h: 33 } },
-  { id: 'guild',       name: '冒險者公會', icon: '📜', x: 46,  y: 204, w: 156, h: 98, roof: '#3a578c', wall: '#dfd5c0', doorX: 124, doorY: 302, npcId: 'npc_guild',
-    baseY: 295, hitbox: { x: 68,  y: 256, w: 112, h: 39 } },
-  { id: 'minigame',    name: '科學遊樂場', icon: '🎯', x: 442, y: 204, w: 152, h: 98, roof: '#7a3f8c', wall: '#e2d4c8', doorX: 518, doorY: 302, npcId: 'npc_jester',
-    baseY: 283, hitbox: { x: 474, y: 248, w: 87,  h: 35 } }
+  { id: 'potion_shop', name: '煉金藥店',   icon: '🧪', x: 42,  y: 34,  w: 128, h: 86, roof: '#2d7a64', wall: '#d8cfb8', doorX: 106, doorY: 120, npcId: 'npc_alchemist',
+    baseY: 106, hitbox: { x: 64,  y: 74,  w: 84,  h: 32 } },
+  { id: 'restaurant',  name: '黃銅小館',   icon: '🍽️', x: 248, y: 12,  w: 144, h: 100, roof: '#a84a2a', wall: '#ebd8bd', doorX: 320, doorY: 108, npcId: 'npc_chef',
+    baseY: 96,  hitbox: { x: 268, y: 64,  w: 104, h: 32 } },
+  { id: 'blacksmith',  name: '蒸氣打鐵舖', icon: '⚒️', x: 470, y: 34,  w: 128, h: 86, roof: '#8c3b2b', wall: '#c7b8a3', doorX: 534, doorY: 120, npcId: 'npc_smith',
+    baseY: 106, hitbox: { x: 492, y: 74,  w: 84,  h: 32 } },
+  { id: 'guild',       name: '冒險者公會', icon: '📜', x: 44,  y: 214, w: 138, h: 90, roof: '#3a578c', wall: '#dfd5c0', doorX: 113, doorY: 304, npcId: 'npc_guild',
+    baseY: 294, hitbox: { x: 64,  y: 256, w: 98,  h: 38 } },
+  { id: 'minigame',    name: '科學遊樂場', icon: '🎯', x: 460, y: 214, w: 136, h: 90, roof: '#7a3f8c', wall: '#e2d4c8', doorX: 528, doorY: 304, npcId: 'npc_jester',
+    baseY: 290, hitbox: { x: 480, y: 256, w: 96,  h: 34 } }
 ];
 
 const TOWN_NPCS = [
   {
     id: 'npc_alchemist', name: '藥師・蜜莉亞', role: '煉金藥店', icon: '🧪',
-    x: 122, y: 154, shirt: '#34a883', hair: '#f0c45a',
+    x: 106, y: 138, shirt: '#34a883', hair: '#f0c45a',
     spriteFile: 'npc_alchemist_milia.png', frames: 1, drawSize: 36,
     crop: { sx: 141, sy: 97, sw: 221, sh: 339 },
     greeting: '進地城前一定要把紅藍藥水補滿喔！',
     buildingId: 'potion_shop', questIds: []
   },
   {
+    id: 'npc_chef', name: '主廚・蘿莎', role: '黃銅小館', icon: '🍽️',
+    x: 320, y: 114, shirt: '#d96b43', hair: '#6e3422',
+    spriteFile: 'npc_chef_rosa.png', frames: 1, drawSize: 40,
+    crop: { sx: 151, sy: 69, sw: 210, sh: 367 },
+    greeting: '歡迎光臨黃銅小館！熱騰騰的戰前餐只供內用、不能外帶喔，吃完立刻充滿幹勁！',
+    buildingId: 'restaurant', questIds: []
+  },
+  {
     id: 'npc_smith', name: '鐵匠・布隆', role: '蒸氣打鐵舖', icon: '⚒️',
-    x: 518, y: 154, shirt: '#b84a32', hair: '#4a3528',
+    x: 534, y: 138, shirt: '#b84a32', hair: '#4a3528',
     spriteFile: 'npc_blacksmith_bron.png', frames: 1, drawSize: 38,
     crop: { sx: 117, sy: 64, sw: 299, sh: 406 },
     greeting: '好武器是活著走出地下城的關鍵！要強化裝備、鍛造抽卡還是接委託？',
@@ -70,7 +82,7 @@ const TOWN_NPCS = [
   },
   {
     id: 'npc_guild', name: '接待員・艾莉', role: '冒險者公會', icon: '📜',
-    x: 124, y: 320, shirt: '#466db8', hair: '#d97b93',
+    x: 113, y: 322, shirt: '#466db8', hair: '#d97b93',
     spriteFile: 'npc_guild_ellie.png', frames: 1, drawSize: 36,
     crop: { sx: 150, sy: 97, sw: 212, sh: 340 },
     greeting: '歡迎回到艾瑟利亞公會！這裡可以領取懸賞委託、招募隨從或免費休憩。',
@@ -82,7 +94,7 @@ const TOWN_NPCS = [
   },
   {
     id: 'npc_jester', name: '機關師・奇奇', role: '科學遊樂場', icon: '🎯',
-    x: 518, y: 320, shirt: '#8e4cb0', hair: '#5ce1e6',
+    x: 528, y: 322, shirt: '#8e4cb0', hair: '#5ce1e6',
     spriteFile: 'npc_jester_kiki.png', frames: 1, drawSize: 36,
     crop: { sx: 128, sy: 48, sw: 256, sh: 425 },
     greeting: '來挑戰 60 秒極速自然科搶答吧！連對越多獎金翻倍！',
@@ -308,6 +320,7 @@ const SIDE_QUESTS = {
    2. NPC 外部 PNG 圖片安全載入與快取
    ============================================================ */
 const _townNpcImgCache = new Map();
+const _townNpcOwImgCache = new Map();
 
 function getTownNpcImage(npc) {
   if (!npc || !npc.spriteFile) return null;
@@ -320,8 +333,20 @@ function getTownNpcImage(npc) {
   return rec;
 }
 
-// 進入遊戲時背景預載 4 位 NPC 圖片
-TOWN_NPCS.forEach(npc => getTownNpcImage(npc));
+// 城鎮地面行走用：1:1 原生像素精靈（對齊主角像素顆粒度、雙眼銳利零閃爍；對話頭像仍保留 512×512 高清原圖）
+function getTownNpcOverworldImage(npc) {
+  if (!npc || !npc.spriteFile) return null;
+  if (_townNpcOwImgCache.has(npc.id)) return _townNpcOwImgCache.get(npc.id);
+  const rec = { img: new Image(), ready: false, failed: false, url: `${TOWN_NPC_IMG_BASE}/overworld/${npc.spriteFile}` };
+  rec.img.onload = () => { rec.ready = true; };
+  rec.img.onerror = () => { rec.failed = true; };
+  rec.img.src = rec.url;
+  _townNpcOwImgCache.set(npc.id, rec);
+  return rec;
+}
+
+// 進入遊戲時背景預載 NPC 原生像素圖（僅數 KB）與頭像
+TOWN_NPCS.forEach(npc => { getTownNpcOverworldImage(npc); getTownNpcImage(npc); });
 
 function getNpcPortraitHtml(npc) {
   const rec = getTownNpcImage(npc);
@@ -409,6 +434,7 @@ function enterTown(spawnOpts) {
   if (!(spawnOpts && spawnOpts.silent) && typeof AudioSys !== 'undefined') AudioSys.sfxClick();
   setMode('town');
   updateTownHud();
+  if (typeof maybeTriggerEndingStory === 'function') maybeTriggerEndingStory();
 }
 
 function updateTownHud() {
@@ -543,7 +569,7 @@ function updateTown() {
   TW.tick++;
 
   const modalOpen = $('modalBackdrop') && $('modalBackdrop').classList.contains('open');
-  if (modalOpen) return;
+  if (modalOpen || (typeof isStoryDialogueOpen === 'function' && isStoryDialogueOpen())) return;
 
   let vx = 0, vy = 0;
   if (townKeys['ArrowUp'] || townKeys['KeyW']) vy -= 1;
@@ -626,12 +652,24 @@ function drawTownNpc(c, npc, tick) {
   c.ellipse(x, y + 6, 11, 4, 0, 0, Math.PI * 2);
   c.fill();
 
+  const owRec = getTownNpcOverworldImage(npc);
   const rec = getTownNpcImage(npc);
   let labelTopY = y - 38;
 
-  if (rec && rec.ready && !rec.failed && rec.img.naturalWidth > 0) {
+  if (owRec && owRec.ready && !owRec.failed && owRec.img.naturalWidth > 0) {
+    // 1:1 原生像素精靈：與主角完全相同的清晰像素網格、零模糊、雙眼絕對不閃爍
+    const targetW = owRec.img.naturalWidth;
+    const targetH = owRec.img.naturalHeight;
+    const dx = Math.round(x - targetW / 2);
+    const dy = Math.round(y + 6 - targetH);
+
+    const prevSmooth = c.imageSmoothingEnabled;
+    c.imageSmoothingEnabled = false;
+    c.drawImage(owRec.img, dx, dy, targetW, targetH);
+    c.imageSmoothingEnabled = prevSmooth;
+    labelTopY = dy - 15;
+  } else if (rec && rec.ready && !rec.failed && rec.img.naturalWidth > 0) {
     const frames = npc.frames || 1;
-    // 若有預先量測的透明邊裁切範圍（crop），直接取角色可見區域繪製，讓視覺大小與主角一致
     const sx = npc.crop ? npc.crop.sx : 0;
     const sy = npc.crop ? npc.crop.sy : 0;
     const fw = npc.crop ? npc.crop.sw : (rec.img.naturalWidth / frames);
@@ -639,12 +677,15 @@ function drawTownNpc(c, npc, tick) {
     const targetH = npc.drawSize || 36;
     const targetW = Math.round(targetH * (fw / fh));
     const dx = Math.round(x - targetW / 2);
-    const dy = Math.round(y + 6 - targetH + bob);
+    const dy = Math.round(y + 6 - targetH);
 
     const prevSmooth = c.imageSmoothingEnabled;
-    c.imageSmoothingEnabled = false;
+    const prevQuality = c.imageSmoothingQuality;
+    c.imageSmoothingEnabled = true;
+    c.imageSmoothingQuality = 'high';
     c.drawImage(rec.img, sx, sy, fw, fh, dx, dy, targetW, targetH);
     c.imageSmoothingEnabled = prevSmooth;
+    if (prevQuality) c.imageSmoothingQuality = prevQuality;
     labelTopY = dy - 15;
   } else {
     // 載入中或尚未放圖片時的像素備援
@@ -794,7 +835,7 @@ function renderTown() {
     const near = Math.hypot(TW.player.x - b.doorX, TW.player.y - b.doorY) < 95;
     const signW = b.w - 44;
     const signX = Math.round(b.x + 22);
-    const signY = Math.round(b.y - 20);
+    const signY = Math.max(4, Math.round(b.y - 20));
     ctx.fillStyle = near ? 'rgba(38, 24, 12, 0.96)' : 'rgba(26, 16, 10, 0.84)';
     ctx.fillRect(signX, signY, signW, 17);
     ctx.strokeStyle = near ? '#ffe066' : '#e5b24c';
@@ -880,10 +921,105 @@ function openTownNpcModal(npcId) {
   const npc = TOWN_NPCS.find(n => n.id === npcId);
   if (!npc) return;
   if (typeof AudioSys !== 'undefined') AudioSys.sfxClick();
-  if (npc.buildingId === 'potion_shop') return openPotionShopModal(npc);
-  if (npc.buildingId === 'blacksmith')  return openBlacksmithModal(npc);
-  if (npc.buildingId === 'guild')       return openGuildModal(npc);
-  if (npc.buildingId === 'minigame')    return openMinigameIntroModal(npc);
+  const openFacility = () => {
+    if (npc.buildingId === 'potion_shop') return openPotionShopModal(npc);
+    if (npc.buildingId === 'blacksmith')  return openBlacksmithModal(npc);
+    if (npc.buildingId === 'restaurant')  return openRestaurantModal(npc);
+    if (npc.buildingId === 'guild')       return openGuildModal(npc);
+    if (npc.buildingId === 'minigame')    return openMinigameIntroModal(npc);
+  };
+  if (typeof openNpcStoryDialogue === 'function') {
+    openNpcStoryDialogue(npc, openFacility);
+  } else {
+    openFacility();
+  }
+}
+
+// --- 黃銅小館（餐廳：付費內用前 7 種戰前餐，不可外帶） ---
+const RESTAURANT_MEAL_PRICES = {
+  toast_herb:    120,
+  skewer_fire:   200,
+  pie_frost:     220,
+  french_toast:  360,
+  pasta_truffle: 420,
+  feast_star:    680,
+  sundae_star:   680
+};
+
+function getRestaurantMenuItems() {
+  const catalog = (typeof RECIPES_CATALOG !== 'undefined' && Array.isArray(RECIPES_CATALOG)) ? RECIPES_CATALOG : [];
+  return catalog
+    .filter(r => r && r.mode === 'meal')
+    .slice(0, 7)
+    .map(r => ({ ...r, price: RESTAURANT_MEAL_PRICES[r.id] || 200 }));
+}
+
+function openRestaurantModal(npc) {
+  const chefNpc = npc || TOWN_NPCS.find(n => n.id === 'npc_chef');
+  const menu = getRestaurantMenuItems();
+  const activeMeal = (typeof getActiveMealBuff === 'function') ? getActiveMealBuff() : null;
+  const activeHtml = activeMeal
+    ? `<div style="padding:6px 9px;border-radius:8px;background:rgba(42,102,68,0.45);border:1px solid #7ef2c8;font-size:11.5px;color:#d8ffe4;margin-bottom:8px;">
+        🍽️ 目前生效中的戰前餐：<strong>${activeMeal.icon || ''} ${activeMeal.name}</strong>（剩餘 ${activeMeal.battlesLeft} 場戰鬥）<br>
+        <span style="font-size:10.5px;color:#ffe6a3;">※ 點用新餐點會直接覆蓋目前效果</span>
+      </div>`
+    : `<div style="padding:6px 9px;border-radius:8px;background:rgba(36,24,16,0.68);border:1px solid #6b4b24;font-size:11.5px;color:#d9cca8;margin-bottom:8px;">
+        🍽️ <strong>內用限定（不可外帶）</strong>：點餐後效果立即套用至接下來數場戰鬥。
+      </div>`;
+
+  const cardsHtml = menu.map(item => {
+    const canBuy = (G.gold || 0) >= item.price;
+    const iconHtml = (typeof renderFoodIcon === 'function') ? renderFoodIcon(item.id, 38, false) : `<span style="font-size:26px;">${item.icon}</span>`;
+    const rarColor = item.rarity === '傳說' ? '#ffe066' : item.rarity === '稀有' ? '#7cc0ff' : item.rarity === '精良' ? '#7ef2c8' : '#d6c5ae';
+    return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:9px;background:rgba(28,18,12,0.82);border:1px solid #7a5832;font-size:11.5px;">
+      <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+        <div style="width:42px;height:42px;border-radius:8px;background:#21140d;border:1px solid ${rarColor};display:flex;align-items:center;justify-content:center;flex-shrink:0;">${iconHtml}</div>
+        <div style="min-width:0;">
+          <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+            <strong style="color:#fff4cc;font-size:12.5px;">${item.name}</strong>
+            <span style="font-size:10px;padding:0 5px;border-radius:999px;border:1px solid ${rarColor};color:${rarColor};">${item.rarity}</span>
+          </div>
+          <div style="color:#b8f0cf;font-size:10.5px;margin-top:2px;">${item.effectText}</div>
+        </div>
+      </div>
+      <button type="button" class="dg-btn" style="flex-shrink:0;padding:5px 9px;font-size:11px;${canBuy ? 'background:#8a5620;border-color:#ffd885;color:#fff6d6;' : 'opacity:0.5;'}" ${canBuy ? '' : 'disabled'} onclick="dineInRestaurantMeal('${item.id}')">💰 ${item.price}<br>內用</button>
+    </div>`;
+  }).join('');
+
+  showTownModal(`
+    ${renderNpcHeader(chefNpc, `<br>目前金幣：<strong>💰 ${G.gold || 0}</strong>｜<span style="color:#ffcca3;">本店僅限內用，不可外帶</span>`)}
+    ${activeHtml}
+    <div style="display:flex;flex-direction:column;gap:6px;max-height:300px;overflow-y:auto;padding-right:2px;">
+      ${cardsHtml || '<div style="color:#9e9285;font-size:12px;">今日餐點準備中……</div>'}
+    </div>
+  `);
+}
+
+function dineInRestaurantMeal(recipeId) {
+  const menu = getRestaurantMenuItems();
+  const r = menu.find(x => x.id === recipeId);
+  if (!r) return;
+  if ((G.gold || 0) < r.price) {
+    if (typeof showToast === 'function') showToast(`💰 金幣不足！需要 ${r.price} 金幣。`);
+    return;
+  }
+  const hs = (typeof ensureHomesteadState === 'function') ? ensureHomesteadState() : (G.homestead = G.homestead || {});
+  const prev = (typeof getActiveMealBuff === 'function') ? getActiveMealBuff() : hs.activeMeal;
+  G.gold -= r.price;
+  // 僅限內用：直接啟用戰前餐 Buff，絕不增加背包外帶庫存 (hs.foodCounts)
+  hs.activeMeal = {
+    id: r.id, name: r.name, icon: r.icon,
+    battlesLeft: r.battles || 3,
+    buff: { ...(r.mealBuff || {}) }
+  };
+  if (typeof AudioSys !== 'undefined' && AudioSys.sfxHeal) AudioSys.sfxHeal();
+  if (typeof persist === 'function') persist();
+  if (typeof updateTopHud === 'function') updateTopHud();
+  const replaceMsg = prev ? `（已覆蓋原本的「${prev.name}」）` : '';
+  if (typeof showToast === 'function') {
+    showToast(`🍽️ 在黃銅小館享用了「${r.name}」！效果持續 ${r.battles || 3} 場戰鬥${replaceMsg}`);
+  }
+  openRestaurantModal(TOWN_NPCS.find(n => n.id === 'npc_chef'));
 }
 
 // --- 煉金藥店（兩大分類：藥水與強化 ／ 攻擊魔導具） ---
@@ -1106,6 +1242,7 @@ function openGuildModal(npc) {
       <button type="button" class="dg-btn" style="background:#2a6e54;border-color:#7ef2c8;" onclick="townGuildRest()">🛏️ 公會免費休憩（回滿 HP/MP）</button>
       ${compBtn}
       ${typeof openHomesteadGuildModal === 'function' ? `<button type="button" class="dg-btn" style="background:#6e4e18;border-color:#ffd885;color:#fff6d6;" onclick="openHomesteadGuildModal('furniture')">🏡 家園裝飾兌換／圖鑑</button>` : ''}
+      ${typeof openStoryCodexModal === 'function' ? `<button type="button" class="dg-btn" style="background:#3a284f;border-color:#c8a2f0;color:#f3e6ff;" onclick="openStoryCodexModal()">📖 觀測檔案簿</button>` : ''}
     </div>
     <div style="background:rgba(48,32,20,0.72);border:1px solid #c9933b;border-radius:8px;padding:8px 10px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
       <div style="font-size:12px;">

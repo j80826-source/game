@@ -370,9 +370,10 @@ function renderQuizPassageHtml(q) {
 function launchSingleQuiz(semKey, onDone, modeLabel = '寶箱升級', hardOnly = false) {
   const bank = QUESTION_BANK[semKey] || QUESTION_BANK['7-1'];
   const q = pickUniqueQuestion(semKey, hardOnly);
+  const headerPrefix = modeLabel === '逃離殺手' ? '🏃 逃離殺手怪物' : `🧠 知識${modeLabel}`;
   openModal(`
     <div class="modal-header">
-      <h2>🧠 知識${modeLabel} — ${escHtml(bank.label)}</h2>
+      <h2>${headerPrefix} — ${escHtml(bank.label)}</h2>
     </div>
     ${renderQuizPassageHtml(q)}
     <div style="font-size:15px;font-weight:700;margin-bottom:12px;line-height:1.5;">${escHtml(q.q)}</div>
@@ -404,13 +405,16 @@ function launchSingleQuiz(semKey, onDone, modeLabel = '寶箱升級', hardOnly =
       const okMsg = modeLabel === '復活試煉' ? '✅ 答對了！奇蹟復活（恢復 60% HP/MP）！'
         : modeLabel === '高級寶箱難題' ? '✅ 難題破解！高級寶箱解封（必得武器碎片）！'
         : modeLabel === '追擊機會' ? '✅ 答對了！發動 Chance 追擊！'
+        : modeLabel === '逃離殺手' ? '✅ 看破破綻！成功擺脫殺手怪物，無傷脫身！'
         : '✅ 答對了！寶箱成功升級！';
       const failMsg = modeLabel === '復活試煉' ? '❌ 答錯了，將傳送回冒險者公會門前重整旗鼓。'
         : modeLabel === '高級寶箱難題' ? '❌ 難題答錯，高級寶箱維持封印。'
         : modeLabel === '追擊機會' ? '❌ 答錯了，錯失本次追擊機會。'
+        : modeLabel === '逃離殺手' ? '❌ 答錯了！倉皇逃離並承受 15% HP 威壓擦傷。'
         : '❌ 答錯了，僅獲得少量金幣。';
       const btnText = modeLabel === '復活試煉' ? (ok ? '繼續戰鬥' : '傳送至公會門前')
         : modeLabel === '追擊機會' ? '回到戰鬥'
+        : modeLabel === '逃離殺手' ? '快逃吧...'
         : (modeLabel === '高級寶箱難題' && !ok ? '返回迷宮' : '領取獎勵');
       $('sqResult').innerHTML = `
         <strong style="color:${ok ? '#68f2b8' : '#ff7b86'}">${ok ? okMsg : failMsg}</strong>
@@ -1712,11 +1716,14 @@ function openShopModal(tab = 'potions', venue = 'general') {
   const bufLabel = id => (ARMOR_BUFFS.find(b => b.id === id) || ARMOR_BUFFS[0]).label;
 
   let headerTitle = '⚙️ 蜜莉亞的蒸氣工坊雜貨鋪';
+  const miliaDgQuote = (MODE === 'dungeon' && DG && DG.dungeon && typeof getDungeonMiliaEntry === 'function')
+    ? `「${getDungeonMiliaEntry(DG.dungeon.id).text}」`
+    : '「歡迎光臨蜜莉亞的雜貨鋪♪ 這裡專賣冒險藥水與戰鬥強化道具喔！」';
   let bannerHtml = `
     <img src="${SHOPKEEPER_IMG}" alt="商店老闆娘蜜莉亞" style="width:70px;height:70px;border-radius:10px;border:2px solid var(--accent);object-fit:cover;flex-shrink:0;">
     <div style="font-size:12px;line-height:1.5;">
       <div style="font-weight:700;color:#ffe08a;font-size:13px;">🔔 商店老闆娘・蜜莉亞</div>
-      <div style="color:#f5effa;margin-top:2px;">${MODE === 'dungeon' ? '「呼～我在地下城一樓入口等你喔！往深層前進前記得補滿藥水！」' : '「歡迎光臨蜜莉亞的雜貨鋪♪ 這裡專賣冒險藥水與戰鬥強化道具喔！」'}</div>
+      <div style="color:#f5effa;margin-top:2px;">${miliaDgQuote}</div>
     </div>`;
   let subNavHtml = '';
 
@@ -2636,7 +2643,11 @@ function triggerDungeonInteract() {
   const it = DG.nearbyInteract;
   if (it.type === 'shop') {
     AudioSys.sfxClick();
-    openShopModal('hub');
+    if (typeof openDungeonMiliaDialogue === 'function' && DG && DG.dungeon) {
+      openDungeonMiliaDialogue(DG.dungeon.id, () => openShopModal('hub'));
+    } else {
+      openShopModal('hub');
+    }
   } else if (it.type === 'chest') {
     if (it.locked) {
       AudioSys.sfxWrong();

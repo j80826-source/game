@@ -21,6 +21,19 @@ function openChestModal(ch) {
       ? `<div style="margin-top:4px;color:#a8f0c8;font-weight:700;font-size:12px;">🏡 家園收集物：${rareHsDrops.map(d => `${d.icon}${d.name}×${d.amt}`).join('、')}</div>`
       : '';
     persist();
+    const isD8FinalChest = !!(DG && DG.dungeon && Number(DG.dungeon.id) === 8);
+    const finishRareChest = () => {
+      closeModal();
+      if (isD8FinalChest) {
+        if (G) G.savedDungeonRun = null;
+        DG = null;
+        BT = null;
+        if (typeof persist === 'function') persist(true);
+        if (typeof enterTown === 'function') enterTown({ x: 124, y: 342, dir: 'up' });
+        else setMode('town');
+        if (typeof showToast === 'function') showToast('✨ 完成「虛空終焉神殿」，已傳送返回城鎮公會門前！');
+      }
+    };
     const blockReason = isArmorDrop ? null : getWeaponEquipBlockReason(item);
     openModal(`
       <div class="modal-header">
@@ -34,21 +47,22 @@ function openChestModal(ch) {
           <div style="margin-top:4px;font-size:12px;">${isArmorDrop ? `防禦數值：+${item.def}` : `武器數值：+${item.atk}｜${weaponRangeLabel(item)}｜屬性：${elemById(item.element).icon} ${elemById(item.element).name}`}</div>
           <div style="margin-top:5px;color:#ffe066;font-weight:700;font-size:12px;">✨ 稀有寶箱額外掉落：武器碎片 ×${rareWShards}${rareWShards >= 5 ? '（大獎 5+！）' : ''}</div>
           ${rareHsHtml}
+          ${isD8FinalChest ? '<div style="margin-top:6px;color:#a8e6ff;font-size:11.5px;font-weight:700;">🏘️ 領取後將直接傳送回艾瑟利亞城鎮・冒險者公會門前</div>' : ''}
         </div>
       </div>
       <div style="display:flex;justify-content:flex-end;gap:8px;">
-        <button class="btn btn-primary" id="btnEquipNow" ${blockReason ? 'disabled' : ''}>${blockReason ? `🔒 ${blockReason}` : '立即裝備'}</button>
-        <button class="btn" id="btnKeepBag">收入背包</button>
+        <button class="btn btn-primary" id="btnEquipNow" ${blockReason ? 'disabled' : ''}>${blockReason ? `🔒 ${blockReason}` : (isD8FinalChest ? '立即裝備並回公會' : '立即裝備')}</button>
+        <button class="btn" id="btnKeepBag">${isD8FinalChest ? '收入背包並回公會' : '收入背包'}</button>
       </div>
     `);
-    $('mClose').onclick = $('btnKeepBag').onclick = closeModal;
+    $('mClose').onclick = $('btnKeepBag').onclick = finishRareChest;
     $('btnEquipNow').onclick = () => {
       if (isArmorDrop) {
-        G.equippedArmorId = item.id; persist(); showToast(`🛡️ 已換穿 ${item.name}！`); closeModal();
+        G.equippedArmorId = item.id; persist(); showToast(`🛡️ 已換穿 ${item.name}！`); finishRareChest();
       } else {
         const reason = getWeaponEquipBlockReason(item);
         if (reason) return showToast(`🔒 無法裝備（${reason}），已收進背包！`);
-        G.equippedWeaponId = item.id; persist(); showToast(`⚔️ 已裝備 ${item.name}！`); closeModal();
+        G.equippedWeaponId = item.id; persist(); showToast(`⚔️ 已裝備 ${item.name}！`); finishRareChest();
       }
     };
     return;

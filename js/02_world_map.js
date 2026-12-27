@@ -1989,6 +1989,11 @@ function renderWorldMap() {
     }
   }
 
+  // 7b. 北方邊界黑紅蠟筆巨大裂縫（進入第 7 座地下城後出現，直到通關第 8 座地下城為止）
+  if (isNorthRiftActive()) {
+    drawWorldNorthCrayonRift(ctx, ox, oy, animTick);
+  }
+
   // 8. 點擊移動目標圈
   if (WM.target) {
     ctx.strokeStyle = '#ffe066';
@@ -1999,6 +2004,216 @@ function renderWorldMap() {
   }
 
   ctx.restore();
+}
+
+/* ============================================================
+   10B. 北方邊界黑紅蠟筆巨大裂縫特效（進入第 7 關～攻略完第 8 關前）
+   ============================================================ */
+const WM_RIFT_H = 260;
+let _wmNorthRiftCanvas = null;
+
+function isNorthRiftActive() {
+  if (!G) return false;
+  const cleared = Array.isArray(G.clearedDungeons) ? G.clearedDungeons : [];
+  if (cleared.includes(8)) return false;
+  const st = (G.story && typeof G.story === 'object') ? G.story : null;
+  return !!(st && (st.enteredD7 || cleared.includes(7)));
+}
+
+function _riftRand(seed) {
+  let s = (seed >>> 0) || 1;
+  return () => {
+    s = (s + 0x6D2B79F5) >>> 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// 取得某 X 座標的鋸齒裂縫深度（靠東北側「虛空終焉神殿」上方最深、最寬）
+function _northRiftDepthAt(x) {
+  const peak = Math.exp(-Math.pow((x - 3320) / 860, 2));
+  const midWave = Math.sin(x * 0.0085) * 18 + Math.sin(x * 0.023 + 1.2) * 14 + Math.cos(x * 0.055) * 9;
+  const jag = Math.sin(x * 0.17) * 7 + Math.cos(x * 0.31 + 0.7) * 5;
+  return Math.max(38, Math.min(188, 62 + peak * 92 + midWave + jag));
+}
+
+// 繪製粗糙斷續蠟筆筆觸
+function _strokeCrayonLine(c, x1, y1, x2, y2, color, width, alpha, rng) {
+  const dist = Math.hypot(x2 - x1, y2 - y1);
+  const steps = Math.max(2, Math.floor(dist / 5));
+  c.strokeStyle = color;
+  c.lineWidth = width;
+  c.lineCap = 'round';
+  c.globalAlpha = alpha;
+  c.beginPath();
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const jx = (rng() - 0.5) * 3.2;
+    const jy = (rng() - 0.5) * 3.2;
+    const px0 = x1 + (x2 - x1) * t + jx;
+    const py0 = y1 + (y2 - y1) * t + jy;
+    if (i === 0 || rng() < 0.14) c.moveTo(px0, py0); // 蠟筆斷墨跳針感
+    else c.lineTo(px0, py0);
+  }
+  c.stroke();
+}
+
+function getWorldNorthRiftCanvas() {
+  if (_wmNorthRiftCanvas) return _wmNorthRiftCanvas;
+  const cvs = document.createElement('canvas');
+  cvs.width = WM_W;
+  cvs.height = WM_RIFT_H;
+  const c = cvs.getContext('2d');
+  const rng = _riftRand(7082026);
+
+  // 1. 寬鬆外圈血紅蠟筆暈塗（粗斜排線營造厚重手繪摩擦感）
+  const redSwatches = ['#7a0c12', '#9e141c', '#52070b', '#c4212b', '#380408'];
+  for (let x = 0; x < WM_W; x += 6) {
+    const d = _northRiftDepthAt(x);
+    const outerD = d + 18 + rng() * 28;
+    const col = redSwatches[Math.floor(rng() * redSwatches.length)];
+    _strokeCrayonLine(
+      c,
+      x + (rng() - 0.5) * 14, -4,
+      x - 16 + rng() * 34, outerD,
+      col, 3.2 + rng() * 4.5, 0.28 + rng() * 0.32, rng
+    );
+  }
+
+  // 2. 裂縫黑核底影（不規則鋸齒撕裂剪影）
+  c.globalAlpha = 0.86;
+  c.fillStyle = '#0f0507';
+  c.beginPath();
+  c.moveTo(0, 0);
+  for (let x = 0; x <= WM_W; x += 14) {
+    c.lineTo(x, _northRiftDepthAt(x) * 0.82 + (rng() - 0.5) * 14);
+  }
+  c.lineTo(WM_W, 0);
+  c.closePath();
+  c.fill();
+
+  // 3. 交叉疊塗炭黑與深紅蠟筆筆觸（重現黑紅蠟筆反覆塗抹的壓迫感）
+  for (let x = 0; x < WM_W; x += 5) {
+    const d = _northRiftDepthAt(x);
+    // 方向 A：右上到左下炭黑刮線
+    _strokeCrayonLine(
+      c,
+      x + rng() * 12, -2 + rng() * 16,
+      x - 18 - rng() * 18, d * (0.65 + rng() * 0.42),
+      rng() < 0.72 ? '#0b0305' : '#2b060a',
+      2.4 + rng() * 3.8, 0.52 + rng() * 0.36, rng
+    );
+    // 方向 B：邊緣焦紅描邊刻畫撕裂邊界
+    if (rng() < 0.68) {
+      const yEdge = d * (0.72 + rng() * 0.30);
+      _strokeCrayonLine(
+        c,
+        x - 10, yEdge - 14 + rng() * 10,
+        x + 16 + rng() * 14, yEdge + 12 + rng() * 12,
+        rng() < 0.5 ? '#c81d25' : '#800f15',
+        1.8 + rng() * 2.8, 0.45 + rng() * 0.40, rng
+      );
+    }
+  }
+
+  // 4. 向下撕開的鋸齒狀黑紅分枝裂紋（越靠東方神殿越密集）
+  const branchCount = 26;
+  for (let i = 0; i < branchCount; i++) {
+    const bx = 120 + (i / branchCount) * (WM_W - 240) + (rng() - 0.5) * 90;
+    const isEast = bx > 2400;
+    let cx = bx;
+    let cy = _northRiftDepthAt(bx) * 0.68;
+    const segs = isEast ? 7 : 5;
+    for (let s = 0; s < segs; s++) {
+      const nx = cx + (rng() - 0.48) * 34;
+      const ny = cy + 12 + rng() * (isEast ? 22 : 16);
+      if (ny > WM_RIFT_H - 6) break;
+      _strokeCrayonLine(c, cx, cy, nx, ny, '#b81922', 4.2 - s * 0.45, 0.62, rng);
+      _strokeCrayonLine(c, cx + 1, cy, nx + 1, ny, '#090204', 2.2 - s * 0.22, 0.85, rng);
+      cx = nx; cy = ny;
+    }
+  }
+
+  // 5. 蠟筆紙紋顆粒刮擦（destination-out 隨機留白微點，重現真實蠟筆吃色不全的粗糙質感）
+  c.globalCompositeOperation = 'destination-out';
+  for (let i = 0; i < 6500; i++) {
+    const gx = rng() * WM_W;
+    const dMax = _northRiftDepthAt(gx) + 46;
+    const gy = rng() * Math.min(WM_RIFT_H, dMax);
+    const sz = 1 + rng() * 2.4;
+    c.globalAlpha = 0.22 + rng() * 0.52;
+    c.fillStyle = '#000';
+    c.fillRect(gx, gy, sz, sz * (0.6 + rng() * 0.9));
+  }
+  // 橫向紙纖維細刮痕
+  for (let i = 0; i < 420; i++) {
+    const gx = rng() * WM_W;
+    const gy = rng() * 190;
+    c.globalAlpha = 0.16 + rng() * 0.28;
+    c.fillRect(gx, gy, 8 + rng() * 24, 1);
+  }
+  c.globalCompositeOperation = 'source-over';
+  c.globalAlpha = 1;
+
+  _wmNorthRiftCanvas = cvs;
+  return cvs;
+}
+
+function drawWorldNorthCrayonRift(c, ox, oy, tick) {
+  c.save();
+
+  // A. 遠距北方壓迫紅霧（即使玩家稍微往南走，也能隱約感到北方傳來黑紅暈染）
+  const distFactor = Math.max(0.22, Math.min(1, 1 - (WM.camY / 1100)));
+  const pulse = 0.85 + Math.sin(tick * 0.045) * 0.15;
+  const haze = c.createLinearGradient(0, 0, 0, 128);
+  haze.addColorStop(0, `rgba(110, 10, 16, ${(0.36 * distFactor * pulse).toFixed(2)})`);
+  haze.addColorStop(0.55, `rgba(42, 4, 8, ${(0.16 * distFactor * pulse).toFixed(2)})`);
+  haze.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  c.fillStyle = haze;
+  c.fillRect(0, 0, WM_VIEW_W, 128);
+
+  // B. 繪製預先烘焙的巨型黑紅蠟筆裂縫（只繪製畫面可視區段，維持 60 FPS）
+  if (oy > -WM_RIFT_H - 20) {
+    const riftCvs = getWorldNorthRiftCanvas();
+    const srcX = Math.max(0, Math.floor(WM.camX));
+    const srcW = Math.min(WM_VIEW_W + 4, WM_W - srcX);
+    if (srcW > 0) {
+      c.drawImage(riftCvs, srcX, 0, srcW, WM_RIFT_H, srcX + ox, oy, srcW, WM_RIFT_H);
+    }
+
+    // C. 手繪逐格沸騰效果（Line Boil：約 6 FPS 抖動幾筆活體黑紅蠟筆刮線）
+    const boilFrame = Math.floor(tick / 10);
+    const brng = _riftRand(9100 + boilFrame * 131 + Math.floor(srcX / 64));
+    for (let i = 0; i < 18; i++) {
+      const wx = srcX + brng() * srcW;
+      const d = _northRiftDepthAt(wx);
+      const sx = wx + ox;
+      const sy = oy + d * (0.45 + brng() * 0.55);
+      _strokeCrayonLine(
+        c,
+        sx - 10 + brng() * 6, sy - 10 + brng() * 6,
+        sx + 12 + brng() * 12, sy + 14 + brng() * 14,
+        brng() < 0.55 ? '#e0242e' : '#0b0204',
+        1.6 + brng() * 2.4,
+        0.55 + brng() * 0.30,
+        brng
+      );
+    }
+
+    // D. 緩慢飄落的黑紅蠟筆灰屑粒子
+    for (let i = 0; i < 20; i++) {
+      const seedX = (i * 211 + Math.floor(tick * 0.35 + i * 17)) % Math.max(1, WM_VIEW_W);
+      const driftY = ((tick * (0.35 + (i % 4) * 0.14) + i * 43) % 190) + oy;
+      if (driftY < -6 || driftY > WM_VIEW_H) continue;
+      c.globalAlpha = 0.55 + 0.35 * Math.sin(tick * 0.08 + i);
+      c.fillStyle = i % 3 === 0 ? '#e62c36' : (i % 3 === 1 ? '#170609' : '#8c1018');
+      const sz = 2 + (i % 3);
+      c.fillRect(Math.round(seedX), Math.round(driftY), sz, sz + 1);
+    }
+  }
+
+  c.restore();
 }
 
 /* ============================================================

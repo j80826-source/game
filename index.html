@@ -797,29 +797,38 @@
         position: static !important;
         width: 100% !important;
         max-width: 100% !important;
-        padding: 6px 8px !important;
+        padding: 5px 8px !important;
         font-size: 11px !important;
         background: rgba(28, 22, 48, 0.92) !important;
         border: 1px solid var(--border);
         border-radius: 8px;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        gap: 6px !important;
+        flex-wrap: wrap !important;
+        flex-shrink: 0 !important;
       }
       .dg-top-actions {
-        margin-top: 6px !important;
-        gap: 6px !important;
+        margin-top: 0 !important;
+        display: flex !important;
+        align-items: center !important;
+        gap: 5px !important;
+        flex-wrap: wrap !important;
       }
       .dg-top-actions .dg-btn {
-        padding: 6px 10px !important;
+        padding: 5px 9px !important;
         font-size: 11px !important;
       }
       .dg-bottom-left { display: none !important; }
 
-      /* 左下角類比搖桿放大至 132x132px（與互動鈕、奔跑鈕拉開距離防止誤觸） */
+      /* 左下角類比搖桿自適應尺寸（不與上方資訊列重疊，跑步鈕置於右側並排） */
       #joystickZone, #townJoystickZone, #hsJoystickZone, #worldJoystickZone {
         position: absolute !important;
-        left: 12px !important;
-        bottom: 10px !important;
-        width: 132px !important;
-        height: 132px !important;
+        left: 10px !important;
+        bottom: 6px !important;
+        width: clamp(92px, 15dvh, 118px) !important;
+        height: clamp(92px, 15dvh, 118px) !important;
         z-index: 35 !important;
         touch-action: none !important;
       }
@@ -829,10 +838,12 @@
       }
       #btnDgRun, #btnTownRun, #btnHsRun, #btnWmRun {
         position: absolute !important;
-        left: 0 !important;
-        top: -42px !important;
+        left: calc(100% + 10px) !important;
+        top: auto !important;
+        bottom: 10px !important;
         padding: 6px 12px !important;
         font-size: 12px !important;
+        white-space: nowrap !important;
         z-index: 34 !important;
         touch-action: manipulation !important;
       }
@@ -1489,6 +1500,183 @@ body[data-mode="battle"] #battleCmdPanel {
 .qb-unit-btn.selected .qb-unit-count {
   color: #ffe39e;
 }
+
+/* === 專屬 RPG 底部 NPC 對話框與微克蘇魯白雜訊閃爍 === */
+#storyDialogueOverlay {
+  position: absolute;
+  inset: 0;
+  z-index: 90;
+  display: none;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 12px 14px 14px;
+  background: linear-gradient(180deg, rgba(10, 6, 4, 0) 45%, rgba(10, 6, 4, 0.55) 100%);
+  cursor: pointer;
+}
+#storyDialogueOverlay.open {
+  display: flex;
+}
+#storyStaticOverlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background:
+    repeating-linear-gradient(0deg, rgba(255,255,255,0.22) 0 2px, rgba(0,0,0,0.32) 2px 4px),
+    repeating-linear-gradient(90deg, rgba(200,220,255,0.16) 0 3px, rgba(20,10,30,0.24) 3px 6px);
+  mix-blend-mode: screen;
+}
+#storyStaticOverlay.active {
+  animation: storyStaticBurst 0.32s steps(6) 1;
+}
+@keyframes storyStaticBurst {
+  0%   { opacity: 0; transform: translateX(0); }
+  20%  { opacity: 0.78; transform: translateX(-3px); }
+  45%  { opacity: 0.45; transform: translateX(4px); }
+  70%  { opacity: 0.85; transform: translateX(-2px); }
+  100% { opacity: 0; transform: translateX(0); }
+}
+.story-dlg-box {
+  position: relative;
+  width: 100%;
+  max-width: 760px;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(46, 30, 20, 0.96) 0%, rgba(24, 15, 10, 0.97) 100%);
+  border: 2px solid #e5b24c;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 232, 175, 0.25);
+  color: #f7ebd8;
+  animation: storyBoxIn 0.18s ease-out both;
+}
+.story-dlg-box.eerie {
+  background: linear-gradient(180deg, rgba(36, 20, 38, 0.97) 0%, rgba(16, 8, 20, 0.98) 100%);
+  border-color: #a970d6;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.84), 0 0 18px rgba(155, 80, 210, 0.28);
+}
+@keyframes storyBoxIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.story-dlg-portrait {
+  flex-shrink: 0;
+}
+.story-dlg-icon {
+  width: 52px;
+  height: 52px;
+  border-radius: 8px;
+  background: #26180f;
+  border: 1.5px solid #e5b24c;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 26px;
+}
+.story-dlg-box.eerie .story-dlg-icon {
+  border-color: #a970d6;
+  background: #1b0f22;
+}
+.story-dlg-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.story-dlg-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.story-dlg-speaker-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.story-dlg-name {
+  font-size: 14px;
+  font-weight: 800;
+  color: #ffe39e;
+  letter-spacing: 0.4px;
+}
+.story-dlg-box.eerie .story-dlg-name {
+  color: #e6beff;
+}
+.story-dlg-role {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(229, 178, 76, 0.16);
+  border: 1px solid rgba(229, 178, 76, 0.45);
+  color: #f3d285;
+}
+.story-dlg-box.eerie .story-dlg-role {
+  background: rgba(169, 112, 214, 0.18);
+  border-color: rgba(169, 112, 214, 0.55);
+  color: #d8b4f5;
+}
+.story-dlg-skip {
+  padding: 2px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(203, 177, 142, 0.45);
+  background: rgba(0, 0, 0, 0.35);
+  color: #d9c4a6;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: var(--font);
+  flex-shrink: 0;
+}
+.story-dlg-skip:hover {
+  border-color: #ffe066;
+  color: #fff3cc;
+}
+.story-dlg-text {
+  font-size: 13.5px;
+  line-height: 1.62;
+  color: #f7ebd8;
+  min-height: 42px;
+  white-space: pre-wrap;
+}
+.story-dlg-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11px;
+  color: #cbb18e;
+}
+.story-dlg-next {
+  color: #ffe066;
+  font-weight: 700;
+  animation: storyNextBlink 1.1s ease-in-out infinite alternate;
+}
+.story-dlg-box.eerie .story-dlg-next {
+  color: #d8a3ff;
+}
+@keyframes storyNextBlink {
+  from { opacity: 0.55; }
+  to   { opacity: 1; }
+}
+@media (max-width: 720px), (orientation: portrait) and (max-width: 900px) {
+  #storyDialogueOverlay {
+    position: fixed !important;
+    inset: 0 !important;
+    padding: 12px 10px max(18px, env(safe-area-inset-bottom)) !important;
+    z-index: 200 !important;
+  }
+  .story-dlg-box {
+    padding: 10px 11px;
+    gap: 9px;
+  }
+  .story-dlg-text {
+    font-size: 13px;
+  }
+}
 </style>
 </head>
 <body>
@@ -1522,7 +1710,7 @@ body[data-mode="battle"] #battleCmdPanel {
       <div class="hud-pill" title="冒險體力（每日00:00重置）">⚡<span id="hudStamina">2/2</span></div>
       <div class="hud-pill" title="金幣"><svg viewBox="0 0 16 16" width="15" height="15" style="vertical-align:-2px;image-rendering:pixelated;flex-shrink:0;" aria-hidden="true"><rect x="5" y="1" width="6" height="1" fill="#2a1e36"/><rect x="3" y="2" width="2" height="1" fill="#2a1e36"/><rect x="11" y="2" width="2" height="1" fill="#2a1e36"/><rect x="2" y="3" width="1" height="2" fill="#2a1e36"/><rect x="13" y="3" width="1" height="2" fill="#2a1e36"/><rect x="1" y="5" width="1" height="6" fill="#2a1e36"/><rect x="14" y="5" width="1" height="6" fill="#2a1e36"/><rect x="2" y="11" width="1" height="2" fill="#2a1e36"/><rect x="13" y="11" width="1" height="2" fill="#2a1e36"/><rect x="3" y="13" width="2" height="1" fill="#2a1e36"/><rect x="11" y="13" width="2" height="1" fill="#2a1e36"/><rect x="5" y="14" width="6" height="1" fill="#2a1e36"/><rect x="5" y="2" width="6" height="12" fill="#f2b824"/><rect x="3" y="3" width="10" height="10" fill="#f2b824"/><rect x="2" y="5" width="12" height="6" fill="#f2b824"/><rect x="5" y="2" width="5" height="2" fill="#fff3a1"/><rect x="3" y="3" width="3" height="3" fill="#fff3a1"/><rect x="2" y="5" width="2" height="3" fill="#ffe066"/><rect x="5" y="12" width="6" height="2" fill="#b87314"/><rect x="11" y="10" width="2" height="3" fill="#b87314"/><rect x="12" y="6" width="2" height="5" fill="#d48c1c"/><rect x="6" y="4" width="4" height="8" fill="#ffe878"/><rect x="7" y="5" width="2" height="6" fill="#c97d12"/><rect x="7" y="5" width="1" height="4" fill="#fff7c2"/></svg><span id="hudGold">100</span></div>
       <div id="soundWrap" style="position:relative;display:inline-flex;align-items:center;">
-        <button id="btnSound" class="hud-btn" type="button" title="音量設定／靜音">🔊</button>
+        <button id="btnSound" class="hud-btn" type="button" title="音量設定／靜音">🔇</button>
         <div id="soundPopover" style="display:none;position:absolute;top:calc(100% + 6px);right:0;width:210px;padding:10px 12px;border-radius:11px;background:linear-gradient(180deg,#3b2618 0%,#20140d 100%);border:2px solid #e5b24c;box-shadow:0 12px 28px rgba(0,0,0,0.75);z-index:120;color:#fff4d2;font-size:12px;">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-weight:700;color:#ffe680;">
             <span>🎵 音樂音量</span>
@@ -1531,7 +1719,7 @@ body[data-mode="battle"] #battleCmdPanel {
           <input id="bgmVolSlider" type="range" min="0" max="100" step="1" value="10" style="width:100%;accent-color:#f2b749;cursor:pointer;margin-bottom:8px;">
           <div style="display:flex;gap:6px;">
             <button id="btnToggleBgm" type="button" class="hud-btn" style="flex:1;padding:4px 6px;font-size:11px;">🎵 音樂：開</button>
-            <button id="btnToggleAllAudio" type="button" class="hud-btn" style="flex:1;padding:4px 6px;font-size:11px;">🔊 總音：開</button>
+            <button id="btnToggleAllAudio" type="button" class="hud-btn" style="flex:1;padding:4px 6px;font-size:11px;">🔇 總音：關</button>
           </div>
         </div>
       </div>
@@ -1836,6 +2024,7 @@ body[data-mode="battle"] #battleCmdPanel {
   <script src="./js/02_world_map.js"></script>
   <script src="./js/02b_town_system.js"></script>
   <script src="./js/02c_homestead_system.js"></script>
+  <script src="./js/02d_story_data.js"></script>
   <script src="./js/03_dungeon_explore.js"></script>
   <script src="./js/03b_chest_quiz_reward.js"></script>
   <script src="./js/04_battle_engine.js"></script>

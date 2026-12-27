@@ -539,7 +539,7 @@ let _hsInteriorPreloaded = false;
 function preloadHomesteadExteriorSprites() {
   if (_hsExteriorPreloaded) return;
   _hsExteriorPreloaded = true;
-  ['house_exterior.png', 'farm_bg.png', 'pasture_bg.png',
+  ['homestead_bg.jpg', 'house_exterior.png', 'farm_bg.png', 'pasture_bg.png',
     'animal_chick.png', 'animal_sheep.png',
     'animal_slime_bunny.png', 'animal_crystal_pig.png', 'animal_moon_deer.png'
   ].forEach(getHomeSprite);
@@ -954,7 +954,7 @@ function drawHomesteadHouseExterior(c, x, y, tick) {
 
 /** 繪製農田（支援真實種植狀態、澆水濕土、3 階段像素作物與成熟提示；保留 farm_bg.png） */
 function drawHomesteadFarmArea(c, tick) {
-  const fx = 342, fy = 66, fw = 236, fh = 114;
+  const fx = 342, fy = 38, fw = 236, fh = 114;
   const farmSp = getHomeSprite('farm_bg.png');
   const hasFarmSp = farmSp && farmSp.ready && farmSp.img.naturalWidth > 0 && farmSp.img.naturalHeight > 0;
   if (hasFarmSp) {
@@ -1263,7 +1263,7 @@ function enterHomestead(spawnOpts) {
   preloadHomesteadExteriorSprites();
   ensureHomesteadState();
   const sx = (spawnOpts && typeof spawnOpts.x === 'number') ? spawnOpts.x : 582;
-  const sy = (spawnOpts && typeof spawnOpts.y === 'number') ? spawnOpts.y : 188;
+  const sy = (spawnOpts && typeof spawnOpts.y === 'number') ? spawnOpts.y : 180;
   const sdir = (spawnOpts && spawnOpts.dir) ? spawnOpts.dir : 'left';
   HS = {
     player: { x: sx, y: sy, dir: sdir, frame: 0, moving: false, running: false },
@@ -1305,10 +1305,10 @@ function enterHome() {
 
 function isHomesteadBlocked(x, y) {
   if (x < 18 || x > HS_W - 18 || y < 28 || y > HS_H - 18) return true;
-  // 主角小屋牆基碰撞
-  if (x > 84 && x < 246 && y > 130 && y < 204) return true;
-  // 農田區圍欄碰撞
-  if (x > 336 && x < 584 && y > 62 && y < 184) return true;
+  // 主角小屋牆基碰撞（對齊 homestead_bg.jpg 小屋座標 x=76, y=56）
+  if (x > 82 && x < 244 && y > 110 && y < 184) return true;
+  // 農田區圍欄碰撞（對齊 fy=38..152）
+  if (x > 336 && x < 584 && y > 34 && y < 154) return true;
   // 牧場區圍欄碰撞
   if (x > 336 && x < 584 && y > 212 && y < 334) return true;
   return false;
@@ -1383,10 +1383,10 @@ function updateHomesteadActor(isInterior) {
 
   // 偵測附近互動物件
   if (!isInterior) {
-    if (Math.hypot(HS.player.x - 166, HS.player.y - 214) < 42) HS.nearObj = 'door';
-    else if (HS.player.x > 322 && HS.player.x < 596 && HS.player.y > 164 && HS.player.y < 208) HS.nearObj = 'farm';
-    else if (HS.player.x > 322 && HS.player.x < 596 && HS.player.y >= 200 && HS.player.y < 236) HS.nearObj = 'pasture';
-    else if (Math.hypot(HS.player.x - 614, HS.player.y - 190) < 40) HS.nearObj = 'toTown';
+    if (Math.hypot(HS.player.x - 164, HS.player.y - 194) < 42) HS.nearObj = 'door';
+    else if (HS.player.x > 322 && HS.player.x < 596 && HS.player.y > 144 && HS.player.y < 186) HS.nearObj = 'farm';
+    else if (HS.player.x > 322 && HS.player.x < 596 && HS.player.y >= 186 && HS.player.y < 236) HS.nearObj = 'pasture';
+    else if (Math.hypot(HS.player.x - 614, HS.player.y - 180) < 40) HS.nearObj = 'toTown';
     else HS.nearObj = null;
   } else {
     if (HS.editMode) HS.nearObj = null;
@@ -1572,49 +1572,65 @@ function renderHomestead() {
   ctx.translate(rc.offsetX, rc.offsetY);
   ctx.imageSmoothingEnabled = false;
 
-  // 細緻草地與精細石板道路（連接東側城鎮出口、家門、農田與牧場）
-  drawHomesteadGroundAndRoads(ctx);
+  // 優先使用新版蒸氣龐克莊園背景圖 homestead_bg.jpg（載入前自動退回手繪石板地）
+  const bgSp = getHomeSprite('homestead_bg.jpg');
+  const hasBgImg = !!(bgSp && bgSp.ready && bgSp.img.naturalWidth > 0);
+  if (hasBgImg) {
+    ctx.drawImage(bgSp.img, 0, 0, HS_W, HS_H);
+    // 東側返回城鎮地標（置中於新石磚道路 y=149..211）
+    px(ctx, 596, 162, 42, 36, '#487633');
+    px(ctx, 598, 164, 38, 32, '#8a6226');
+    px(ctx, 600, 166, 34, 28, '#cf9c42');
+    px(ctx, 600, 166, 34, 3, '#f0cc75');
+    px(ctx, 600, 191, 34, 3, '#a67428');
+    ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#24160b';
+    ctx.fillText('▶', 617, 178);
+    ctx.fillText('城鎮', 617, 189);
+  } else {
+    drawHomesteadGroundAndRoads(ctx);
+  }
 
   // 農田與牧場區域
   drawHomesteadFarmArea(ctx, HS.tick);
   drawHomesteadPastureArea(ctx, HS.tick);
 
-  // 裝飾大樹（套用大地圖立體樹建模並適度放大比例 1.18×～1.36×）
-  const trees = [
-    { x: 32,  y: 54,  s: 1.22, b: 'forest' },
-    { x: 84,  y: 48,  s: 1.18, b: 'plain'  },
-    { x: 250, y: 50,  s: 1.20, b: 'plain'  },
-    { x: 300, y: 58,  s: 1.28, b: 'forest' },
-    { x: 608, y: 60,  s: 1.28, b: 'plain'  },
-    { x: 32,  y: 274, s: 1.32, b: 'plain'  },
-    { x: 76,  y: 324, s: 1.36, b: 'forest' },
-    { x: 174, y: 334, s: 1.26, b: 'plain'  },
-    { x: 274, y: 326, s: 1.34, b: 'forest' },
-    { x: 608, y: 318, s: 1.32, b: 'forest' }
-  ];
-  // Y 排序圖層：房屋、大地圖大樹、隨從、主角
+  // Y 排序圖層：房屋、（備援背景時的大樹）、隨從、主角
   const drawList = [];
-  drawList.push({ y: 204, fn: () => drawHomesteadHouseExterior(ctx, 78, 76, HS.tick) });
-  trees.forEach(({ x: tx, y: ty, s, b }) => {
-    drawList.push({
-      y: ty + 6,
-      fn: () => {
-        if (typeof drawDetailedTreeOrProp === 'function') {
-          ctx.save();
-          ctx.translate(tx, ty);
-          ctx.scale(s, s);
-          drawDetailedTreeOrProp(ctx, 0, 0, b);
-          ctx.restore();
-        } else {
-          cFillEllipse(ctx, tx, ty + 4, 22 * s, 8 * s, 'rgba(18,30,14,0.34)');
-          px(ctx, tx - 6, ty - 12, 12, 18, '#5c3c24');
-          px(ctx, tx - 22, ty - 38, 44, 30, '#276131');
-          px(ctx, tx - 17, ty - 45, 34, 24, '#3a8742');
-          px(ctx, tx - 10, ty - 42, 16, 10, '#62bd5b');
+  drawList.push({ y: 184, fn: () => drawHomesteadHouseExterior(ctx, 76, 56, HS.tick) });
+  if (!hasBgImg) {
+    const trees = [
+      { x: 32,  y: 54,  s: 1.22, b: 'forest' },
+      { x: 84,  y: 48,  s: 1.18, b: 'plain'  },
+      { x: 250, y: 50,  s: 1.20, b: 'plain'  },
+      { x: 300, y: 58,  s: 1.28, b: 'forest' },
+      { x: 608, y: 60,  s: 1.28, b: 'plain'  },
+      { x: 32,  y: 274, s: 1.32, b: 'plain'  },
+      { x: 76,  y: 324, s: 1.36, b: 'forest' },
+      { x: 174, y: 334, s: 1.26, b: 'plain'  },
+      { x: 274, y: 326, s: 1.34, b: 'forest' },
+      { x: 608, y: 318, s: 1.32, b: 'forest' }
+    ];
+    trees.forEach(({ x: tx, y: ty, s, b }) => {
+      drawList.push({
+        y: ty + 6,
+        fn: () => {
+          if (typeof drawDetailedTreeOrProp === 'function') {
+            ctx.save();
+            ctx.translate(tx, ty);
+            ctx.scale(s, s);
+            drawDetailedTreeOrProp(ctx, 0, 0, b);
+            ctx.restore();
+          } else {
+            cFillEllipse(ctx, tx, ty + 4, 22 * s, 8 * s, 'rgba(18,30,14,0.34)');
+            px(ctx, tx - 6, ty - 12, 12, 18, '#5c3c24');
+            px(ctx, tx - 22, ty - 38, 44, 30, '#276131');
+            px(ctx, tx - 17, ty - 45, 34, 24, '#3a8742');
+            px(ctx, tx - 10, ty - 42, 16, 10, '#62bd5b');
+          }
         }
-      }
+      });
     });
-  });
+  }
 
   const activeComps = (G && Array.isArray(G.activeCompanions)) ? G.activeCompanions.slice(0, 2) : [];
   activeComps.forEach((cid, idx) => {
@@ -1635,11 +1651,11 @@ function renderHomestead() {
   drawList.forEach(item => item.fn());
 
   // 置頂小屋招牌
-  px(ctx, 118, 32, 96, 18, 'rgba(30, 20, 12, 0.9)');
+  px(ctx, 116, 20, 96, 18, 'rgba(30, 20, 12, 0.9)');
   ctx.strokeStyle = '#ffe066'; ctx.lineWidth = 1.2;
-  ctx.strokeRect(118, 32, 96, 18);
+  ctx.strokeRect(116, 20, 96, 18);
   ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff4cc';
-  ctx.fillText('🏠 主角的小屋', 166, 45);
+  ctx.fillText('🏠 主角的小屋', 164, 33);
 
   if (HS.target) {
     ctx.strokeStyle = 'rgba(255,224,102,0.85)'; ctx.lineWidth = 2;
@@ -2891,6 +2907,15 @@ function harvestAllFarmPlots() {
 }
 
 function openPastureModal() {
+  // 保留外層視窗、動物列表與領養列表三處捲動位置，避免採收／餵食／撫摸／領養或自動刷新時跳回最上方
+  const prevAnimals = $('pastureAnimalsScroll');
+  const prevAdopt = $('pastureAdoptScroll');
+  const preserveScroll = !!prevAnimals;
+  const prevAnimalsTop = prevAnimals ? prevAnimals.scrollTop : 0;
+  const prevAdoptTop = prevAdopt ? prevAdopt.scrollTop : 0;
+  const modalCard = $('modalCard');
+  const prevModalTop = (preserveScroll && modalCard) ? modalCard.scrollTop : 0;
+
   stopHsModalRefresh();
   const hs = ensureHomesteadState();
   if (!hs) return;
@@ -2958,11 +2983,18 @@ function openPastureModal() {
       <button type="button" class="dg-btn" style="padding:4px 9px;font-size:11px;background:#2a6e54;border-color:#7ef2c8;" onclick="collectAllPastureAnimals()">✨ 一鍵全採收</button>
       <button type="button" class="dg-btn" style="padding:4px 9px;font-size:11px;background:#5c4318;border-color:#ffd885;" onclick="openFarmModal()">🌾 切換農田</button>
     </div>
-    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:7px;max-height:190px;overflow-y:auto;margin-bottom:8px;">${animalCards || '<div style="color:#9e9285;font-size:12px;">尚未領養動物</div>'}</div>
+    <div id="pastureAnimalsScroll" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:7px;max-height:190px;overflow-y:auto;margin-bottom:8px;">${animalCards || '<div style="color:#9e9285;font-size:12px;">尚未領養動物</div>'}</div>
     <h4 style="margin:6px 0 4px;color:#ffe08a;">🌟 領養新奇幻動物</h4>
-    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:6px;max-height:150px;overflow-y:auto;margin-bottom:8px;">${adoptCards}</div>
+    <div id="pastureAdoptScroll" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:6px;max-height:150px;overflow-y:auto;margin-bottom:8px;">${adoptCards}</div>
     <div style="font-size:11px;color:#cbb18e;"><strong>📦 食材庫存：</strong><div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px;">${renderIngredientsBarHtml(hs)}</div></div>
   `);
+  if (preserveScroll) {
+    const nextAnimals = $('pastureAnimalsScroll');
+    const nextAdopt = $('pastureAdoptScroll');
+    if (nextAnimals) nextAnimals.scrollTop = prevAnimalsTop;
+    if (nextAdopt) nextAdopt.scrollTop = prevAdoptTop;
+    if (modalCard) modalCard.scrollTop = prevModalTop;
+  }
   _hsModalTimer = setInterval(() => {
     if ($('modalBackdrop') && $('modalBackdrop').classList.contains('open')) openPastureModal();
     else stopHsModalRefresh();
