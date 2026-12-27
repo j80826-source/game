@@ -184,21 +184,30 @@ function logoutAccount() {
   if (typeof DG !== 'undefined' && DG && DG.dungeon && typeof saveDungeonProgress === 'function') {
     try { saveDungeonProgress(); } catch {}
   }
-  if (typeof G !== 'undefined' && G && G.account && G.account.username) {
+  if (typeof G !== 'undefined' && G && G.account && G.account.username && !G._isGuestPlaceholder) {
     try { persist(true); } catch {}
   }
+  if (typeof stopHsModalRefresh === 'function') stopHsModalRefresh();
+  if ($('battleWarningBanner')) $('battleWarningBanner').classList.remove('show');
+  if ($('battleChanceBanner')) $('battleChanceBanner').classList.remove('show');
   safeRemoveLS(ACTIVE_KEY);
   DG = null;
   BT = null;
+  if (typeof HS !== 'undefined') HS = null;
   BATTLE_TRANSITION.active = false;
   G = createDefaultSave();
   G._isGuestPlaceholder = true;
-  setMode('world');
+  if (typeof enterTown === 'function') {
+    enterTown({ x: 320, y: 245, dir: 'up', silent: true });
+    if (typeof renderTown === 'function') renderTown();
+  } else {
+    setMode('town');
+  }
   if (typeof populateDungeonChips === 'function') populateDungeonChips();
   if ($('btnAccount') && $('btnAccount').querySelector('span')) {
     $('btnAccount').querySelector('span').textContent = '帳號存檔';
   }
-  showToast('👋 已登出帳號，請重新登入或建立新帳號！');
+  showToast('👋 已登出帳號並返回城鎮，請重新登入或建立新帳號！');
   openAccountModal(true);
 }
 $('btnLogout').onclick = () => { closeMenu(); AudioSys.sfxClick(); logoutAccount(); };
@@ -287,11 +296,16 @@ function loop() {
   requestAnimationFrame(loop);
 }
 
-window.onload = async () => {
+window.onload = () => {
+  // 效能最佳化：題庫改為背景非同步載入，不再阻塞首屏渲染與登入流程
   if (typeof loadExternalQuestionBanks === 'function') {
-    await loadExternalQuestionBanks();
+    loadExternalQuestionBanks().catch(() => {});
   }
   initJoystick();
+  if ($('btnQuickTravel')) $('btnQuickTravel').onclick = () => { AudioSys.sfxClick(); openQuickTravelModal(); };
+  if ($('btnWmInteract')) $('btnWmInteract').onclick = (e) => { e.stopPropagation(); triggerWorldInteract(); };
+  if ($('btnWmRun')) $('btnWmRun').onclick = (e) => { e.stopPropagation(); toggleWorldRun(); };
+
   let activeUser = safeGetLS(ACTIVE_KEY);
   const all = loadAllLocalAccounts();
   const isGhostAdventurer = (key, acc) => {
@@ -299,7 +313,6 @@ window.onload = async () => {
     const uname = String(acc.account.username || '').trim();
     if (!uname) return true;
     if (acc._isGuestPlaceholder) return true;
-    // 自動辨識並清除舊版殘留的預設空殼帳號「冒險者」
     const st = acc.stats || {};
     return (
       key === '冒險者' &&
@@ -318,24 +331,31 @@ window.onload = async () => {
     safeRemoveLS(ACTIVE_KEY);
     activeUser = null;
   }
+  const spawnInTown = () => {
+    DG = null; BT = null; BATTLE_TRANSITION.active = false;
+    if (typeof enterTown === 'function') enterTown({ silent: true });
+    else setMode('town');
+    if (window.FRLGCompSprites && FRLGCompSprites.preloadActiveCompanions) {
+      FRLGCompSprites.preloadActiveCompanions();
+    }
+  };
   if (activeUser && all[activeUser]) {
     G = migrateSave(all[activeUser]);
     delete G._isGuestPlaceholder;
-    setMode('world');
+    spawnInTown();
     if (G.daily.lastClaimDate !== todayStr()) openDailyModal();
   } else {
-    // 若本機剛好只有 1 個真實帳號，自動直接登入該帳號，免除每次重複登入！
     const realKeys = Object.keys(all).filter(k => !isGhostAdventurer(k, all[k]));
     if (realKeys.length === 1) {
       G = migrateSave(all[realKeys[0]]);
       delete G._isGuestPlaceholder;
       safeSetLS(ACTIVE_KEY, realKeys[0]);
-      setMode('world');
+      spawnInTown();
       if (G.daily.lastClaimDate !== todayStr()) openDailyModal();
     } else {
       G = createDefaultSave();
       G._isGuestPlaceholder = true;
-      setMode('world');
+      spawnInTown();
       openAccountModal(true);
     }
   }

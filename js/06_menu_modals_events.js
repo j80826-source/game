@@ -2307,10 +2307,13 @@ function openAccountModal(isFirstRun = false) {
         G = migrateSave(r.saveData);
         delete G._isGuestPlaceholder;
         G.account.username = uRaw; G.account.pin = p;
+        DG = null; BT = null; BATTLE_TRANSITION.active = false;
         persist(true);
+        if (window.FRLGCompSprites && FRLGCompSprites.preloadActiveCompanions) FRLGCompSprites.preloadActiveCompanions();
         if ($('btnAccount') && $('btnAccount').querySelector('span')) $('btnAccount').querySelector('span').textContent = '存檔已同步';
         closeModal(); populateDungeonChips();
-        showToast(`☁️ 已從雲端載入 ${G.account.username}（Lv.${G.level}）的存檔！`);
+        if (typeof enterTown === 'function') enterTown({ silent: true });
+        showToast(`☁️ 已從雲端載入 ${G.account.username}（Lv.${G.level}）的存檔！已返回城鎮。`);
         return;
       } else if (r && r.error && r.error.includes('密碼')) {
         btn.disabled = false; btn.textContent = '🔑 登入';
@@ -2327,8 +2330,11 @@ function openAccountModal(isFirstRun = false) {
       }
       G = migrateSave(all[u]);
       delete G._isGuestPlaceholder;
+      DG = null; BT = null; BATTLE_TRANSITION.active = false;
       persist();
+      if (window.FRLGCompSprites && FRLGCompSprites.preloadActiveCompanions) FRLGCompSprites.preloadActiveCompanions();
       closeModal(); populateDungeonChips();
+      if (typeof enterTown === 'function') enterTown({ silent: true });
       showToast(`✅ 歡迎回來，${G.account.username}！`);
     };
   };
@@ -2395,11 +2401,13 @@ function openAccountModal(isFirstRun = false) {
       btn.disabled = true; btn.textContent = '☁️ 綁定雲端存檔中...';
       G = createDefaultSave(u, p, $('inGender').value, $('inClass').value, $('inSem').value);
       delete G._isGuestPlaceholder;
+      DG = null; BT = null; BATTLE_TRANSITION.active = false;
       const r = await SaveSystem.upsertCloud();
       const cloudMsg = (r && r.ok) ? (r.opaque ? '（已送出雲端建檔！）' : '（已綁定雲端存檔！）') : '（已於本機建立）';
       persist(true);
       closeModal();
       populateDungeonChips();
+      if (typeof enterTown === 'function') enterTown({ silent: true });
       showToast(`🎉 歡迎 ${u}！${cloudMsg}`);
       openDailyModal();
     };
@@ -2454,8 +2462,11 @@ function openAccountModal(isFirstRun = false) {
       try {
         const parsed = JSON.parse(decodeURIComponent(escape(atob($('saveCodeArea').value.trim()))));
         G = migrateSave(parsed);
+        delete G._isGuestPlaceholder;
+        DG = null; BT = null; BATTLE_TRANSITION.active = false;
         persist(); populateDungeonChips(); closeModal();
-        showToast(`✅ 成功匯入 ${G.account.username} 的存檔！`);
+        if (typeof enterTown === 'function') enterTown({ silent: true });
+        showToast(`✅ 成功匯入 ${G.account.username} 的存檔！已返回城鎮。`);
       } catch { showToast('❌ 存檔碼格式不正確！'); }
     };
     $('btnCloudSave').onclick = async () => {
@@ -2482,8 +2493,11 @@ function openAccountModal(isFirstRun = false) {
       const j = await SaveSystem.loadCloud(G.account.username, G.account.pin);
       if (j.ok && j.saveData) {
         G = migrateSave(j.saveData); G.account.cloudUrl = url;
+        delete G._isGuestPlaceholder;
+        DG = null; BT = null; BATTLE_TRANSITION.active = false;
         persist(true); populateDungeonChips(); closeModal();
-        showToast('🟢 已從雲端還原最新存檔！');
+        if (typeof enterTown === 'function') enterTown({ silent: true });
+        showToast('🟢 已從雲端還原最新存檔！已返回城鎮。');
       } else {
         SaveSystem.statusText = '🔴 讀取失敗：' + (j.error || '找不到存檔');
         if ($('cloudStatusTxt')) $('cloudStatusTxt').textContent = SaveSystem.statusText;

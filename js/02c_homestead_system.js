@@ -533,16 +533,23 @@ function getHomeSprite(file) {
   return rec;
 }
 
-// 背景預載莊園家具、建築與收集物去背精靈
-[
-  'home_kitchen_stove.png', 'house_exterior.png', 'farm_bg.png', 'pasture_bg.png',
-  'animal_chick.png', 'animal_sheep.png',
-  'animal_slime_bunny.png', 'animal_crystal_pig.png', 'animal_moon_deer.png',
-  ...RECIPES_CATALOG.map(r => `food_${r.id}.png`),
-  ...FURNITURE_CATALOG.map(f => `${f.id}.png`),
-  ...HOMESTEAD_COLLECTIBLES.map(c => `col_${c.id}.png`)
-].forEach(getHomeSprite);
-if (USE_HOME_BED_SPRITE) getHomeSprite('home_bed.png');
+// 效能最佳化：延後至進入莊園或小屋時才預載精靈，避免首屏同時下載 100+ 張莊園圖片
+let _hsExteriorPreloaded = false;
+let _hsInteriorPreloaded = false;
+function preloadHomesteadExteriorSprites() {
+  if (_hsExteriorPreloaded) return;
+  _hsExteriorPreloaded = true;
+  ['house_exterior.png', 'farm_bg.png', 'pasture_bg.png',
+    'animal_chick.png', 'animal_sheep.png',
+    'animal_slime_bunny.png', 'animal_crystal_pig.png', 'animal_moon_deer.png'
+  ].forEach(getHomeSprite);
+}
+function preloadHomesteadInteriorSprites() {
+  if (_hsInteriorPreloaded) return;
+  _hsInteriorPreloaded = true;
+  ['home_kitchen_stove.png', ...FURNITURE_CATALOG.map(f => `${f.id}.png`)].forEach(getHomeSprite);
+  if (USE_HOME_BED_SPRITE) getHomeSprite('home_bed.png');
+}
 
 function renderAnimalIcon(spMeta, sizePx = 28) {
   if (!spMeta) return '';
@@ -1253,6 +1260,7 @@ function getHsCamera(cvs, pxX, pxY) {
 }
 
 function enterHomestead(spawnOpts) {
+  preloadHomesteadExteriorSprites();
   ensureHomesteadState();
   const sx = (spawnOpts && typeof spawnOpts.x === 'number') ? spawnOpts.x : 582;
   const sy = (spawnOpts && typeof spawnOpts.y === 'number') ? spawnOpts.y : 188;
@@ -1274,6 +1282,7 @@ function enterHomestead(spawnOpts) {
 }
 
 function enterHome() {
+  preloadHomesteadInteriorSprites();
   ensureHomesteadState();
   const sx = HOME_ROOM_X + 5 * HOME_CELL_W;
   const sy = HOME_ROOM_Y + 5 * HOME_CELL_H + 10;

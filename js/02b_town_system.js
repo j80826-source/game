@@ -49,7 +49,7 @@ const TOWN_NPCS = [
     id: 'npc_alchemist', name: '藥師・蜜莉亞', role: '煉金藥店', icon: '🧪',
     x: 122, y: 154, shirt: '#34a883', hair: '#f0c45a',
     spriteFile: 'npc_alchemist_milia.png', frames: 1, drawSize: 36,
-    crop: { sx: 564, sy: 387, sw: 885, sh: 1357 },
+    crop: { sx: 141, sy: 97, sw: 221, sh: 339 },
     greeting: '進地城前一定要把紅藍藥水補滿喔！',
     buildingId: 'potion_shop', questIds: []
   },
@@ -57,7 +57,7 @@ const TOWN_NPCS = [
     id: 'npc_smith', name: '鐵匠・布隆', role: '蒸氣打鐵舖', icon: '⚒️',
     x: 518, y: 154, shirt: '#b84a32', hair: '#4a3528',
     spriteFile: 'npc_blacksmith_bron.png', frames: 1, drawSize: 38,
-    crop: { sx: 469, sy: 256, sw: 1195, sh: 1622 },
+    crop: { sx: 117, sy: 64, sw: 299, sh: 406 },
     greeting: '好武器是活著走出地下城的關鍵！要強化裝備、鍛造抽卡還是接委託？',
     buildingId: 'blacksmith',
     questIds: [
@@ -72,7 +72,7 @@ const TOWN_NPCS = [
     id: 'npc_guild', name: '接待員・艾莉', role: '冒險者公會', icon: '📜',
     x: 124, y: 320, shirt: '#466db8', hair: '#d97b93',
     spriteFile: 'npc_guild_ellie.png', frames: 1, drawSize: 36,
-    crop: { sx: 600, sy: 386, sw: 848, sh: 1358 },
+    crop: { sx: 150, sy: 97, sw: 212, sh: 340 },
     greeting: '歡迎回到艾瑟利亞公會！這裡可以領取懸賞委託、招募隨從或免費休憩。',
     buildingId: 'guild',
     questIds: [
@@ -84,7 +84,7 @@ const TOWN_NPCS = [
     id: 'npc_jester', name: '機關師・奇奇', role: '科學遊樂場', icon: '🎯',
     x: 518, y: 320, shirt: '#8e4cb0', hair: '#5ce1e6',
     spriteFile: 'npc_jester_kiki.png', frames: 1, drawSize: 36,
-    crop: { sx: 511, sy: 192, sw: 1025, sh: 1699 },
+    crop: { sx: 128, sy: 48, sw: 256, sh: 425 },
     greeting: '來挑戰 60 秒極速自然科搶答吧！連對越多獎金翻倍！',
     buildingId: 'minigame', questIds: []
   }
@@ -390,6 +390,11 @@ function enterTown(spawnOpts) {
   const sx = (spawnOpts && typeof spawnOpts.x === 'number') ? spawnOpts.x : 320;
   const sy = (spawnOpts && typeof spawnOpts.y === 'number') ? spawnOpts.y : 245;
   const sdir = (spawnOpts && spawnOpts.dir) ? spawnOpts.dir : 'up';
+  // 清除殘留按鍵與搖桿狀態，確保切換／登出後鏡頭與角色穩定置中於城鎮
+  for (const k in townKeys) delete townKeys[k];
+  townJoy.active = false; townJoy.dx = 0; townJoy.dy = 0; townJoy.pointerId = null;
+  if (typeof INPUT !== 'undefined' && INPUT.keys) INPUT.keys = {};
+  if (townMinigameTimer) { clearInterval(townMinigameTimer); townMinigameTimer = null; }
   TW = {
     player: { x: sx, y: sy, dir: sdir, frame: 0, moving: false, running: false },
     camX: sx,
@@ -401,7 +406,7 @@ function enterTown(spawnOpts) {
     tick: 0
   };
   for (let i = 0; i < 40; i++) TW.trail.push({ x: sx, y: sy + i * 0.5, dir: sdir });
-  if (typeof AudioSys !== 'undefined') AudioSys.sfxClick();
+  if (!(spawnOpts && spawnOpts.silent) && typeof AudioSys !== 'undefined') AudioSys.sfxClick();
   setMode('town');
   updateTownHud();
 }

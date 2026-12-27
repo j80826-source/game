@@ -275,7 +275,7 @@ const AudioSys = {
       try {
         audio = new Audio(src);
         audio.loop = true;
-        audio.preload = 'auto';
+        audio.preload = 'metadata';
         audio.volume = this.bgmVol;
         audio.onerror = () => {
           if (this._bgmTracks[trackName] === audio) {

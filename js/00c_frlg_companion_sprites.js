@@ -364,21 +364,25 @@
     return true;
   }
 
-  function preloadAll() {
+  function preloadActiveCompanions() {
     const pool = typeof COMPANION_POOL !== 'undefined' ? COMPANION_POOL : window.COMPANION_POOL;
-    if (!Array.isArray(pool)) return 0;
+    const activeIds = (typeof G !== 'undefined' && G && Array.isArray(G.activeCompanions)) ? G.activeCompanions : [];
+    if (!Array.isArray(pool) || activeIds.length === 0) return 0;
     let count = 0;
-    for (const c of pool) {
-      const bi = getBattleInfo(c, 'back_45');
-      const fi = getBattleInfo(c, 'front');
-      const oi = getOverworldInfo(c);
+    for (const id of activeIds) {
+      const c = pool.find(x => x.id === id);
+      if (!c) continue;
       const di = getOverworld4DirInfo(c);
-      if (bi) { loadImage(bi.url); count++; }
-      if (fi) { loadImage(fi.url); count++; }
-      if (oi) { loadImage(oi.url); count++; }
+      const oi = getOverworldInfo(c);
       if (di) { loadImage(di.url); count++; }
+      else if (oi) { loadImage(oi.url); count++; }
     }
     return count;
+  }
+
+  function preloadAll() {
+    // 效能最佳化：不再於啟動時一次下載全部 40+ 隻隨從大圖，改為僅預載目前出戰隨從，其餘隨需載入
+    return preloadActiveCompanions();
   }
 
   async function loadCustomManifest() {
@@ -504,6 +508,7 @@
     },
     drawBattleBack,
     drawOverworld,
+    preloadActiveCompanions,
     pruneMissingFromPool,
     getRemovedList: () => [...removedCompanions],
     getStats: () => {
