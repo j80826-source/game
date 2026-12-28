@@ -144,6 +144,151 @@ window.STORY_DATA = {
     7: { eerie: true, staticFlash: true, text: '外面的天空……北方真的裂開了一道像黑紅蠟筆劃出來的縫。……我終於明白為什麼每個地下城最底層都會多出那個房間了。我們接下來面對的，真的還只是一個普通委託嗎？' },
     8: { text: '……連我都不知道自己怎麼還有勇氣跟到這裡來。藥水、強化劑、口袋魔法——我把店裡最好的全都搬來了。只要你一出來，我就還在這裡等你。一定要平安回來喔，冒險者。' },
     post: { text: '……呼，外面的天空總算慢慢放晴了呢！不過……以後如果你再去「那個裂縫」，記得還是要來找我拿藥水喔！' }
+  },
+
+  // 導航妖精（露娜）初入遊戲世界觀介紹與公會引導
+  fairyWorldIntro: [
+    {
+      speaker: '導航妖精・露娜',
+      role: '冒險引路人',
+      portraitType: 'fairy',
+      icon: '🧚‍♀️',
+      text: '嗨！你醒啦～我是負責協助新進冒險者的導航妖精「露娜」！歡迎來到綠意與蒸氣齒輪共存的邊境重鎮——「艾瑟利亞」。'
+    },
+    {
+      speaker: '導航妖精・露娜',
+      role: '世界異變簡報',
+      portraitType: 'fairy',
+      icon: '🧚‍♀️',
+      text: '這座世界依靠地脈蒸氣與黃銅機關運轉，原本十分和平……但從不久前開始，各地氣候突然出現詭異劇變，野外的魔物大量湧現，連各座地下城最深處都傳出了「原本不存在的房間」的目擊報告。'
+    },
+    {
+      speaker: '導航妖精・露娜',
+      role: '下一步指引',
+      portraitType: 'fairy',
+      icon: '🧚‍♀️',
+      text: '冒險者公會正在緊急召集人手調查真相！先往城鎮左下方走，到藍色屋頂的「📜 冒險者公會」找門口的「接待員・艾莉」接取主線任務【探索地下城】吧！（隨時點右上角的我也能查看各種冒險教學喔♪）'
+    }
+  ],
+
+  // 八大地下城出城鎮（南門）後的實際方位與路線指引（嚴格對齊 02_world_map.js WM_SECTORS_DEF）
+  dungeonDirections: {
+    1: {
+      dgId: 1, name: '翠綠試煉洞窟', minLv: 1, dirShort: '西南方', region: '微風草原村郊',
+      routeText: '走出城鎮南門後，沿著大路往「西南方」前進，穿過翡翠平原湖畔就能在「微風草原村郊」找到入口！'
+    },
+    2: {
+      dgId: 2, name: '迷霧叢林遺跡', minLv: 6, dirShort: '正西方', region: '迷霧沼澤林',
+      routeText: '走出城鎮後順著橫向大道一路往「正西方」直走，穿過古林遺跡高地即可抵達西側盡頭的「迷霧沼澤林」！'
+    },
+    3: {
+      dgId: 3, name: '珊瑚深海神殿', minLv: 12, dirShort: '西南方最南端海岸', region: '陽光棕櫚海濱',
+      routeText: '出城後往「西南方」一路南下直抵大陸最南端海邊，神殿入口就在西南角的「陽光棕櫚海濱」！'
+    },
+    4: {
+      dgId: 4, name: '熾熱流沙金字塔', minLv: 20, dirShort: '東南方沙漠', region: '熾熱流沙沙漠',
+      routeText: '出城後往南再轉向「東南方」，穿越黃沙遺跡峽谷到底部東南角的「熾熱流沙沙漠」就能看見金字塔！'
+    },
+    5: {
+      dgId: 5, name: '齒輪蒸氣工坊', minLv: 28, dirShort: '正東方', region: '急流蒸氣溪谷',
+      routeText: '這座工坊離城鎮很近！出城後沿著大道往「正東方」走一小段，就在城鎮東側緊鄰的「急流蒸氣溪谷」！'
+    },
+    6: {
+      dgId: 6, name: '霜雪冰晶洞穴', minLv: 38, dirShort: '西北方雪山', region: '霜雪山嶺',
+      routeText: '出城後先往西行，再一路朝北攀登至大陸最左上角（西北方）的「霜雪山嶺」，記得備妥補給再上山！'
+    },
+    7: {
+      dgId: 7, name: '熔岩火山鍛爐', minLv: 50, dirShort: '北偏西方高地', region: '熔岩火山脊',
+      routeText: '出城後往西走一區、再直接往北上山，目標就在城鎮西北上方的「熔岩火山脊」，那裡的地脈壓力極高，請務必小心！'
+    },
+    8: {
+      dgId: 8, name: '虛空終焉神殿', minLv: 64, dirShort: '東北方高台', region: '虛空終焉高台',
+      routeText: '出城後往東再往北，登上大陸右上角（東北方）黑紅裂縫籠罩的「虛空終焉高台」——所有異變的源頭就在那裡！'
+    }
+  },
+
+  // 公會八個主線任務【探索地下城】接取時的專屬漸進對話（每次接取皆不同）
+  mainQuestAccept: {
+    1: [
+      {
+        speaker: '接待員・艾莉', role: '主線委託・第一章', npcId: 'npc_guild', icon: '📜',
+        text: '歡迎加入本次特別調查行動！最近艾瑟利亞周邊的氣壓計接連失靈，原本溫馴的野外魔物也變得異常躁動，連商隊都不敢隨意出城了。'
+      },
+      {
+        speaker: '接待員・艾莉', role: '主線委託・第一章', npcId: 'npc_guild', icon: '🧭',
+        text: '第一份主線任務，請你先前往城鎮出城後「西南方」微風草原上的【#1 翠綠試煉洞窟】，掃蕩盤踞最深處的首領並確認洞窟底層是否有異狀吧！'
+      }
+    ],
+    2: [
+      {
+        speaker: '接待員・艾莉', role: '主線委託・第二章', npcId: 'npc_guild', icon: '📜',
+        text: '辛苦你平安歸來了！……咦？你說翠綠試煉洞窟底下竟然出現了舊地圖上沒有的「第 8 層」與黃銅管線？這和我們剛收到的西方林區報告不謀而合……'
+      },
+      {
+        speaker: '接待員・艾莉', role: '主線委託・第二章', npcId: 'npc_guild', icon: '🧭',
+        text: '城鎮「正西方」盡頭的迷霧沼澤林最近終日籠罩在散不開的怪霧裡。請前往【#2 迷霧叢林遺跡】深入最底層調查，看看那裡是否也出現了同樣的異常結構！'
+      }
+    ],
+    3: [
+      {
+        speaker: '接待員・艾莉', role: '主線委託・第三章', npcId: 'npc_guild', icon: '📜',
+        text: '連叢林遺跡最深處也多出了一模一樣的「第 8 層」……這絕對不是自然坍塌。我昨晚翻遍公會地下書庫，發現西南海岸的潮汐紀錄也出現了反常的共振波形。'
+      },
+      {
+        speaker: '接待員・艾莉', role: '主線委託・第三章', npcId: 'npc_guild', icon: '🧭',
+        text: '下一站請往「西南方最南端海岸」出發，前往陽光棕櫚海濱的【#3 珊瑚深海神殿】。海水壓力與魔物強度都會明顯提升，出發前別忘了先整理好裝備與藥水喔！'
+      }
+    ],
+    4: [
+      {
+        speaker: '接待員・艾莉', role: '主線委託・第四章', npcId: 'npc_guild', icon: '📜',
+        text: '……我得偷偷告訴你一件事。在整理你帶回來的三份測繪紀錄時，我在舊檔案夾層發現幾頁被塗黑的公會先遣隊日誌，上面提到的座標正好指向東南方的沙漠。'
+      },
+      {
+        speaker: '接待員・艾莉', role: '主線委託・第四章', npcId: 'npc_guild', icon: '🧭',
+        text: '出城後往南再轉往「東南方沙漠」，就能抵達【#4 熾熱流沙金字塔】。那裡最近颳起了逆向旋轉的沙暴，請幫我查清楚先遣隊當年究竟在最底層封存了什麼！'
+      }
+    ],
+    5: [
+      {
+        speaker: '接待員・艾莉', role: '主線委託・第五章', npcId: 'npc_guild', icon: '📜',
+        text: '不好了，冒險者！就在你從沙漠回來的路上，城鎮「正東方」緊鄰的廢棄蒸氣工坊突然在無人點火的狀態下自行運轉起來，連公會牆上的黃銅鐘擺都開始忽快忽慢！'
+      },
+      {
+        speaker: '接待員・艾莉', role: '主線委託・第五章', npcId: 'npc_guild', icon: '🧭',
+        text: '鐵匠布隆說工坊地底的管線根本不是通往城鎮鍋爐，而是往更深的地脈延伸……請出城往「正東方」急流蒸氣溪谷趕往【#5 齒輪蒸氣工坊】，阻止裡頭失控的機械巨神！'
+      }
+    ],
+    6: [
+      {
+        speaker: '接待員・艾莉', role: '主線委託・第六章', npcId: 'npc_guild', icon: '📜',
+        text: '原來如此……五座地下城底層的黃銅管線與裂隙，全部像縫線一樣朝著「北方山脈」匯聚！難怪越往北走，氣候扭曲與殺手怪物的氣息就越強烈。'
+      },
+      {
+        speaker: '接待員・艾莉', role: '主線委託・第六章', npcId: 'npc_guild', icon: '🧭',
+        text: '我們必須鎖定源頭的座標。請出城後往西再一路北上，前往大陸左上角「西北方雪山」的【#6 霜雪冰晶洞穴】，調查極寒冰層底下被凍結的觀測核心！'
+      }
+    ],
+    7: [
+      {
+        speaker: '接待員・艾莉', role: '主線委託・第七章', npcId: 'npc_guild', icon: '📜', eerie: true,
+        text: '……你聽見了嗎？連城鎮地底都開始傳來像是心跳一樣的低鳴了。公會本部的緊急密令剛剛送達——北方地脈的壓力閥已經瀕臨極限。'
+      },
+      {
+        speaker: '接待員・艾莉', role: '主線委託・第七章', npcId: 'npc_guild', icon: '🧭',
+        text: '請出城往西一區再往北登山，前往城鎮「北偏西方高地」熔岩火山脊的【#7 熔岩火山鍛爐】。一旦踏入那裡，真正的裂縫恐怕就會顯露出來……請務必萬分小心！'
+      }
+    ],
+    8: [
+      {
+        speaker: '接待員・艾莉', role: '最終主線委託・第八章', npcId: 'npc_guild', icon: '📜', eerie: true, staticFlash: true,
+        text: '北方天空那道黑紅色的巨大裂縫……全鎮的人都看見了。原來這世界異常的氣候、湧現的魔物，還有所有地下城多出來的第 8 層，全都是從那道主裂口滲出來的。'
+      },
+      {
+        speaker: '接待員・艾莉', role: '最終主線委託・第八章', npcId: 'npc_guild', icon: '🧭',
+        text: '這是公會最後、也是最高等級的主線委託——請出城往「東北方高台」前往【#8 虛空終焉神殿】，在最深處重新啟動縫合錨點。艾瑟利亞的大家都會在這裡等你平安回來！'
+      }
+    ]
   }
 };
 
@@ -151,15 +296,17 @@ window.STORY_DATA = {
    進度狀態存取
    ============================================================ */
 function ensureStoryState() {
-  if (!G) return { seenF1: [], seenF8: [], seenEnding: false, pendingEnding: false, enteredD7: false };
+  if (!G) return { seenF1: [], seenF8: [], seenEnding: false, pendingEnding: false, enteredD7: false, seenFairyIntro: false, lastGuidedDepartureDgId: 0 };
   if (!G.story || typeof G.story !== 'object') {
-    G.story = { seenF1: [], seenF8: [], seenEnding: false, pendingEnding: false, enteredD7: false };
+    G.story = { seenF1: [], seenF8: [], seenEnding: false, pendingEnding: false, enteredD7: false, seenFairyIntro: false, lastGuidedDepartureDgId: 0 };
   }
   if (!Array.isArray(G.story.seenF1)) G.story.seenF1 = [];
   if (!Array.isArray(G.story.seenF8)) G.story.seenF8 = [];
   G.story.seenEnding = !!G.story.seenEnding;
   G.story.pendingEnding = !!G.story.pendingEnding;
   G.story.enteredD7 = !!G.story.enteredD7;
+  G.story.seenFairyIntro = !!G.story.seenFairyIntro;
+  G.story.lastGuidedDepartureDgId = Number(G.story.lastGuidedDepartureDgId || 0);
   return G.story;
 }
 
@@ -277,7 +424,21 @@ function _renderCurrentStoryPage() {
   if (pageEl) pageEl.textContent = _storyDlg.pages.length > 1 ? `${_storyDlg.idx + 1} / ${_storyDlg.pages.length}` : '';
 
   if (portrait) {
-    if (page.npcId && typeof TOWN_NPCS !== 'undefined' && typeof getNpcPortraitHtml === 'function') {
+    if (page.portraitType === 'fairy') {
+      portrait.innerHTML = `<canvas id="storyDlgFairyCvs" width="64" height="64" style="width:100%;height:100%;"></canvas>`;
+      const fCvs = document.getElementById('storyDlgFairyCvs');
+      const srcFairy = document.getElementById('fairyCanvas');
+      if (fCvs && fCvs.getContext) {
+        const fCtx = fCvs.getContext('2d');
+        if (typeof drawGuideFairy === 'function' && srcFairy) {
+          drawGuideFairy(typeof animTick === 'number' ? animTick : 0);
+          fCtx.clearRect(0, 0, 64, 64);
+          fCtx.drawImage(srcFairy, 0, 0, 64, 64);
+        } else {
+          portrait.innerHTML = `<div class="story-dlg-icon">🧚‍♀️</div>`;
+        }
+      }
+    } else if (page.npcId && typeof TOWN_NPCS !== 'undefined' && typeof getNpcPortraitHtml === 'function') {
       const npc = TOWN_NPCS.find(n => n.id === page.npcId);
       portrait.innerHTML = npc ? getNpcPortraitHtml(npc) : `<div class="story-dlg-icon">${page.icon || '💬'}</div>`;
     } else {
@@ -488,4 +649,82 @@ function openStoryCodexModal() {
   `;
   if (typeof showTownModal === 'function') showTownModal(body);
   else if (typeof openModal === 'function') openModal(body);
+}
+
+// --- 導航妖精初入遊戲世界觀介紹（新建角色或尚未看過的新手進入城鎮且無其他彈窗時自動觸發，亦可手動重播） ---
+function maybeTriggerFairyWorldIntro(force = false, onDone = null) {
+  if (!G || G._isGuestPlaceholder || !G.account || !G.account.username) return false;
+  const st = ensureStoryState();
+  if (!force) {
+    if (st.seenFairyIntro) return false;
+    if (st.pendingEnding) return false;
+    if (typeof MODE !== 'undefined' && MODE !== 'town') return false;
+    const bd = document.getElementById('modalBackdrop');
+    if (bd && bd.classList.contains('open')) return false;
+    if (isStoryDialogueOpen()) return false;
+  }
+  const pages = (window.STORY_DATA && window.STORY_DATA.fairyWorldIntro) || [];
+  if (!pages.length) return false;
+  st.seenFairyIntro = true;
+  if (typeof persist === 'function') persist();
+  openStoryDialogue(pages, onDone);
+  return true;
+}
+
+// --- 計算玩家下一個目標地下城與主線任務狀態 ---
+function getNextTargetDungeonInfo() {
+  if (!G) return null;
+  const dirs = (window.STORY_DATA && window.STORY_DATA.dungeonDirections) || {};
+  const cleared = Array.isArray(G.clearedDungeons) ? G.clearedDungeons : [];
+  const activeQ = (G.quests && G.quests.active) ? G.quests.active : {};
+  const doneQ = (G.quests && Array.isArray(G.quests.completed)) ? G.quests.completed : [];
+
+  // 1. 優先以玩家目前「已接取且尚未完成」的主線探索任務為準
+  for (let i = 1; i <= 8; i++) {
+    const qId = `mq_explore_${i}`;
+    if (activeQ[qId] !== undefined && activeQ[qId] < 1 && dirs[i]) {
+      return { ...dirs[i], questId: qId, questState: 'active' };
+    }
+  }
+  // 2. 其次找第一座尚未通關的地下城
+  for (let i = 1; i <= 8; i++) {
+    if (!cleared.includes(i) && dirs[i]) {
+      const qId = `mq_explore_${i}`;
+      const qState = activeQ[qId] !== undefined ? 'claimable' : (doneQ.includes(qId) ? 'completed' : 'unaccepted');
+      return { ...dirs[i], questId: qId, questState: qState };
+    }
+  }
+  return null; // 8 座地下城已全數通關
+}
+
+// --- 公會出發探險方向指引對話（以專屬 RPG 對話框呈現） ---
+function openGuildDirectionDialogue(onDone = null, isDepartureGate = false) {
+  const info = getNextTargetDungeonInfo();
+  if (!info) {
+    openStoryDialogue([{
+      speaker: '接待員・艾莉',
+      role: '冒險者公會・探險指引',
+      npcId: 'npc_guild',
+      icon: '🧭',
+      text: '你已經將八座地下城的最深處全數調查完畢了！現在出城後，你可以自由前往各地城刷取稀有素材與裝備，或為日後的深層裂縫挑戰做準備，一路順風喔！'
+    }], onDone);
+    return;
+  }
+
+  const questRemind = info.questState === 'unaccepted'
+    ? `（提醒：公會任務板上有對應的主線委託【探索地下城・#${info.dgId}】，記得先接取再出發領取豐厚經驗與賞金喔！）`
+    : '';
+  const prefix = isDepartureGate
+    ? `準備出城探險了嗎？你接下來的目標【#${info.dgId} ${info.name}】（建議 Lv.${info.minLv}）就在出城鎮大門後的「${info.dirShort}」！`
+    : `準備出發探險了嗎？你目前的下一個目標是【#${info.dgId} ${info.name}】（建議 Lv.${info.minLv}），位置在出城鎮後的「${info.dirShort}」！`;
+
+  openStoryDialogue([
+    {
+      speaker: '接待員・艾莉',
+      role: `出發方向指引｜目標：${info.dirShort}`,
+      npcId: 'npc_guild',
+      icon: '🧭',
+      text: `${prefix}${info.routeText}${questRemind}`
+    }
+  ], onDone);
 }

@@ -1,8 +1,8 @@
 {
   "version": "2.0",
   "targetHeight": 64,
-  "totalFiles": 92,
-  "totalEntries": 41,
+  "totalFiles": 112,
+  "totalEntries": 51,
   "byKey": {
     "cat:dark": {
       "back": "05_cat_purple_frlg_back.png",
@@ -176,6 +176,46 @@
       "back": "09_elemental_cyan_frlg_back.png",
       "move": "09_elemental_cyan_frlg_float.png",
       "front": "09_elemental_cyan_frlg_front.png"
+    },
+    "ur_01_fire_phoenix": {
+      "back": "ur_01_fire_phoenix_back.png",
+      "front": "ur_01_fire_phoenix_front.png"
+    },
+    "ur_02_fire_dragon": {
+      "back": "ur_02_fire_dragon_back.png",
+      "front": "ur_02_fire_dragon_front.png"
+    },
+    "ur_03_water_leviathan": {
+      "back": "ur_03_water_leviathan_back.png",
+      "front": "ur_03_water_leviathan_front.png"
+    },
+    "ur_04_water_whale": {
+      "back": "ur_04_water_whale_back.png",
+      "front": "ur_04_water_whale_front.png"
+    },
+    "ur_05_grass_deer": {
+      "back": "ur_05_grass_deer_back.png",
+      "front": "ur_05_grass_deer_front.png"
+    },
+    "ur_06_grass_treant": {
+      "back": "ur_06_grass_treant_back.png",
+      "front": "ur_06_grass_treant_front.png"
+    },
+    "ur_07_light_seraph": {
+      "back": "ur_07_light_seraph_back.png",
+      "front": "ur_07_light_seraph_front.png"
+    },
+    "ur_08_light_griffin": {
+      "back": "ur_08_light_griffin_back.png",
+      "front": "ur_08_light_griffin_front.png"
+    },
+    "ur_09_dark_observer": {
+      "back": "ur_09_dark_observer_back.png",
+      "front": "ur_09_dark_observer_front.png"
+    },
+    "ur_10_dark_reaper": {
+      "back": "ur_10_dark_reaper_back.png",
+      "front": "ur_10_dark_reaper_front.png"
     }
   },
   "files": [
@@ -270,6 +310,26 @@
     "08_demon_yellow_frlg_front.png",
     "09_elemental_cyan_frlg_back.png",
     "09_elemental_cyan_frlg_float.png",
-    "09_elemental_cyan_frlg_front.png"
+    "09_elemental_cyan_frlg_front.png",
+    "ur_01_fire_phoenix_back.png",
+    "ur_01_fire_phoenix_front.png",
+    "ur_02_fire_dragon_back.png",
+    "ur_02_fire_dragon_front.png",
+    "ur_03_water_leviathan_back.png",
+    "ur_03_water_leviathan_front.png",
+    "ur_04_water_whale_back.png",
+    "ur_04_water_whale_front.png",
+    "ur_05_grass_deer_back.png",
+    "ur_05_grass_deer_front.png",
+    "ur_06_grass_treant_back.png",
+    "ur_06_grass_treant_front.png",
+    "ur_07_light_seraph_back.png",
+    "ur_07_light_seraph_front.png",
+    "ur_08_light_griffin_back.png",
+    "ur_08_light_griffin_front.png",
+    "ur_09_dark_observer_back.png",
+    "ur_09_dark_observer_front.png",
+    "ur_10_dark_reaper_back.png",
+    "ur_10_dark_reaper_front.png"
   ]
 }

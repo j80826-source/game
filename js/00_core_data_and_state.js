@@ -577,21 +577,183 @@ function showLootBanner(title, chips) {
 }
 
 const WEAPON_EFFECTS = [
-  { id: 'none',      label: '無附加效果' },
-  { id: 'lifesteal', label: '吸血：造成傷害 12% 轉為 HP' },
-  { id: 'crit',      label: '銳利：爆擊率 +12%' },
-  { id: 'pen',       label: '破甲：無視敵人 20% 防禦' },
-  { id: 'mpLeech',   label: '聚魔：攻擊額外回復 4 MP' },
-  { id: 'burn',      label: '元素灼燒：額外 +15% 傷害' }
+  { id: 'none',          label: '無附加效果' },
+  { id: 'lifesteal',     label: '吸血：造成傷害 12% 轉為 HP' },
+  { id: 'crit',          label: '銳利：爆擊率 +12%' },
+  { id: 'pen',           label: '破甲：無視敵人 20% 防禦' },
+  { id: 'mpLeech',       label: '聚魔：攻擊額外回復 4 MP' },
+  { id: 'burn',          label: '元素灼燒：額外 +15% 傷害' },
+  { id: 'calamityBreak', label: '破界裁決：對護盾/減傷傷害 +40%，對殺手怪物額外 +25%（可破聖盾）' },
+  { id: 'abyssalBite',   label: '深淵噬咬：爆擊 +15%、吸血 15%，對 HP<50% 敵人傷害 +25%' },
+  { id: 'sealResonance', label: '破印共鳴：攻擊回 6 MP，目標每有 1 種異常/殺手狀態傷害 +15%' },
+  { id: 'voidOverload',  label: '虛空過載：無視 30% 防禦，每第 3 次攻擊必爆且傷害 +30%' }
 ];
 const ARMOR_BUFFS = [
-  { id: 'none',      label: '基礎防護' },
-  { id: 'dmgReduce', label: '堅韌：受到傷害減少 12%' },
-  { id: 'regen',     label: '再生：每回合回復 6% HP' },
-  { id: 'thorns',    label: '荊棘：反彈 15% 所受傷害' },
-  { id: 'mpRegen',   label: '魔力護盾：每回合回復 5% MP' },
-  { id: 'evade',     label: '靈巧：12% 機率完全閃避' }
+  { id: 'none',        label: '基礎防護' },
+  { id: 'dmgReduce',   label: '堅韌：受到傷害減少 12%' },
+  { id: 'regen',       label: '再生：每回合回復 6% HP' },
+  { id: 'thorns',      label: '荊棘：反彈 15% 所受傷害' },
+  { id: 'mpRegen',     label: '魔力護盾：每回合回復 5% MP' },
+  { id: 'evade',       label: '靈巧：12% 機率完全閃避' },
+  { id: 'gutsWard',    label: '不屈暗甲：受傷 -15%；每戰 1 次致命傷保留 1 HP 並反彈 25% 傷害' },
+  { id: 'sanityCloak', label: '清明結界：每回合回 6% HP/MP、免疫混亂，古神理智動搖累積減半' }
 ];
+
+// 殺手怪物討伐限定裝備（消耗【暗夜魔核】＋傳說碎片＋金幣於打鐵舖鍛造；2 件套觸發【☠ 殺手剋星】共鳴）
+const CALAMITY_CRAFT_WEAPONS = [
+  { id:'cal_w_sword',  reqLv:70, name:'弑神裁決大劍',   rarity:'傳說', style:'sword',  element:'light', atk:285, effect:'calamityBreak', coreCost:2, shardCost:8, gold:4500, setId:'calamity', spriteKey:'Cal_Sword_Godslayer' },
+  { id:'cal_w_dagger', reqLv:70, name:'深淵噬魂雙牙',   rarity:'傳說', style:'dagger', element:'dark',  atk:278, effect:'abyssalBite',   coreCost:2, shardCost:8, gold:4500, setId:'calamity', spriteKey:'Cal_Daggers_AbyssFang' },
+  { id:'cal_w_staff',  reqLv:70, name:'古神破印星杖',   rarity:'傳說', style:'staff',  element:'dark',  atk:280, effect:'sealResonance', coreCost:2, shardCost:8, gold:4500, setId:'calamity', spriteKey:'Cal_Staff_ElderSeal' },
+  { id:'cal_w_gun',    reqLv:70, name:'虛空終焉魔導砲', rarity:'傳說', style:'cannon', element:'fire',  atk:292, effect:'voidOverload',  coreCost:2, shardCost:8, gold:4500, setId:'calamity', spriteKey:'Cal_Gun_VoidTerminus' }
+];
+const CALAMITY_CRAFT_ARMORS = [
+  { id:'cal_a_plate',  reqLv:70, name:'暗夜弑神戰甲',   rarity:'傳說', style:'plate',  def:235, defBuff:'gutsWard',    coreCost:2, shardCost:8, gold:4200, setId:'calamity', spriteKey:'Cal_Armor_GodslayerPlate' },
+  { id:'cal_a_robe',   reqLv:70, name:'破印清明星袍',   rarity:'傳說', style:'astral', def:215, defBuff:'sanityCloak', coreCost:2, shardCost:8, gold:4200, setId:'calamity', spriteKey:'Cal_Armor_ElderWardRobe' }
+];
+function isCalamityGear(item) {
+  if (!item) return false;
+  if (item.setId === 'calamity') return true;
+  if (item.spriteKey && String(item.spriteKey).startsWith('Cal_')) return true;
+  return /弑神裁決|深淵噬魂|古神破印|虛空終焉|暗夜弑神|破印清明/.test(item.name || '');
+}
+function hasCalamitySetBonus() {
+  if (typeof getWeapon !== 'function' || typeof getArmor !== 'function') return false;
+  const w = getWeapon();
+  const a = getArmor();
+  return !!(w && !w.unequipped && isCalamityGear(w) && a && isCalamityGear(a));
+}
+function getKillerCoreCount() {
+  return (typeof G !== 'undefined' && G && G.items && G.items.killerCore) ? G.items.killerCore : 0;
+}
+
+// 統一 2 件套共鳴表（1 武器 ＋ 1 防具）：6 大後期職業畢業套裝 ＋ 殺手限定套裝
+const GEAR_SET_BONUSES = [
+  {
+    id: 'calamity', name: '殺手剋星', icon: '☠️', color: '#e879f9', roleTag: '全職業・殺手限定',
+    weaponKeys: ['Cal_Sword_Godslayer', 'Cal_Daggers_AbyssFang', 'Cal_Staff_ElderSeal', 'Cal_Gun_VoidTerminus'],
+    weaponNames: ['弑神裁決大劍', '深淵噬魂雙牙', '古神破印星杖', '虛空終焉魔導砲'],
+    armorKeys: ['Cal_Armor_GodslayerPlate', 'Cal_Armor_ElderWardRobe'],
+    armorNames: ['暗夜弑神戰甲', '破印清明星袍'],
+    desc: '同等級即解除殺手位格壓制；暗夜詛咒延後至第 13 回合'
+  },
+  {
+    id: 'dragonlord', name: '龍王焚炎', icon: '🔥', color: '#ff7b54', roleTag: '戰士畢業',
+    weaponKeys: ['SSR_02_Sword_MagmaDragon', 'SSR_05_Katana_SolarFlame', 'W10_Katana_CrimsonGuren'],
+    weaponNames: ['熔岩龍鱗巨劍', '日輪炎刀', '紅蓮太刀'],
+    armorKeys: ['Warrior_SSR_DragonlordArmor'],
+    armorNames: ['龍王戰神鎧甲'],
+    desc: '荊棘反傷翻倍（30%）；受擊後下回合自身攻擊力 +20%'
+  },
+  {
+    id: 'astralMage', name: '星界大魔導', icon: '🌌', color: '#7cc0ff', roleTag: '法師畢業',
+    weaponKeys: ['SSR_01_Staff_AstralGalaxy'],
+    weaponNames: ['星界銀河法杖'],
+    armorKeys: ['Mage_SSR_AstralArchmageRobe'],
+    armorNames: ['星界大魔導袍'],
+    desc: '魔法技能 MP 消耗 -20%；魔法爆擊時回復 12% 最大 MP'
+  },
+  {
+    id: 'royalSteam', name: '皇家蒸氣', icon: '⚙️', color: '#f5b041', roleTag: '砲師畢業',
+    weaponKeys: ['SSR_08_Gun_SolarCannon', 'W19_Gun_AzureArcCannon', 'SSR_03_Gun_VoidDragon'],
+    weaponNames: ['熾焰星辰加農砲', '蒼穹電磁魔砲', '虛空龍焰魔導砲'],
+    armorKeys: ['Gunner_SSR_RoyalSteamArmor'],
+    armorNames: ['皇家蒸氣重甲'],
+    desc: '科技技能 25% 機率觸發過載：免消耗 MP 且傷害 +15%'
+  },
+  {
+    id: 'oniShadow', name: '鬼神緋影', icon: '👹', color: '#ff5e78', roleTag: '盜賊畢業',
+    weaponKeys: ['SSR_06_Daggers_StarShadow', 'SSR_04_Daggers_SeraphRune_PixelFix'],
+    weaponNames: ['星影雙刃匕', '熾天使符文雙匕'],
+    armorKeys: ['Rogue_SSR_OniCrimsonGarb'],
+    armorNames: ['鬼神緋紅忍裝'],
+    desc: '近戰技能 HP 消耗 -25%；閃避成功時自動發動 60% 影襲反擊'
+  },
+  {
+    id: 'seraphLight', name: '熾天使聖光', icon: '✨', color: '#ffe066', roleTag: '牧師畢業',
+    weaponKeys: ['W02_Staff_CelestialRuby', 'SSR_07_Sword_Dawnbreaker'],
+    weaponNames: ['創世蒼穹聖杖', '天界紅寶石法杖', '聖耀光紋巨劍'],
+    armorKeys: ['Cleric_SSR_SeraphArchbishopRobe'],
+    armorNames: ['熾天使大主教袍'],
+    desc: '施放回復/輔助技獲得 1 回合 20% 聖光減傷；隨從觸發率 +15%'
+  },
+  {
+    id: 'relicHunter', name: '遺跡獵人', icon: '🧭', color: '#58d68d', roleTag: '探險家畢業',
+    weaponRarities: ['史詩', '傳說'],
+    armorKeys: ['Adventurer_SSR_RelicHunterArmor', 'Universal_SSR_MorningstarMantle'],
+    armorNames: ['遺跡獵人聖甲', '晨星王者披風'],
+    desc: '解除探險家武器 ×0.9 懲罰（回到 100%）；戰後經驗與金幣 +15%'
+  },
+  // 中前期過渡套裝（Lv.1～58）
+  {
+    id: 'forestTraveler', name: '森語旅人', icon: '🌿', color: '#68d391', roleTag: '新手續航',
+    weaponKeys: ['Common_01_Staff_ForestWood', 'W13_Sword_SylvanKnight'],
+    weaponNames: ['森木法杖', '微光見習杖', '森木魔導杖', '翠林騎士劍'],
+    armorKeys: ['Adventurer_Common_ScoutVest', 'Adventurer_Rare_RangerMantle'],
+    armorNames: ['斥候輕皮甲', '遊俠獵手披風'],
+    desc: '戰鬥勝利後自動回復 15% HP 與 15% MP（提升探索續航）'
+  },
+  {
+    id: 'brassSteam', name: '黃銅蒸氣', icon: '💨', color: '#f6ad55', roleTag: '中期砲師',
+    weaponKeys: ['W05_Gun_BrassFlintlock', 'W18_Gun_SteamRepeater'],
+    weaponNames: ['黃銅燧發槍', '鐵管短火銃', '青銅連射銃', '蒸氣連發火銃'],
+    armorKeys: ['Gunner_Rare_BrassBandolierCoat'],
+    armorNames: ['黃銅彈袋外套'],
+    desc: '開戰前 2 回合自動獲得 15% 減傷護盾；槍械攻擊額外破甲 10%'
+  },
+  {
+    id: 'frostGale', name: '寒霜疾風', icon: '❄️', color: '#63b3ed', roleTag: '中期通用',
+    weaponKeys: ['Rare_02_Sword_FrostRune', 'W12_Daggers_FrostCrystal', 'W16_Staff_FrostGlass'],
+    weaponNames: ['霜紋符文劍', '寒霜晶牙匕', '冰霜琉璃法杖'],
+    armorKeys: ['Universal_Rare_GaleCloak'],
+    armorNames: ['疾風旅人斗篷'],
+    desc: '攻擊命中 25% 施加寒霜遲緩（敵人下回合傷害 -20%）'
+  },
+  {
+    id: 'steelKnight', name: '鋼鐵騎士', icon: '🛡️', color: '#90cdf4', roleTag: '中後期坦',
+    weaponKeys: ['W04_Sword_MithrilRune', 'W14_Sword_TideAzure'],
+    weaponNames: ['秘銀符文劍', '潮汐蔚藍聖劍'],
+    armorKeys: ['Warrior_Rare_SteelKnightPlate'],
+    armorNames: ['鋼鐵騎士板甲'],
+    desc: '施放輔助技能（攻/防/爆/激勵/護盾）持續時間 +1 回合（3→4回合）'
+  }
+];
+
+function _matchSetWeapon(s, w) {
+  if (!w || w.unequipped) return false;
+  if (s.id === 'calamity') return isCalamityGear(w);
+  if (s.weaponRarities && s.weaponRarities.includes(w.rarity)) return true;
+  if (w.spriteKey && s.weaponKeys && s.weaponKeys.includes(w.spriteKey)) return true;
+  if (w.name && s.weaponNames && s.weaponNames.includes(w.name)) return true;
+  return false;
+}
+function _matchSetArmor(s, a) {
+  if (!a) return false;
+  if (s.id === 'calamity') return isCalamityGear(a);
+  if (a.spriteKey && s.armorKeys && s.armorKeys.includes(a.spriteKey)) return true;
+  if (a.name && s.armorNames && s.armorNames.includes(a.name)) return true;
+  return false;
+}
+function getActiveGearSets() {
+  if (typeof getWeapon !== 'function' || typeof getArmor !== 'function') return [];
+  const w = getWeapon();
+  const a = getArmor();
+  return GEAR_SET_BONUSES.filter(s => _matchSetWeapon(s, w) && _matchSetArmor(s, a));
+}
+function hasGearSet(setId) {
+  return getActiveGearSets().some(s => s.id === setId);
+}
+function getItemGearSets(item, kind) {
+  if (!item) return [];
+  const w = (typeof getWeapon === 'function') ? getWeapon() : null;
+  const a = (typeof getArmor === 'function') ? getArmor() : null;
+  return GEAR_SET_BONUSES.filter(s => kind === 'weapon' ? _matchSetWeapon(s, item) : _matchSetArmor(s, item)).map(s => {
+    const active = _matchSetWeapon(s, w) && _matchSetArmor(s, a);
+    const hasPiece = kind === 'weapon' ? _matchSetWeapon(s, w) : _matchSetArmor(s, a);
+    const hasOther = kind === 'weapon' ? _matchSetArmor(s, a) : _matchSetWeapon(s, w);
+    const count = (active ? 2 : ((hasPiece || hasOther) ? 1 : 0));
+    return { set: s, active, count };
+  });
+}
 
 // 精良以上武器與防具價格：以 500 金幣為基準，按需求等級等差遞增（每 +1 級 +100 金幣，即 500 + (Lv-5)×100 = Lv×100）
 const SHOP_WEAPONS = [
@@ -922,7 +1084,8 @@ const SKILLS = {
   const RARITY_TIERS = {
     common: { id: 'common', code: 'N',   label: '普通 (N)',       multiplier: 1.00 },
     rare:   { id: 'rare',   code: 'R',   label: '稀有 (R)',       multiplier: 1.25 },
-    ssr:    { id: 'ssr',    code: 'SSR', label: '超級稀有 (SSR)', multiplier: 1.55 }
+    ssr:    { id: 'ssr',    code: 'SSR', label: '超級稀有 (SSR)', multiplier: 1.55 },
+    ur:     { id: 'ur',     code: 'UR',  label: '究極稀有 (UR・十連滿分限定)', multiplier: 1.90 }
   };
 
   const ELEMENT_KEYS = ['fire', 'water', 'grass', 'light', 'dark'];
@@ -1781,15 +1944,17 @@ const SKILLS = {
       if (rarity === 'rare') {
         this.ellipse(a, 32, 54, 15 + pulse, 4, pal.accent);
         this.ellipse(a, 32, 54, 12 + pulse, 2.5, null);
-      } else if (rarity === 'ssr') {
-        this.ellipse(a, 32, 54, 19 + pulse, 5, '#F6C945');
-        this.ellipse(a, 32, 54, 16 + pulse, 3.5, null);
-        this.ellipse(a, 32, 54, 12, 2.5, pal.accent);
-        this.ellipse(a, 32, 54, 9, 1.5, null);
+      } else if (rarity === 'ssr' || rarity === 'ur') {
+        const outerCol = rarity === 'ur' ? '#FF7AF6' : '#F6C945';
+        const innerCol = rarity === 'ur' ? '#7CF5FF' : pal.accent;
+        this.ellipse(a, 32, 54, (rarity === 'ur' ? 21 : 19) + pulse, 5, outerCol);
+        this.ellipse(a, 32, 54, (rarity === 'ur' ? 18 : 16) + pulse, 3.5, null);
+        this.ellipse(a, 32, 54, 13, 2.5, innerCol);
+        this.ellipse(a, 32, 54, 10, 1.5, null);
         const ringPts = [[12, 24], [52, 24], [10, 38], [54, 38], [18, 14], [46, 14]];
         ringPts.forEach(([x, y], i) => {
           const dy = ((Math.floor(frameTick / 10) + i * 2) % 4) - 2;
-          this.rect(a, x, y + dy, 2, 2, i % 2 === 0 ? '#FFF1A6' : pal.accent);
+          this.rect(a, x, y + dy, 2, 2, i % 2 === 0 ? (rarity === 'ur' ? '#FFE066' : '#FFF1A6') : innerCol);
         });
       }
       return a;
@@ -1799,32 +1964,33 @@ const SKILLS = {
       if (rarity === 'common') return null;
       const f = this.createLayer();
       const t = Math.floor(frameTick / 10);
-      const gold = '#F6C945', goldHi = '#FFFBF0', goldDark = '#9A5B13';
+      const isHigh = (rarity === 'ssr' || rarity === 'ur');
+      const gold = rarity === 'ur' ? '#FF7AF6' : '#F6C945', goldHi = '#FFFBF0', goldDark = rarity === 'ur' ? '#6B1D7A' : '#9A5B13';
 
-      if (rarity === 'ssr') {
+      if (isHigh) {
         const cy = Math.max(4, crownY - 7 + (t % 2 === 0 ? 0 : -1));
         this.rect(f, 27, cy + 3, 10, 3, gold);
         this.rect(f, 27, cy + 1, 2, 3, gold);
         this.rect(f, 31, cy, 2, 4, goldHi);
         this.rect(f, 35, cy + 1, 2, 3, gold);
-        this.px(f, 31, cy + 4, pal.primary);
-        this.px(f, 32, cy + 4, pal.accent);
+        this.px(f, 31, cy + 4, rarity === 'ur' ? '#FFE066' : pal.primary);
+        this.px(f, 32, cy + 4, rarity === 'ur' ? '#7CF5FF' : pal.accent);
         this.applyOutline(f, goldDark);
       }
 
-      const sparks = rarity === 'ssr'
+      const sparks = isHigh
         ? [[14, 18], [50, 16], [11, 44], [53, 42], [22, 10], [44, 12]]
         : [[16, 22], [48, 20], [15, 44], [49, 42]];
 
       sparks.forEach(([sx, sy], idx) => {
         const dy = ((t + idx * 3) % 5) - 2;
         const col = idx % 2 === 0 ? '#FFFBF0' : pal.highlight;
-        if (rarity === 'ssr' && idx < 3) {
+        if (isHigh && idx < 3) {
           this.px(f, sx, sy + dy, col);
-          this.px(f, sx - 1, sy + dy, pal.accent);
-          this.px(f, sx + 1, sy + dy, pal.accent);
-          this.px(f, sx, sy + dy - 1, pal.accent);
-          this.px(f, sx, sy + dy + 1, pal.accent);
+          this.px(f, sx - 1, sy + dy, rarity === 'ur' ? '#FF7AF6' : pal.accent);
+          this.px(f, sx + 1, sy + dy, rarity === 'ur' ? '#FF7AF6' : pal.accent);
+          this.px(f, sx, sy + dy - 1, rarity === 'ur' ? '#7CF5FF' : pal.accent);
+          this.px(f, sx, sy + dy + 1, rarity === 'ur' ? '#7CF5FF' : pal.accent);
         } else {
           this.rect(f, sx, sy + dy, 1, 1, col);
         }
@@ -2089,7 +2255,11 @@ const SKILLS = {
 
       this.applyOutline(buf, species === 'fairy' ? pal.softOutline : pal.outline);
 
-      if (rarity === 'ssr') {
+      if (rarity === 'ur') {
+        this.rect(buf, 6, 1 + bob, 4, 2, '#FF7AF6');
+        this.px(buf, 7, 0 + bob, '#FFE066');
+        this.px(buf, 8, 0 + bob, '#7CF5FF');
+      } else if (rarity === 'ssr') {
         this.rect(buf, 6, 1 + bob, 4, 2, gold);
         this.px(buf, 7, 0 + bob, white);
       } else if (rarity === 'rare') {
@@ -2269,20 +2439,33 @@ const SKILLS = {
   };
 }));
 
+const UR_COMPANION_DEFS = [
+  { id: 'ur_fire_phoenix',   code: '#U01', spriteKey: 'ur_01_fire_phoenix',   species: 'fairy',  element: 'fire',  role: '神話', atk: 34, heal: 0.50, name: '紅蓮發條鳳凰',   name_en: 'Clockwork Crimson Phoenix', desc: '[#U01 火屬性・發條神鳥] 十連滿分限定 UR｜胸鑲黃銅齒輪核心的不滅火鳳幼雛' },
+  { id: 'ur_fire_dragon',    code: '#U02', spriteKey: 'ur_02_fire_dragon',    species: 'lizard', element: 'fire',  role: '爆發', atk: 38, heal: 0,    name: '熔核蒸氣幼龍',   name_en: 'Magma Steam Dragonling',    desc: '[#U02 火屬性・蒸氣古龍] 十連滿分限定 UR｜頭戴護目鏡、背負雙排氣煙囪的赤甲幼龍' },
+  { id: 'ur_water_leviathan',code: '#U03', spriteKey: 'ur_03_water_leviathan',species: 'snake',  element: 'water', role: '回復', atk: 33, heal: 0.50, name: '蒼淵時光小海皇', name_en: 'Chrono Abyss Leviathan',    desc: '[#U03 水屬性・深海龍皇] 十連滿分限定 UR｜佩戴黃銅小皇冠與水泡披風的海皇幼靈' },
+  { id: 'ur_water_whale',    code: '#U04', spriteKey: 'ur_04_water_whale',    species: 'slime',  element: 'water', role: '坦輔', atk: 31, heal: 0.50, name: '星汐發條鯨靈',   name_en: 'Astral Tide Clockwork Whale',desc: '[#U04 水屬性・星海巨鯨] 十連滿分限定 UR｜肚繪金色羅盤、頭噴星塵水花的浮空小鯨' },
+  { id: 'ur_grass_deer',     code: '#U05', spriteKey: 'ur_05_grass_deer',     species: 'dog',    element: 'grass', role: '輔助', atk: 33, heal: 0.50, name: '世界樹翠冠幼鹿', name_en: 'Yggdrasil Blossom Fawn',     desc: '[#U05 草屬性・世界樹靈] 十連滿分限定 UR｜繁花翡翠鹿角與黃銅鈴鐺守護的森林幼鹿' },
+  { id: 'ur_grass_treant',   code: '#U06', spriteKey: 'ur_06_grass_treant',   species: 'golem',  element: 'grass', role: '坦輔', atk: 32, heal: 0.50, name: '翡翠齒輪樹靈機兵',name_en: 'Emerald Gear Treant',        desc: '[#U06 草屬性・古木機兵] 十連滿分限定 UR｜百年橡木與黃銅藤蔓齒輪盾構築的守護者' },
+  { id: 'ur_light_seraph',   code: '#U07', spriteKey: 'ur_07_light_seraph',   species: 'spirit', element: 'light', role: '神話', atk: 35, heal: 0.50, name: '聖輝六翼小熾天', name_en: 'Radiant Seraph Cherub',      desc: '[#U07 光屬性・星環熾天] 十連滿分限定 UR｜頂懸黃銅星環、手捧黃金沙漏的六翼小天使' },
+  { id: 'ur_light_griffin',  code: '#U08', spriteKey: 'ur_08_light_griffin',  species: 'cat',    element: 'light', role: '科技', atk: 37, heal: 0,    name: '天穹星晷獅鷲獸', name_en: 'Celestial Sundial Griffin',  desc: '[#U08 光屬性・星晷聖獸] 十連滿分限定 UR｜披著星象儀齒輪披肩的黃金白羽小獅鷲' },
+  { id: 'ur_dark_observer',  code: '#U09', spriteKey: 'ur_09_dark_observer',  species: 'spirit', element: 'dark',  role: '科技', atk: 37, heal: 0,    name: '虛空懷錶觀測者', name_en: 'Void Pocketwatch Observer',  desc: '[#U09 暗屬性・裂縫觀測] 十連滿分限定 UR｜胸掛逆轉黃銅懷錶的暗紫斗篷星雲小邪靈' },
+  { id: 'ur_dark_reaper',    code: '#U10', spriteKey: 'ur_10_dark_reaper',    species: 'cat',    element: 'dark',  role: '爆發', atk: 39, heal: 0,    name: '永夜月鐮幻影貓', name_en: 'Nightmoon Scythe Phantom Cat',desc: '[#U10 暗屬性・月影雙尾] 十連滿分限定 UR｜戴著齒輪小禮帽、背負紫月小鐮刀的幻影黑貓' }
+];
+
 const COMPANION_POOL = (() => {
   const eng = window.NDSCompanionEngine;
   const roleBySpecies = {
     slime: '回復', golem: '坦輔', fairy: '回復', lizard: '近戰', cat: '爆發',
     dog: '均衡', snake: '遠程', demon: '爆發', spirit: '輔助'
   };
-  return eng.COMPANION_ROSTER_50.map(item => {
+  const baseList = eng.COMPANION_ROSTER_50.map(item => {
     const meta = eng.getCompanionMetadata(item);
     const rarCode = eng.RARITY_TIERS[item.rarity].code; // 'N' | 'R' | 'SSR'
     let role = roleBySpecies[item.species] || '均衡';
     if (rarCode === 'SSR' && item.species === 'spirit') role = '神話';
     if (rarCode === 'SSR' && item.species === 'demon') role = '傳說';
     const atk = Math.max(6, Math.round(meta.base_stats.atk * 0.25));
-    // 隨從回復量依稀有度固定為主角最大 HP 比例：N=20%、R=30%、SSR=40%
+    // 隨從回復量依稀有度固定為主角最大 HP 比例：N=20%、R=30%、SSR=40%、UR=50%
     const rarHealPct = rarCode === 'SSR' ? 0.40 : rarCode === 'R' ? 0.30 : 0.20;
     const heal = (role === '回復' || role === '神話' || role === '坦輔' || role === '輔助')
       ? rarHealPct
@@ -2300,6 +2483,14 @@ const COMPANION_POOL = (() => {
       desc: `[#${String(item.index).padStart(2, '0')} ${elLabel}屬性・${spName}] ${eng.RARITY_TIERS[item.rarity].label}`
     };
   });
+  const urList = UR_COMPANION_DEFS.map((u, idx) => ({
+    ...u,
+    index: baseList.length + idx + 1,
+    rarityKey: 'ur',
+    rarity: 'UR',
+    isUr: true
+  }));
+  return baseList.concat(urList);
 })();
 
 
@@ -2964,7 +3155,7 @@ function generateArmor(lv, rarity = '稀有') {
     steam:   { Common:'Adventurer_Common_ScoutVest', Rare:'Gunner_Rare_BrassBandolierCoat', SSR:'Gunner_SSR_RoyalSteamArmor' },
     astral:  { Common:'Cleric_Common_NoviceRobe', Rare:'Universal_Rare_GaleCloak', SSR:'Universal_SSR_MorningstarMantle' },
   };
-  const tier = (rar.id === 'legendary' || rar.id === 'epic') ? 'SSR' : (rar.id === 'rare' ? 'Rare' : 'Common');
+  const tier = (rar.id === 'legend' || rar.id === 'epic') ? 'SSR' : (rar.id === 'rare' ? 'Rare' : 'Common');
   const spriteKey = (spriteByStyleRar[style] && spriteByStyleRar[style][tier]) || 'Adventurer_Common_ScoutVest';
   return {
     id: 'a_' + Date.now() + '_' + Math.floor(Math.random() * 9999),
@@ -2988,6 +3179,7 @@ function getWeaponEquipBlockReason(w, classId = (G ? G.classId : 'explorer'), pl
 function getCompanionHealPctByRarity(comp) {
   if (!comp) return 0.20;
   const r = String(comp.rarity || comp.rarityKey || '').toUpperCase();
+  if (r === 'UR' || r === '究極稀有') return 0.50;
   if (r === 'SSR' || r === '超級稀有' || r === 'LEGEND' || r === '傳說' || r === '神話') return 0.40;
   if (r === 'R' || r === 'RARE' || r === '稀有') return 0.30;
   return 0.20;
@@ -2996,6 +3188,7 @@ function getCompanionHealPctByRarity(comp) {
 function getCompanionTauntSuccessRate(comp) {
   if (!comp) return 0.20;
   const r = String(comp.rarity || comp.rarityKey || '').toUpperCase();
+  if (r === 'UR' || r === '究極稀有') return 0.65;
   if (r === 'SSR' || r === '超級稀有' || r === 'LEGEND' || r === '傳說' || r === '神話') return 0.50;
   if (r === 'R' || r === 'RARE' || r === '稀有') return 0.30;
   return 0.20;
@@ -3003,30 +3196,37 @@ function getCompanionTauntSuccessRate(comp) {
 
 function isAttackTypeCompanion(comp) {
   if (!comp) return false;
+  if (['回復', '坦輔', '輔助', '神話'].includes(comp.role)) return false;
   if (comp.species && ['dog', 'lizard', 'snake', 'cat', 'demon'].includes(comp.species)) return true;
   return ['近戰', '爆發', '遠程', '均衡', '科技', '傳說'].includes(comp.role);
 }
 
 function getCompanionRoleSkillText(role, comp = null) {
+  const isUr = !!(comp && (comp.rarity === 'UR' || comp.rarityKey === 'ur'));
   const healPct = comp ? Math.round(getCompanionHealPctByRarity(comp) * 100) : null;
   const tauntPct = comp ? Math.round(getCompanionTauntSuccessRate(comp) * 100) : null;
+  const mpRecPct = isUr ? 10 : 6;
+  const supRatio = isUr ? '0.3' : '0.2';
+  const atkRatio = isUr ? '0.65' : '0.5';
+  const critDesc = isUr ? '35% 機率 1.6× 爆擊' : '25% 機率 1.5× 爆擊';
+  const techDesc = isUr ? '穿透防禦 +25%' : '穿透防禦 +20%';
   const map = {
     '坦輔': tauntPct !== null
-      ? `🛡️ 嘲諷護衛：觸發後 ${tauntPct}% 成功吸引攻擊並減傷 65%；未發動技能才協助攻擊（基礎攻×0.2）`
+      ? `🛡️ 嘲諷護衛：觸發後 ${tauntPct}% 成功吸引攻擊並減傷 65%；未發動技能才協助攻擊（基礎攻×${supRatio}）`
       : '🛡️ 嘲諷護衛：觸發後判定成功，吸引攻擊並減傷 65%；未發動技能才協助攻擊（基礎攻×0.2）',
     '回復': healPct !== null
-      ? `💚 專精治癒：機率主動回復 ${healPct}% 最大 HP；未發動技能才協助攻擊（基礎攻×0.2）`
+      ? `💚 專精治癒：機率主動回復 ${healPct}% 最大 HP；未發動技能才協助攻擊（基礎攻×${supRatio}）`
       : '💚 專精治癒：機率主動為主角回血；未發動技能才協助攻擊（基礎攻×0.2）',
     '輔助': healPct !== null
-      ? `💙 魔力支援：機率回復 6% MP 或 ${healPct}% 最大 HP；未發動技能才協助攻擊（基礎攻×0.2）`
+      ? `💙 魔力支援：機率回復 ${mpRecPct}% MP 或 ${healPct}% 最大 HP；未發動技能才協助攻擊（基礎攻×${supRatio}）`
       : '💙 魔力支援：機率回復 6% MP 或回血；未發動技能才協助攻擊（基礎攻×0.2）',
-    '科技': '⚡ 穿甲光束：攻擊力＝主角基礎攻×0.5（穿透防禦 +20%）',
-    '爆發': '💥 致命突襲：攻擊力＝主角基礎攻×0.5（25% 機率 1.5× 爆擊）',
-    '近戰': '⚔️ 猛烈連爪：攻擊力＝主角基礎攻×0.5（25% 機率 1.5× 爆擊）',
-    '遠程': '🏹 精準射擊：攻擊力＝主角基礎攻×0.5（穩定遠程支援）',
-    '均衡': '✨ 均衡支援：攻擊力＝主角基礎攻×0.5（協助攻擊為主）',
-    '傳說': '🌟 傳說威壓：攻擊力＝主角基礎攻×0.5（25% 機率 1.5× 爆擊）',
-    '神話': '👑 神話庇佑：機率回復 40% 最大 HP 或 6% MP；未發動技能才協助攻擊（基礎攻×0.2）'
+    '科技': `⚡ 穿甲光束：攻擊力＝主角基礎攻×${atkRatio}（${techDesc}）`,
+    '爆發': `💥 致命突襲：攻擊力＝主角基礎攻×${atkRatio}（${critDesc}）`,
+    '近戰': `⚔️ 猛烈連爪：攻擊力＝主角基礎攻×${atkRatio}（${critDesc}）`,
+    '遠程': `🏹 精準射擊：攻擊力＝主角基礎攻×${atkRatio}（穩定遠程支援）`,
+    '均衡': `✨ 均衡支援：攻擊力＝主角基礎攻×${atkRatio}（協助攻擊為主）`,
+    '傳說': `🌟 傳說威壓：攻擊力＝主角基礎攻×${atkRatio}（${critDesc}）`,
+    '神話': `👑 神話庇佑：機率回復 ${healPct || 40}% 最大 HP 或 ${mpRecPct}% MP；未發動技能才協助攻擊（基礎攻×${supRatio}）`
   };
   return map[role] || '✨ 協助主角並肩作戰';
 }
@@ -3125,7 +3325,7 @@ function createDefaultSave(username = '冒險者', pin = '1234', gender = 'male'
       activeMeal: null
     },
     stats: { quizCorrect: 0, quizTotal: 0, battlesWon: 0 },
-    story: { seenF1: [], seenF8: [], seenEnding: false, pendingEnding: false, enteredD7: false },
+    story: { seenF1: [], seenF8: [], seenEnding: false, pendingEnding: false, enteredD7: false, seenFairyIntro: false, lastGuidedDepartureDgId: 0 },
     recentQuestions: [],
     dailyQuizLog: { date: '', seen: {}, bag: {} },
     customQuestionBanks: {},
@@ -3190,9 +3390,11 @@ function migrateSave(raw) {
           seenF8: Array.isArray(raw.story.seenF8) ? [...raw.story.seenF8] : [],
           seenEnding: !!raw.story.seenEnding,
           pendingEnding: !!raw.story.pendingEnding,
-          enteredD7: !!raw.story.enteredD7
+          enteredD7: !!raw.story.enteredD7,
+          seenFairyIntro: !!raw.story.seenFairyIntro,
+          lastGuidedDepartureDgId: Number(raw.story.lastGuidedDepartureDgId || 0)
         }
-      : { seenF1: [], seenF8: [], seenEnding: false, pendingEnding: false, enteredD7: false },
+      : { seenF1: [], seenF8: [], seenEnding: false, pendingEnding: false, enteredD7: false, seenFairyIntro: false, lastGuidedDepartureDgId: 0 },
     recentQuestions: Array.isArray(raw.recentQuestions) ? raw.recentQuestions.slice(-200) : [],
     dailyQuizLog: (raw.dailyQuizLog && typeof raw.dailyQuizLog === 'object')
       ? {
@@ -3342,9 +3544,19 @@ function getArmor() {
 }
 function getClass() { return CLASSES[G.classId] || CLASSES.explorer; }
 function getSkillCost(sk) {
-  if (sk.costType === 'hp' && sk.costPct) return Math.floor(maxHpForLv(G.level) * sk.costPct);
+  if (sk.costType === 'hp' && sk.costPct) {
+    let hpCost = Math.floor(maxHpForLv(G.level) * sk.costPct);
+    if (sk.cat === 'melee' && typeof hasGearSet === 'function' && hasGearSet('oniShadow')) {
+      hpCost = Math.max(1, Math.floor(hpCost * 0.75));
+    }
+    return hpCost;
+  }
   // MP cost is always fixed (10~90 for paid skills, 0 for restoreMp) and never scales with level
-  return sk.cost || 0;
+  let mpCost = sk.cost || 0;
+  if (mpCost > 0 && sk.cat === 'magic' && typeof hasGearSet === 'function' && hasGearSet('astralMage')) {
+    mpCost = Math.max(1, Math.round(mpCost * 0.80));
+  }
+  return mpCost;
 }
 function getBaseStatForLv(lv) { return 10 + (Math.min(100, Math.max(1, lv)) - 1) * 2; } // +2 per level!
 function getPlayerMelee() {

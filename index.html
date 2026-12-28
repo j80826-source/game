@@ -1040,6 +1040,14 @@
     .gacha-card-ssr {
       animation: gachaCardPop 0.48s cubic-bezier(0.22, 1, 0.36, 1) both, gachaGoldPulse 1.6s ease-in-out infinite 0.45s;
     }
+    @keyframes gachaUrPulse {
+      0%, 100% { box-shadow: 0 0 10px rgba(255, 122, 246, 0.55), inset 0 0 8px rgba(255, 224, 102, 0.25); border-color: #ff7af6; }
+      50% { box-shadow: 0 0 20px rgba(255, 224, 102, 0.85), 0 0 30px rgba(124, 245, 255, 0.45), inset 0 0 14px rgba(255, 122, 246, 0.38); border-color: #ffe066; }
+    }
+    .gacha-card-ur {
+      background: linear-gradient(135deg, rgba(62, 22, 78, 0.92), rgba(28, 19, 52, 0.95)) !important;
+      animation: gachaCardPop 0.52s cubic-bezier(0.22, 1, 0.36, 1) both, gachaUrPulse 1.35s ease-in-out infinite 0.45s;
+    }
 
   /* Steampunk 4-Corner Brass Rivets & Bevel for ALL UI Buttons */
   .btn, .hud-btn, .dg-btn, .menu-grid-btn, .battle-big-btn, .skill-tab, .close-btn, .dungeon-chip, .quiz-opt-btn, .shop-cat-btn {
@@ -1678,6 +1686,7 @@ body[data-mode="battle"] #battleCmdPanel {
   }
 }
 </style>
+<link rel="stylesheet" href="./css/forge_ui.css">
 </head>
 <body>
 <div id="app">
@@ -1707,28 +1716,28 @@ body[data-mode="battle"] #battleCmdPanel {
       </div>
     </div>
     <div class="hud-right">
-      <div class="hud-pill" title="冒險體力（每日00:00重置）">⚡<span id="hudStamina">2/2</span></div>
+      <div class="hud-pill" title="冒險體力（每日00:00重置）"><span data-pxi="bolt"></span><span id="hudStamina">2/2</span></div>
       <div class="hud-pill" title="金幣"><svg viewBox="0 0 16 16" width="15" height="15" style="vertical-align:-2px;image-rendering:pixelated;flex-shrink:0;" aria-hidden="true"><rect x="5" y="1" width="6" height="1" fill="#2a1e36"/><rect x="3" y="2" width="2" height="1" fill="#2a1e36"/><rect x="11" y="2" width="2" height="1" fill="#2a1e36"/><rect x="2" y="3" width="1" height="2" fill="#2a1e36"/><rect x="13" y="3" width="1" height="2" fill="#2a1e36"/><rect x="1" y="5" width="1" height="6" fill="#2a1e36"/><rect x="14" y="5" width="1" height="6" fill="#2a1e36"/><rect x="2" y="11" width="1" height="2" fill="#2a1e36"/><rect x="13" y="11" width="1" height="2" fill="#2a1e36"/><rect x="3" y="13" width="2" height="1" fill="#2a1e36"/><rect x="11" y="13" width="2" height="1" fill="#2a1e36"/><rect x="5" y="14" width="6" height="1" fill="#2a1e36"/><rect x="5" y="2" width="6" height="12" fill="#f2b824"/><rect x="3" y="3" width="10" height="10" fill="#f2b824"/><rect x="2" y="5" width="12" height="6" fill="#f2b824"/><rect x="5" y="2" width="5" height="2" fill="#fff3a1"/><rect x="3" y="3" width="3" height="3" fill="#fff3a1"/><rect x="2" y="5" width="2" height="3" fill="#ffe066"/><rect x="5" y="12" width="6" height="2" fill="#b87314"/><rect x="11" y="10" width="2" height="3" fill="#b87314"/><rect x="12" y="6" width="2" height="5" fill="#d48c1c"/><rect x="6" y="4" width="4" height="8" fill="#ffe878"/><rect x="7" y="5" width="2" height="6" fill="#c97d12"/><rect x="7" y="5" width="1" height="4" fill="#fff7c2"/></svg><span id="hudGold">100</span></div>
       <div id="soundWrap" style="position:relative;display:inline-flex;align-items:center;">
-        <button id="btnSound" class="hud-btn" type="button" title="音量設定／靜音">🔇</button>
+        <button id="btnSound" class="hud-btn" type="button" title="音量設定／靜音"><span data-pxi="sound_off"></span></button>
         <div id="soundPopover" style="display:none;position:absolute;top:calc(100% + 6px);right:0;width:210px;padding:10px 12px;border-radius:11px;background:linear-gradient(180deg,#3b2618 0%,#20140d 100%);border:2px solid #e5b24c;box-shadow:0 12px 28px rgba(0,0,0,0.75);z-index:120;color:#fff4d2;font-size:12px;">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-weight:700;color:#ffe680;">
-            <span>🎵 音樂音量</span>
+            <span>音樂音量</span>
             <span id="bgmVolLabel">10%</span>
           </div>
           <input id="bgmVolSlider" type="range" min="0" max="100" step="1" value="10" style="width:100%;accent-color:#f2b749;cursor:pointer;margin-bottom:8px;">
           <div style="display:flex;gap:6px;">
-            <button id="btnToggleBgm" type="button" class="hud-btn" style="flex:1;padding:4px 6px;font-size:11px;">🎵 音樂：開</button>
-            <button id="btnToggleAllAudio" type="button" class="hud-btn" style="flex:1;padding:4px 6px;font-size:11px;">🔇 總音：關</button>
+            <button id="btnToggleBgm" type="button" class="hud-btn" style="flex:1;padding:4px 6px;font-size:11px;">音樂：開</button>
+            <button id="btnToggleAllAudio" type="button" class="hud-btn" style="flex:1;padding:4px 6px;font-size:11px;">總音：關</button>
           </div>
         </div>
       </div>
       <div id="menuWrap">
-        <button id="btnMainMenu" class="hud-btn accent" type="button">☰ 主選單</button>
+        <button id="btnMainMenu" class="hud-btn accent" type="button"><span data-pxi="menu"></span>主選單</button>
         <div id="menuBackdrop"></div>
         <div id="mainMenuDropdown" aria-label="冒險者主選單">
           <div class="menu-panel-head">
-            <span>✨ 冒險者主選單</span>
+            <span>冒險者主選單</span>
             <button id="btnCloseMenu" class="close-btn" type="button" style="padding:2px 8px;font-size:12px;">✕</button>
           </div>
           <div class="menu-grid-3x2">
@@ -1796,8 +1805,8 @@ body[data-mode="battle"] #battleCmdPanel {
         <div id="worldMapUI">
           <div class="map-top-bar" style="justify-content:flex-end;">
             <div class="interactive wm-top-actions" style="display:flex;gap:6px;margin-top:42px;">
-              <button id="btnQuickTravel" class="hud-btn accent" type="button">🧭 快速移動</button>
-              <button id="btnStaminaQuiz" class="hud-btn accent" type="button">⚡ 補體力</button>
+              <button id="btnQuickTravel" class="hud-btn accent" type="button">快速移動</button>
+              <button id="btnStaminaQuiz" class="hud-btn accent" type="button"><span data-pxi="bolt"></span>補體力</button>
             </div>
           </div>
 
@@ -1831,7 +1840,7 @@ body[data-mode="battle"] #battleCmdPanel {
               <span id="townQuestBadge" class="badge" style="background:#5c4318;color:#ffe49e;">📜 進行中任務：0</span>
             </div>
             <div class="dg-top-actions">
-              <button id="btnExitTown" class="dg-btn" type="button">🗺️ 返回大地圖</button>
+              <button id="btnExitTown" class="dg-btn" type="button">返回大地圖</button>
             </div>
           </div>
 
@@ -1898,10 +1907,10 @@ body[data-mode="battle"] #battleCmdPanel {
               <span id="dgKeyBadge" class="badge" style="background:#5c4318;color:#ffe49e;border-color:#c98d32;">🔑 小鑰匙 ×0</span>
             </div>
             <div class="dg-top-actions">
-              <button id="btnDgBag" class="dg-btn" type="button" style="background:#5c4318;border-color:var(--accent);color:#ffe6a3;">🎒 背包/喝水</button>
-              <button id="btnExitDungeon" class="dg-btn" type="button">💾 暫存並返回大地圖</button>
-              <button id="btnPrevFloor" class="dg-btn" type="button">⬇️ 回前層(重刷寶箱)</button>
-              <button id="btnNextFloor" class="dg-btn" type="button" style="display:none;background:#2a6e54;">⬆️ 前往下一層</button>
+              <button id="btnDgBag" class="dg-btn" type="button" style="background:#5c4318;border-color:var(--accent);color:#ffe6a3;">背包</button>
+              <button id="btnExitDungeon" class="dg-btn" type="button">暫存・返回大地圖</button>
+              <button id="btnPrevFloor" class="dg-btn" type="button">回前一層（重刷寶箱）</button>
+              <button id="btnNextFloor" class="dg-btn" type="button" style="display:none;background:#2a6e54;">前往下一層</button>
             </div>
           </div>
 
@@ -2017,6 +2026,7 @@ body[data-mode="battle"] #battleCmdPanel {
 
   <!-- === 模組化腳本掛載區（依相依順序載入） === -->
   <script src="./js/00_core_data_and_state.js"></script>
+  <script src="./js/00d_ui_icons.js"></script>
   <script src="./js/00b_external_question_loader.js"></script>
   <script src="./js/00c_frlg_companion_sprites.js"></script>
   <script src="./js/01_assets_manifest.js"></script>

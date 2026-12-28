@@ -1,0 +1,338 @@
+/* =====================================================================
+   FORGE UI v1 — 蒸氣工坊・黑鐵切角與黃銅儀表風（方案 A）
+   原則：
+   1. 無圓角、無毛玻璃、無發散柔光陰影 → 一律「切角＋實體厚度（Hard Bevel）」
+   2. 單一色系：鍛造黑鐵底板＋舊化黃銅線框＋銅綠／餘燼紅點綴（清除殘留暗紫）
+   3. 鉚釘只出現在視窗「結構角」，內層元件靠凹凸槽區分層次
+   ===================================================================== */
+:root {
+  --bg: #0f0d0b;
+  --panel: rgba(27, 24, 21, 0.97);
+  --panel-light: rgba(44, 38, 31, 0.97);
+  --border: #8a6528;
+  --accent: #e0b04a;
+  --accent-2: #5fb8a0;
+  --danger: #d9503f;
+  --text: #f2e8d5;
+  --muted: #b9a98d;
+  --hp: #d9503f;
+  --mp: #4aa3e8;
+
+  --iron-0: #100e0c;
+  --iron-1: #1b1815;
+  --iron-2: #26211c;
+  --iron-3: #352d25;
+  --brass-lo: #7d5a22;
+  --brass: #c9993f;
+  --brass-hi: #f0cf86;
+  --ember: #d9503f;
+  --patina: #4fae9a;
+
+  /* 切角形狀 */
+  --chamfer-s: polygon(5px 0, calc(100% - 5px) 0, 100% 5px, 100% calc(100% - 5px), calc(100% - 5px) 100%, 5px 100%, 0 calc(100% - 5px), 0 5px);
+  --chamfer-l: polygon(10px 0, calc(100% - 10px) 0, 100% 10px, 100% calc(100% - 10px), calc(100% - 10px) 100%, 10px 100%, 0 calc(100% - 10px), 0 10px);
+
+  /* 切角斜邊黃銅描線（補回被 clip-path 切掉的邊框） */
+  --bv-s:
+    linear-gradient(135deg, transparent 3.5px, #7d5a22 3.5px 5.2px, transparent 5.2px) top left / 8px 8px no-repeat,
+    linear-gradient(225deg, transparent 3.5px, #7d5a22 3.5px 5.2px, transparent 5.2px) top right / 8px 8px no-repeat,
+    linear-gradient(315deg, transparent 3.5px, #7d5a22 3.5px 5.2px, transparent 5.2px) bottom right / 8px 8px no-repeat,
+    linear-gradient(45deg,  transparent 3.5px, #7d5a22 3.5px 5.2px, transparent 5.2px) bottom left / 8px 8px no-repeat;
+  --bv-s-hi:
+    linear-gradient(135deg, transparent 3.5px, #f0cf86 3.5px 5.2px, transparent 5.2px) top left / 8px 8px no-repeat,
+    linear-gradient(225deg, transparent 3.5px, #f0cf86 3.5px 5.2px, transparent 5.2px) top right / 8px 8px no-repeat,
+    linear-gradient(315deg, transparent 3.5px, #f0cf86 3.5px 5.2px, transparent 5.2px) bottom right / 8px 8px no-repeat,
+    linear-gradient(45deg,  transparent 3.5px, #f0cf86 3.5px 5.2px, transparent 5.2px) bottom left / 8px 8px no-repeat;
+  --bv-l:
+    linear-gradient(135deg, transparent 7px, #8a6528 7px 8.9px, transparent 8.9px) top left / 13px 13px no-repeat,
+    linear-gradient(225deg, transparent 7px, #8a6528 7px 8.9px, transparent 8.9px) top right / 13px 13px no-repeat,
+    linear-gradient(315deg, transparent 7px, #8a6528 7px 8.9px, transparent 8.9px) bottom right / 13px 13px no-repeat,
+    linear-gradient(45deg,  transparent 7px, #8a6528 7px 8.9px, transparent 8.9px) bottom left / 13px 13px no-repeat;
+  /* 視窗四角方形鉚釘（只在結構外框出現） */
+  --rivets:
+    linear-gradient(#f0cf86, #f0cf86) left 9px top 9px / 3px 3px no-repeat,
+    linear-gradient(#f0cf86, #f0cf86) right 9px top 9px / 3px 3px no-repeat,
+    linear-gradient(#f0cf86, #f0cf86) left 9px bottom 9px / 3px 3px no-repeat,
+    linear-gradient(#f0cf86, #f0cf86) right 9px bottom 9px / 3px 3px no-repeat;
+}
+
+body { background: var(--bg); }
+* { scrollbar-color: #7d5a22 #1b1815; }
+
+/* ---------------------------------------------------------------
+   A. 結構面板（視窗／卡片／資訊框）
+   --------------------------------------------------------------- */
+.modal-card, .combatant-card, .battle-bottom, .dg-top-left, #battleLogPanel,
+#minimapWrap, .map-bottom-bar, #mainMenuDropdown, #lootBanner, .story-dlg-box, #soundPopover, #homeEditTray {
+  border-radius: 0 !important;
+  clip-path: var(--chamfer-l);
+  border: 2px solid #6b4d1c;
+  background: var(--rivets), var(--bv-l), linear-gradient(180deg, #2a241e 0%, #181512 100%);
+  box-shadow: inset 0 0 0 2px #0e0c0a, inset 0 0 0 3px rgba(201, 153, 63, 0.28);
+  backdrop-filter: none !important;
+}
+.modal-card { background: var(--rivets), var(--bv-l), linear-gradient(180deg, #2c2620 0%, #171411 100%); padding: 16px 18px; }
+#mainMenuDropdown { background: var(--rivets), var(--bv-l), linear-gradient(180deg, #2c2620 0%, #171411 100%); }
+.card-item {
+  border-radius: 0 !important;
+  clip-path: var(--chamfer-s);
+  background: var(--bv-s), linear-gradient(180deg, #2b251f 0%, #201b16 100%);
+  border: 2px solid #5a4322;
+  box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.45), inset 0 -1px 0 rgba(255, 226, 160, 0.08);
+}
+.card-item.selected {
+  border-color: #c9993f;
+  background: var(--bv-s-hi), linear-gradient(180deg, #3b3022 0%, #2a2218 100%);
+}
+
+/* 視窗標頭：雙線＋黃銅標題 */
+.modal-header { border-bottom: 3px double #6b4d1c; padding-bottom: 8px; }
+.modal-header h2, .menu-panel-head {
+  color: var(--brass-hi);
+  letter-spacing: 1.2px;
+  text-shadow: 0 2px 0 #000;
+}
+.menu-panel-head { border-bottom: 3px double #6b4d1c; }
+
+/* 頂部 HUD：黑鐵橫樑 + 鉚釘列 */
+#topHud {
+  position: relative;
+  background: linear-gradient(180deg, #2d2721 0%, #16130f 100%);
+  border-bottom: 3px solid #7d5a22;
+  box-shadow: 0 2px 0 #000, inset 0 2px 0 rgba(255, 226, 160, 0.08);
+}
+#topHud::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 3px; height: 2px;
+  background: repeating-linear-gradient(90deg, #4a3a22 0 3px, transparent 3px 16px);
+  pointer-events: none;
+}
+.hud-avatar { border-radius: 0; border: 2px solid #7d5a22; background: #1b1815; box-shadow: 0 0 0 2px #0e0c0a; }
+
+/* 舞台外框：黃銅 L 型角框 */
+#stage {
+  border-radius: 0 !important;
+  border: 3px solid #5a4322;
+  background: #0e0c0a;
+  box-shadow: 0 0 0 2px #0a0806, inset 0 0 0 2px #2a2118;
+}
+#stage::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 60;
+  background:
+    linear-gradient(#c9993f, #c9993f) left 0 top 0 / 18px 3px no-repeat,
+    linear-gradient(#c9993f, #c9993f) left 0 top 0 / 3px 18px no-repeat,
+    linear-gradient(#c9993f, #c9993f) right 0 top 0 / 18px 3px no-repeat,
+    linear-gradient(#c9993f, #c9993f) right 0 top 0 / 3px 18px no-repeat,
+    linear-gradient(#c9993f, #c9993f) left 0 bottom 0 / 18px 3px no-repeat,
+    linear-gradient(#c9993f, #c9993f) left 0 bottom 0 / 3px 18px no-repeat,
+    linear-gradient(#c9993f, #c9993f) right 0 bottom 0 / 18px 3px no-repeat,
+    linear-gradient(#c9993f, #c9993f) right 0 bottom 0 / 3px 18px no-repeat;
+}
+
+/* ---------------------------------------------------------------
+   B. 按鈕：硬邊機械鍵（2px 實體按壓行程）
+   --------------------------------------------------------------- */
+.btn, .hud-btn, .dg-btn, .menu-grid-btn, .battle-big-btn, .skill-tab, .close-btn,
+.dungeon-chip, .quiz-opt-btn, .shop-cat-btn, .skill-btn,
+.qb-unit-btn, .qb-back-btn, .qb-other-btn, .qb-stage-btn, .story-dlg-skip {
+  border-radius: 0 !important;
+  clip-path: var(--chamfer-s);
+  background: var(--bv-s), linear-gradient(180deg, #41372c 0%, #2a231c 100%);
+  border: 2px solid #7d5a22;
+  color: var(--text);
+  text-shadow: 0 1px 0 #000;
+  box-shadow: inset 0 2px 0 rgba(255, 226, 160, 0.16), inset 0 -3px 0 rgba(0, 0, 0, 0.55);
+  transition: none !important;
+}
+.btn:hover:not(:disabled), .hud-btn:hover, .dg-btn:hover, .menu-grid-btn:hover,
+.battle-big-btn:hover:not(:disabled), .skill-tab:hover, .close-btn:hover,
+.dungeon-chip:hover, .quiz-opt-btn:hover:not(:disabled), .shop-cat-btn:hover,
+.skill-btn:hover:not(:disabled), .qb-unit-btn:hover, .qb-back-btn:hover, .qb-other-btn:hover {
+  background: var(--bv-s-hi), linear-gradient(180deg, #54442f 0%, #382e22 100%);
+  border-color: #d9a94c;
+  transform: none;
+  filter: none;
+}
+.btn:active:not(:disabled), .hud-btn:active, .dg-btn:active, .menu-grid-btn:active,
+.battle-big-btn:active:not(:disabled), .skill-tab:active, .close-btn:active,
+.dungeon-chip:active, .quiz-opt-btn:active:not(:disabled), .shop-cat-btn:active,
+.skill-btn:active:not(:disabled), .qb-unit-btn:active, .qb-stage-btn:active {
+  transform: translateY(2px) !important;
+  box-shadow: inset 0 3px 0 rgba(0, 0, 0, 0.55), inset 0 -1px 0 rgba(255, 226, 160, 0.1);
+}
+button:focus-visible, .quiz-opt:focus-visible {
+  outline: 2px solid #ffe08a !important; outline-offset: 1px; box-shadow: none !important;
+}
+
+/* 主要行動鍵（黃銅實心） */
+.btn-primary, .hud-btn.accent, .menu-grid-btn.accent, .skill-tab.active, .qb-unit-btn.selected {
+  background: var(--bv-s-hi), linear-gradient(180deg, #e0b04a 0%, #a8761f 100%);
+  border-color: #f6dc9a; color: #231503; text-shadow: 0 1px 0 rgba(255, 235, 175, 0.55);
+}
+.btn-primary:hover:not(:disabled), .hud-btn.accent:hover, .menu-grid-btn.accent:hover {
+  background: var(--bv-s-hi), linear-gradient(180deg, #f0c25a 0%, #b9832a 100%); color: #231503;
+}
+.btn-green { background: var(--bv-s), linear-gradient(180deg, #3f9a84 0%, #226356 100%); border-color: #8fe0c6; color: #effff9; }
+.btn-green:hover:not(:disabled) { background: var(--bv-s-hi), linear-gradient(180deg, #4cb399 0%, #2a7566 100%); }
+.btn-danger { background: var(--bv-s), linear-gradient(180deg, #c04a3b 0%, #7a241c 100%); border-color: #f09a8c; color: #fff1ee; }
+
+/* 戰鬥四大指令 */
+.battle-big-btn { padding: 10px 6px; letter-spacing: 0.5px; }
+.battle-big-btn.atk { background: var(--bv-s), linear-gradient(180deg, #7a2f26 0%, #4a1913 100%); border-color: #d9705f; }
+.battle-big-btn.skl { background: var(--bv-s), linear-gradient(180deg, #31506e 0%, #1c3047 100%); border-color: #6fb0e6; }
+.battle-big-btn.itm { background: var(--bv-s), linear-gradient(180deg, #2f6a5b 0%, #194036 100%); border-color: #6fd1b4; }
+.battle-big-btn .pxi { margin-right: 3px; }
+
+/* 商店分類大鍵保留各自色相，但改為鍛造質感 */
+.shop-cat-btn.cat-weapon { background-color: transparent; background-image: var(--bv-s), linear-gradient(180deg, #7a2f26, #4a1913); border-color: #d9705f; }
+.shop-cat-btn.cat-armor  { background-color: transparent; background-image: var(--bv-s), linear-gradient(180deg, #31506e, #1c3047); border-color: #6fb0e6; }
+.shop-cat-btn.cat-item   { background-color: transparent; background-image: var(--bv-s), linear-gradient(180deg, #2f6a5b, #194036); border-color: #6fd1b4; }
+.shop-cat-btn.cat-comp   { background-color: transparent; background-image: var(--bv-s), linear-gradient(180deg, #2f5f78, #1a3646); border-color: #7cc6e6; }
+
+/* 答題選項 */
+.quiz-opt-btn { padding: 10px 14px; }
+.quiz-opt-btn.correct { background: var(--bv-s), linear-gradient(180deg, #2f7a66, #1b4a3d); border-color: #8fe0c6; }
+.quiz-opt-btn.wrong { background: var(--bv-s), linear-gradient(180deg, #8a3027, #52170f); border-color: #f09a8c; }
+
+/* 警示紅點移至按鈕內側（避免被切角裁掉） */
+.hud-btn.alert::after, .menu-grid-btn.alert::after {
+  top: 3px; right: 3px; border-radius: 0; border: 1px solid #fff; background: #ff5a48;
+}
+
+/* ---------------------------------------------------------------
+   C. 膠囊標籤／狀態列 → 方角銘牌；液柱量表
+   --------------------------------------------------------------- */
+.badge, .hud-pill, .story-dlg-role, .map-title-box, #fairyTip, #toast, .map-pin-label {
+  border-radius: 0 !important;
+  backdrop-filter: none !important;
+}
+.badge {
+  background: #2d261d; color: var(--brass-hi); border: 1px solid #7d5a22;
+  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.4); padding: 1px 6px;
+}
+.hud-pill {
+  background: #221d17; border: 2px solid #5a4322;
+  box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.5);
+  clip-path: var(--chamfer-s);
+}
+.map-title-box {
+  background: #1b1815; border: 2px solid #7d5a22; clip-path: var(--chamfer-s);
+  box-shadow: inset 0 0 0 1px #0e0c0a;
+}
+.map-pin-label { background: #1b1815; border: 1px solid #c9993f; box-shadow: 0 2px 0 #000; }
+
+/* 玻璃液柱量表：方角＋刻度分格 */
+.mini-bar, .bar-track {
+  position: relative; border-radius: 0 !important;
+  background: #0c0a08; border: 2px solid #6b5a43;
+  box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.7);
+}
+.mini-bar::after, .bar-track::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: repeating-linear-gradient(90deg, transparent 0 7px, rgba(0, 0, 0, 0.6) 7px 8px);
+}
+.mini-bar-fill, .bar-fill { transition: width 0.18s steps(6, end); box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.28); }
+
+/* ---------------------------------------------------------------
+   D. 輸入欄位／分頁／提示
+   --------------------------------------------------------------- */
+input[type="text"], input[type="password"], select, textarea {
+  border-radius: 0; background: #14110e; border: 2px solid #6b4d1c;
+  box-shadow: inset 0 3px 0 rgba(0, 0, 0, 0.6); color: var(--text);
+}
+input[type="text"]:focus, input[type="password"]:focus, select:focus, textarea:focus { outline: none; border-color: #e0b04a; }
+input[type="range"] { accent-color: #e0b04a; }
+
+#toast {
+  background: #1b1815; color: var(--brass-hi); border: 2px solid #c9993f;
+  clip-path: var(--chamfer-s); box-shadow: inset 0 0 0 1px #0e0c0a; padding: 7px 18px;
+}
+#fairyTip {
+  background: #1b1815; color: #e8f5ff; border: 2px solid #4a8fbf; clip-path: var(--chamfer-s);
+  box-shadow: inset 0 0 0 1px #0e0c0a;
+}
+#lootBanner { background: var(--rivets), var(--bv-l), linear-gradient(180deg, #2c2620 0%, #171411 100%); border-color: #c9993f; }
+.loot-title { color: var(--brass-hi); text-shadow: 0 2px 0 #000; }
+.loot-chip { border-radius: 0; background: #14110e; border: 1px solid #6b4d1c; }
+
+/* 遮罩：實色半透明＋掃描紋，無模糊 */
+.modal-backdrop, #menuBackdrop {
+  background: rgba(8, 6, 5, 0.82) repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.22) 0 1px, transparent 1px 3px);
+  backdrop-filter: none !important;
+}
+
+/* 戰鬥紀錄 */
+.bt-log-head { color: var(--brass-hi); border-bottom: 2px solid #5a4322; letter-spacing: 1px; }
+.bt-log-entry { background: rgba(0, 0, 0, 0.28); border-left: 3px solid #6b5a43; border-radius: 0; color: #eadfc9; }
+.bt-log-entry.player { border-left-color: #f0cf86; color: #fff2cf; }
+.bt-log-entry.enemy  { border-left-color: #e8584a; color: #ffd7d0; }
+.bt-log-entry.heal   { border-left-color: #5fc58a; color: #cdf5de; }
+
+/* 互動按鈕：方角機械鍵＋硬閃爍（取代膠囊柔光脈動） */
+#btnDgInteract {
+  border-radius: 0 !important; clip-path: var(--chamfer-s);
+  background: var(--bv-s-hi), linear-gradient(180deg, #e0b04a, #a8761f);
+  border: 2px solid #f6dc9a; color: #231503; text-shadow: 0 1px 0 rgba(255, 235, 175, 0.5);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.3), inset 0 -3px 0 rgba(0, 0, 0, 0.45);
+  animation: forgeBlink 1s steps(2, end) infinite;
+}
+#btnDgInteract.locked { background: var(--bv-s), linear-gradient(180deg, #7a2f26, #4a1913); border-color: #d9705f; color: #ffd7d0; animation: none; }
+@keyframes forgeBlink { 0% { border-color: #f6dc9a; } 50% { border-color: #8a6528; } }
+
+/* 跑步／走路切換鍵 */
+#btnDgRun, #btnTownRun, #btnHsRun, #btnWmRun {
+  border-radius: 0 !important; clip-path: var(--chamfer-s);
+  background: var(--bv-s), linear-gradient(180deg, #41372c, #2a231c); border: 2px solid #7d5a22; color: #f2e8d5;
+  box-shadow: inset 0 2px 0 rgba(255, 226, 160, 0.16), inset 0 -3px 0 rgba(0, 0, 0, 0.55);
+}
+#btnDgRun.running, .dg-btn.running {
+  background: var(--bv-s-hi), linear-gradient(180deg, #e0b04a, #a8761f); color: #231503; border-color: #f6dc9a;
+}
+
+/* 虛擬搖桿：黑鐵底盤 */
+.vjoy-base {
+  background: radial-gradient(circle at 38% 35%, #2f2822 0%, #1a1613 72%, #0e0c0a 100%);
+  border: 3px solid #7d5a22;
+  box-shadow: 0 0 0 2px #0a0806, inset 0 0 14px rgba(0, 0, 0, 0.7);
+}
+.vjoy-base.dragging { border-color: #f0cf86; box-shadow: 0 0 0 2px #0a0806, inset 0 0 14px rgba(0, 0, 0, 0.7); }
+.vjoy-knob { background: radial-gradient(circle at 35% 30%, #f0cf86 0%, #b6862f 55%, #6b4614 100%); border: 2px solid #2a1c0a; box-shadow: 0 3px 0 #000; }
+
+/* 小地圖 */
+#minimapCanvas { border-radius: 0; border: 2px solid #3a2f1f; }
+
+/* NPC 對話框 */
+.story-dlg-box { border-color: #6b4d1c; }
+.story-dlg-box.eerie { background: var(--rivets), var(--bv-l), linear-gradient(180deg, #2a2230 0%, #120e16 100%); border-color: #8f6bb0; box-shadow: inset 0 0 0 2px #0e0c0a, inset 0 0 0 3px rgba(143, 107, 176, 0.3); }
+.story-dlg-icon { border-radius: 0; border: 2px solid #7d5a22; background: #1b1815; }
+.story-dlg-name { color: var(--brass-hi); text-shadow: 0 2px 0 #000; }
+.story-dlg-role { background: #2d261d; border: 1px solid #7d5a22; color: var(--brass-hi); }
+.story-dlg-next { animation: forgeBlink2 1s steps(2, end) infinite; }
+@keyframes forgeBlink2 { 0% { opacity: 1; } 50% { opacity: 0.25; } }
+
+/* 題庫選擇器 */
+.qb-current { border-radius: 0; background: #14110e; border: 2px solid #5a4322; }
+.qb-stage-badge { border-radius: 0; }
+
+/* ---------------------------------------------------------------
+   E. 清除殘留暗紫色塊（JS 內嵌樣式一併統一為黑鐵色票）
+   --------------------------------------------------------------- */
+[style*="#1a1529"], [style*="#151126"], [style*="#161226"], [style*="#171326"],
+[style*="#2c2538"], [style*="#241c38"], [style*="#251d3d"], [style*="#221c38"],
+[style*="#1c1336"], [style*="#30244a"], [style*="#181426"], [style*="#211433"], [style*="#1b1430"] {
+  background-color: #231e19 !important;
+  background-image: none !important;
+  border-color: #6b4d1c !important;
+}
+[style*="#8a7ab8"] { border-color: #8a6528 !important; }
+
+/* ---------------------------------------------------------------
+   F. 手機直向版：同步套用黑鐵色票
+   --------------------------------------------------------------- */
+@media (max-width: 720px), (orientation: portrait) and (max-width: 900px) {
+  #stage { background: #0e0c0a; }
+  #stageScreen { background: #0a0908; border-bottom: 3px solid #7d5a22; }
+  #uiOverlay { background: linear-gradient(180deg, #1b1815 0%, #100e0c 100%); }
+  .dg-top-left { background: #1b1815 !important; border: 2px solid #6b4d1c !important; border-radius: 0 !important; }
+  body[data-mode="battle"] #gameCanvas { background: #0a0908 !important; }
+  .modal-card { border-radius: 0 !important; }
+}

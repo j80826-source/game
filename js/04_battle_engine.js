@@ -1,4 +1,4 @@
-﻿// === [模組 4] 戰鬥邏輯 (Turn-Based Combat Engine & Multi-Enemy Queue) — 原 script L7452-L9129 ===
+// === [模組 4] 戰鬥邏輯 (Turn-Based Combat Engine & Multi-Enemy Queue) — 原 script L7452-L9129 ===
 /* ============================================================
    11. TURN-BASED COMBAT ENGINE (6 Skill Categories + Quiz Enemies)
    ============================================================ */
@@ -323,19 +323,32 @@ function startBattle(enemyEntity) {
       resist, weak,
       defDebuff: 0
     },
-    calamity: isCalamity ? {
-      active: true,
-      family: enemyEntity.calamityFamily || (dpRosterCfg ? dpRosterCfg.family : 'elder'),
-      element: enemyEntity.calamityElem || resist,
-      diff: baseLv - G.level,
-      suppressed: (baseLv - G.level) > -5, // 主角尚未高出 5 等以上 → 觸發絕望位格威壓
-      ward: ((enemyEntity.calamityFamily || (dpRosterCfg && dpRosterCfg.family)) === 'angel') ? 1 : 0,
-      spearCharge: false,
-      frenzy: false,
-      sanity: ((enemyEntity.calamityFamily || (dpRosterCfg && dpRosterCfg.family)) === 'elder') ? 1 : 0,
-      turnCount: 0,
-      firstTurnGuard: true
-    } : null,
+    calamity: isCalamity ? (() => {
+      const _hasCalSet = (typeof hasCalamitySetBonus === 'function') && hasCalamitySetBonus();
+      return {
+        active: true,
+        family: enemyEntity.calamityFamily || (dpRosterCfg ? dpRosterCfg.family : 'elder'),
+        element: enemyEntity.calamityElem || resist,
+        diff: baseLv - G.level,
+        suppressed: _hasCalSet ? ((baseLv - G.level) > 0) : ((baseLv - G.level) > -5), // 2件套【殺手剋星】同等級即破壓；否則需高出5等
+        doomTurn: _hasCalSet ? 13 : 10, // 2件套延後暗夜詛咒至第13回合
+        setActive: _hasCalSet,
+        ward: ((enemyEntity.calamityFamily || (dpRosterCfg && dpRosterCfg.family)) === 'angel') ? 1 : 0,
+        spearCharge: false,
+        frenzy: false,
+        sanity: ((enemyEntity.calamityFamily || (dpRosterCfg && dpRosterCfg.family)) === 'elder') ? 1 : 0,
+        turnCount: 0,
+        firstTurnGuard: true
+      };
+    })() : null,
+    gutsUsed: false,
+    voidHitCount: 0,
+    setFlags: {
+      dragonCounter: 0,
+      seraphWard: 0,
+      brassShield: (typeof hasGearSet === 'function' && hasGearSet('brassSteam')) ? 2 : 0,
+      frostChill: 0
+    },
     buffs: { atk: 0, def: 0, crit: 0, rally: 0, aegis: 0, itemAtk: 0, itemDef: 0, foodRegen: 0, foodDef: 0, foodCrit: 0, foodImmune: 0, foodAtk: 0, foodMpRegen: 0, foodLifesteal: 0, foodShield: 0, foodGuaranteeCrit: 0, foodImmConfuse: 0, foodImmAll: 0 },
     eBuffs: { atk: 0, def: 0, healCount: 0 },
     pStatus: { paralyze: 0, poisonStacks: [], confuse: 0 },
@@ -383,6 +396,9 @@ function startBattle(enemyEntity) {
     };
     const lvTag = BT.calamity.suppressed ? 'Lv.??' : `Lv.${BT.enemy.lv}`;
     setBattleLog(`☠ 遭遇殺手怪物 ${BT.enemy.name}（${lvTag}）！${introMap[BT.calamity.family] || ''}`, 'enemy');
+    if (BT.calamity.setActive) {
+      setBattleLog('✦ 套裝共鳴【☠ 殺手剋星】發動！殺手位格壓制門檻放寬（同等級即破壓），【暗夜詛咒】延後至第 13 回合！', 'heal');
+    }
     if (BT.calamity.suppressed) {
       setBattleLog('⚠️ 壓倒性的位格威壓籠罩四周！你造成的傷害大幅衰減，建議儘快【拼死逃離】！', 'enemy');
     } else {
@@ -532,7 +548,9 @@ function triggerBattleReinforcement(onDone) {
 const CHANCE_TRIGGER_RATE = 0.2;
 
 function triggerChanceOpportunity(target, atkType, onResume) {
-  if (!BT || BT._chanceActive || !target || target.hp <= 0) {
+  // 與中 Boss 戰鬥時不觸發弱點追擊（僅保留弱點震懾）
+  const isMidBossBattle = !!(BT && BT.entity && BT.entity.isMidBoss);
+  if (!BT || BT._chanceActive || !target || target.hp <= 0 || isMidBossBattle) {
     if (onResume) onResume();
     return;
   }
@@ -540,7 +558,7 @@ function triggerChanceOpportunity(target, atkType, onResume) {
   BT.busy = true;
   if (BT.autoTimer) { clearTimeout(BT.autoTimer); BT.autoTimer = null; }
 
-  const isBoss = !!(target === BT.enemy && BT.entity && (BT.entity.isBigBoss || BT.entity.isMidBoss));
+  const isBoss = !!(target === BT.enemy && BT.entity && BT.entity.isBigBoss);
   const targetLabel = `${target.name}${target.reinfIdx ? '（增援 #' + target.reinfIdx + '）' : ''}`;
   const banner = $('battleChanceBanner');
   const sub = $('battleChanceSub');
@@ -618,6 +636,11 @@ function applyStatusTo(targetSide, statusType) {
       (BT.buffs.foodImmune > 0 && (statusType === 'paralyze' || statusType === 'confuse')) ||
       (BT.buffs.foodImmConfuse > 0 && statusType === 'confuse')
     );
+    const _armImm = (typeof getArmor === 'function') ? getArmor() : null;
+    if (_armImm && _armImm.defBuff === 'sanityCloak' && statusType === 'confuse') {
+      addFloatText('🛡️清明免疫!', fxX, fxY, '#c084fc');
+      return '（防具【清明結界】免疫了混亂狀態！）';
+    }
     if (mealImm || drinkImm) {
       addFloatText('🛡️免疫異常!', fxX, fxY, '#7ef2c8');
       return `（${mealImm ? `戰前餐【${meal.name}】` : '料理效果'}免疫了此異常狀態！）`;
@@ -764,8 +787,21 @@ function runEnemyAction() {
   if (isMainActor && BT.calamity && BT.calamity.active) {
     BT.calamity.turnCount++;
     const cal = BT.calamity;
-    // 第 10 回合：即死技【暗夜詛咒】— 無視一切防禦與護盾，直接陣亡、禁止復活並強制送回公會
-    if (cal.turnCount >= 10) {
+    const doomTurn = cal.doomTurn || 10;
+    const _calArm = (typeof getArmor === 'function') ? getArmor() : null;
+    const _applyCalGuts = (dmgTaken) => {
+      if (_calArm && _calArm.defBuff === 'gutsWard' && !BT.gutsUsed && dmgTaken >= G.hp && G.hp > 0) {
+        BT.gutsUsed = true;
+        const refl = Math.max(1, Math.round(dmgTaken * 0.25));
+        BT.enemy.hp = Math.max(1, BT.enemy.hp - refl);
+        addFloatText(`🛡️不屈1HP! 反彈-${refl}`, 142, 148, '#ffd859');
+        setBattleLog(`🛡️ 防具【不屈暗甲】發動！抵擋致命一擊保留 1 HP，並反彈 ${refl} 點傷害！`, 'heal');
+        return Math.max(0, G.hp - 1);
+      }
+      return dmgTaken;
+    };
+    // 暗夜詛咒（預設第 10 回合；裝備 2 件套【殺手剋星】延後至第 13 回合）— 無視一切防禦與護盾，直接陣亡、禁止復活並強制送回公會
+    if (cal.turnCount >= doomTurn) {
       cal.doomTriggered = true;
       BT.busy = true;
       clearTimeout(BT.autoTimer);
@@ -786,13 +822,13 @@ function runEnemyAction() {
       setTimeout(() => { forceReturnToGuildAfterDoom(kName); }, 1150);
       return;
     }
-    const turnsLeft = 10 - cal.turnCount;
+    const turnsLeft = doomTurn - cal.turnCount;
     if (turnsLeft === 3) {
       setBattleLog('⏳ 殺手怪物周身浮現漆黑符文……（距離即死技【暗夜詛咒】剩餘 3 回合）', 'enemy');
     } else if (turnsLeft === 2) {
       setBattleLog('⏳ 空氣徹底凍結……（距離即死技【暗夜詛咒】剩餘 2 回合）', 'enemy');
     } else if (turnsLeft === 1) {
-      setBattleLog('⚠️ 最後警告！下回合（第 10 回合）殺手怪物將施放即死技【暗夜詛咒】！', 'enemy');
+      setBattleLog(`⚠️ 最後警告！下回合（第 ${doomTurn} 回合）殺手怪物將施放即死技【暗夜詛咒】！`, 'enemy');
     }
     const _calMeal = (typeof getActiveMealBuff === 'function') ? getActiveMealBuff() : null;
     const _calMealDef = (_calMeal && _calMeal.buff && _calMeal.buff.defPct) ? (1 + _calMeal.buff.defPct / 100) : 1;
@@ -812,9 +848,20 @@ function runEnemyAction() {
         cal.spearCharge = false;
         let sd = Math.max(5, Math.round((BT.enemy.atk * calAtkMul * 1.45 - pDefCal * 0.20) * calPressMul));
         if (BT.buffs.aegis > 0) sd = Math.max(1, Math.round(sd * 0.6));
+        if (BT.setFlags && BT.setFlags.seraphWard > 0) { sd = Math.max(1, Math.round(sd * 0.8)); BT.setFlags.seraphWard = 0; }
+        if (BT.setFlags && BT.setFlags.brassShield > 0) { sd = Math.max(1, Math.round(sd * 0.85)); }
+        if (BT.setFlags && BT.setFlags.frostChill > 0) { sd = Math.max(1, Math.round(sd * 0.8)); BT.setFlags.frostChill = 0; }
+        if (_calArm && _calArm.defBuff === 'gutsWard') sd = Math.max(1, Math.round(sd * 0.85));
         if (cal.firstTurnGuard && sd >= G.hp) { sd = Math.max(0, G.hp - 1); }
         cal.firstTurnGuard = false;
+        sd = _applyCalGuts(sd);
         G.hp = Math.max(0, G.hp - sd);
+        if (sd > 0 && typeof hasGearSet === 'function' && hasGearSet('dragonlord')) {
+          if (BT.setFlags) BT.setFlags.dragonCounter = 1;
+          const dRefl = Math.max(1, Math.round(sd * 0.30));
+          BT.enemy.hp = Math.max(1, BT.enemy.hp - dRefl);
+          addFloatText(`🔥反傷-${dRefl}`, 455, 160, '#ff7b54');
+        }
         BT.enemyLunge = 20; BT.shake = 16;
         BT.fx.push({ type: 'enemySlash', x: 162, y: 204, color: '#ffd859', tick: 0, max: 22 });
         AudioSys.sfxCrit();
@@ -849,10 +896,21 @@ function runEnemyAction() {
       }
       let md = Math.max(4, Math.round((BT.enemy.atk * calAtkMul - pDefCal * 0.35) * calPressMul));
       if (BT.buffs.aegis > 0) md = Math.max(1, Math.round(md * 0.6));
+      if (BT.setFlags && BT.setFlags.seraphWard > 0) { md = Math.max(1, Math.round(md * 0.8)); BT.setFlags.seraphWard = 0; }
+      if (BT.setFlags && BT.setFlags.brassShield > 0) { md = Math.max(1, Math.round(md * 0.85)); }
+      if (BT.setFlags && BT.setFlags.frostChill > 0) { md = Math.max(1, Math.round(md * 0.8)); BT.setFlags.frostChill = 0; }
+      if (_calArm && _calArm.defBuff === 'gutsWard') md = Math.max(1, Math.round(md * 0.85));
       if (cal.firstTurnGuard && md >= G.hp) { md = Math.max(0, G.hp - 1); }
       cal.firstTurnGuard = false;
+      md = _applyCalGuts(md);
       const heal = Math.max(2, Math.round(md * (cal.element === 'water' ? 0.28 : 0.18)));
       G.hp = Math.max(0, G.hp - md);
+      if (md > 0 && typeof hasGearSet === 'function' && hasGearSet('dragonlord')) {
+        if (BT.setFlags) BT.setFlags.dragonCounter = 1;
+        const dRefl = Math.max(1, Math.round(md * 0.30));
+        BT.enemy.hp = Math.max(1, BT.enemy.hp - dRefl);
+        addFloatText(`🔥反傷-${dRefl}`, 455, 160, '#ff7b54');
+      }
       BT.enemy.hp = Math.min(BT.enemy.maxHp, BT.enemy.hp + heal);
       BT.enemyLunge = 18; BT.shake = 14;
       BT.fx.push({ type: 'enemySlash', x: 162, y: 206, color: '#c026d3', tick: 0, max: 20 });
@@ -874,11 +932,13 @@ function runEnemyAction() {
       return;
     }
 
-    // 黃衣使者：每 2 回合疊加理智動搖（滿 3 層混亂+流失 MP）；觸手束縛加防
+    // 黃衣使者：每 2 回合疊加理智動搖（裝備清明結界時每 4 回合才 +1）；觸手束縛加防
     if (cal.family === 'elder') {
-      if (cal.turnCount % 2 === 0) {
-        cal.sanity = Math.min(3, cal.sanity + (cal.element === 'dark' ? 2 : 1));
-        setBattleLog(`👁️ 低語侵蝕……「理智動搖」升至 ${cal.sanity}/3！`, 'enemy');
+      const _hasSanityCloak = (_calArm && _calArm.defBuff === 'sanityCloak');
+      if (_hasSanityCloak ? (cal.turnCount % 4 === 0) : (cal.turnCount % 2 === 0)) {
+        const sInc = _hasSanityCloak ? 1 : (cal.element === 'dark' ? 2 : 1);
+        cal.sanity = Math.min(3, cal.sanity + sInc);
+        setBattleLog(`👁️ 低語侵蝕……「理智動搖」升至 ${cal.sanity}/3${_hasSanityCloak ? '（清明結界減緩侵蝕）' : ''}！`, 'enemy');
       }
       if (cal.sanity >= 3) {
         cal.sanity = 0;
@@ -898,9 +958,20 @@ function runEnemyAction() {
       }
       let ed = Math.max(4, Math.round((BT.enemy.atk * calAtkMul - pDefCal * 0.30) * calPressMul));
       if (BT.buffs.aegis > 0) ed = Math.max(1, Math.round(ed * 0.6));
+      if (BT.setFlags && BT.setFlags.seraphWard > 0) { ed = Math.max(1, Math.round(ed * 0.8)); BT.setFlags.seraphWard = 0; }
+      if (BT.setFlags && BT.setFlags.brassShield > 0) { ed = Math.max(1, Math.round(ed * 0.85)); }
+      if (BT.setFlags && BT.setFlags.frostChill > 0) { ed = Math.max(1, Math.round(ed * 0.8)); BT.setFlags.frostChill = 0; }
+      if (_calArm && _calArm.defBuff === 'gutsWard') ed = Math.max(1, Math.round(ed * 0.85));
       if (cal.firstTurnGuard && ed >= G.hp) { ed = Math.max(0, G.hp - 1); }
       cal.firstTurnGuard = false;
+      ed = _applyCalGuts(ed);
       G.hp = Math.max(0, G.hp - ed);
+      if (ed > 0 && typeof hasGearSet === 'function' && hasGearSet('dragonlord')) {
+        if (BT.setFlags) BT.setFlags.dragonCounter = 1;
+        const dRefl = Math.max(1, Math.round(ed * 0.30));
+        BT.enemy.hp = Math.max(1, BT.enemy.hp - dRefl);
+        addFloatText(`🔥反傷-${dRefl}`, 455, 160, '#ff7b54');
+      }
       BT.enemyLunge = 16; BT.shake = 10;
       BT.fx.push({ type: 'enemySlash', x: 162, y: 208, color: '#d8b4fe', tick: 0, max: 20 });
       AudioSys.sfxHit();
@@ -1051,13 +1122,33 @@ function runEnemyAction() {
   } else if (arm.defBuff === 'evade' && Math.random() < 0.12) {
     BT.enemy.charged = false;
     addFloatText('閃避!', 165, 150, '#7ef2c8');
-    setBattleLog(`💨 防具靈巧發動！成功閃避了 ${BT.enemy.name} 的攻擊！`);
+    if (typeof hasGearSet === 'function' && hasGearSet('oniShadow') && BT.enemy.hp > 0) {
+      const wepNow = getWeapon();
+      const cntDmg = Math.max(5, Math.round((getPlayerMelee() + (wepNow.atk || 0)) * 0.8 * 0.60));
+      BT.enemy.hp = Math.max(0, BT.enemy.hp - cntDmg);
+      BT.heroLunge = 14;
+      BT.fx.push({ type: 'slash', x: 462, y: 206, color: '#ff5e78', tick: 0, max: 16 });
+      AudioSys.sfxCrit();
+      addFloatText(`👹影襲反擊 -${cntDmg}`, 442, 136, '#ff5e78');
+      setBattleLog(`💨 防具靈巧閃避！套裝【👹 鬼神緋影】觸發影襲反擊，對 ${BT.enemy.name} 造成 ${cntDmg} 點傷害！`);
+      if (areAllEnemiesDefeated()) {
+        renderBattleUI();
+        setTimeout(() => { if (BT) handleBattleWin(); }, 550);
+        return;
+      }
+    } else {
+      setBattleLog(`💨 防具靈巧發動！成功閃避了 ${BT.enemy.name} 的攻擊！`);
+    }
   } else {
     const eAtkMult = (BT.eBuffs && BT.eBuffs.atk > 0) ? 1.35 : 1.0;
     let baseDmg = Math.max(2, Math.round(BT.enemy.atk * eAtkMult - pDef * defFactor));
     if (useSpecial) baseDmg = Math.max(2, Math.round(baseDmg * pat.mult));
     if (BT.buffs.aegis > 0) baseDmg = Math.max(1, Math.round(baseDmg * 0.6));
+    if (BT.setFlags && BT.setFlags.seraphWard > 0) { baseDmg = Math.max(1, Math.round(baseDmg * 0.8)); BT.setFlags.seraphWard = 0; }
+    if (BT.setFlags && BT.setFlags.brassShield > 0) { baseDmg = Math.max(1, Math.round(baseDmg * 0.85)); }
+    if (BT.setFlags && BT.setFlags.frostChill > 0) { baseDmg = Math.max(1, Math.round(baseDmg * 0.8)); BT.setFlags.frostChill = 0; }
     if (arm.defBuff === 'dmgReduce') baseDmg = Math.max(1, Math.round(baseDmg * 0.88));
+    if (arm.defBuff === 'gutsWard') baseDmg = Math.max(1, Math.round(baseDmg * 0.85));
     if (BT.buffs.foodShield > 0) baseDmg = Math.max(1, Math.round(baseDmg * (1 - (BT.foodShieldPct || 0.25))));
     const _sdMeal = (typeof getActiveMealBuff === 'function') ? getActiveMealBuff() : null;
     if (_sdMeal && _sdMeal.buff && _sdMeal.buff.dmgReducePct) baseDmg = Math.max(1, Math.round(baseDmg * (1 - _sdMeal.buff.dmgReducePct / 100)));
@@ -1104,18 +1195,32 @@ function runEnemyAction() {
       finishEnemyTurnEnd();
       return;
     }
+    let armNote = '';
+    if (arm.defBuff === 'gutsWard' && !BT.gutsUsed && totalDmg >= G.hp && G.hp > 0) {
+      BT.gutsUsed = true;
+      const gRefl = Math.max(1, Math.round(totalDmg * 0.25));
+      BT.enemy.hp = Math.max(1, BT.enemy.hp - gRefl);
+      totalDmg = Math.max(0, G.hp - 1);
+      addFloatText(`🛡️不屈1HP! 反彈-${gRefl}`, 142, 148, '#ffd859');
+      armNote += `（不屈暗甲保 1HP 並反彈 ${gRefl}）`;
+    }
     G.hp = Math.max(0, G.hp - totalDmg);
     BT.enemyLunge = 16;
     BT.fx.push({ type: 'enemySlash', x: 162, y: 208, color: useSpecial ? pat.color : '#ff4d5e', tick: 0, max: 16 });
     AudioSys.sfxHit();
     addFloatText(hits > 1 ? `-${totalDmg} (${hits}連擊!)` : `-${totalDmg}`, 162, 178, useSpecial ? pat.color : '#ff5964');
-    let armNote = '';
     const _thMeal = (typeof getActiveMealBuff === 'function') ? getActiveMealBuff() : null;
-    const totalThornsPct = (arm.defBuff === 'thorns' ? 0.15 : 0) + ((_thMeal && _thMeal.buff && _thMeal.buff.thornsPct) ? (_thMeal.buff.thornsPct / 100) : 0);
+    const _isDragonSet = (typeof hasGearSet === 'function') && hasGearSet('dragonlord');
+    const armThornsBase = (arm.defBuff === 'thorns') ? (_isDragonSet ? 0.30 : 0.15) : 0;
+    const totalThornsPct = armThornsBase + ((_thMeal && _thMeal.buff && _thMeal.buff.thornsPct) ? (_thMeal.buff.thornsPct / 100) : 0);
     if (totalThornsPct > 0 && totalDmg > 0) {
       const refl = Math.max(1, Math.round(totalDmg * totalThornsPct));
       BT.enemy.hp = Math.max(1, BT.enemy.hp - refl);
-      armNote = `（反傷 ${refl}）`;
+      armNote += `（${_isDragonSet ? '龍王反傷' : '反傷'} ${refl}）`;
+    }
+    if (_isDragonSet && totalDmg > 0) {
+      if (BT.setFlags) BT.setFlags.dragonCounter = 1;
+      armNote += '（🔥逆鱗蓄勢+20%）';
     }
     const actName = useSpecial ? `發動【${pat.name}】` : '發動攻擊';
     setBattleLog(`👹 ${BT.enemy.name}${actName}，造成 ${totalDmg} 點傷害${extraNote}${armNote}！`);
@@ -1140,6 +1245,10 @@ function finishEnemyTurnEnd(forceEnd = false) {
   if (G.hp > 0) {
     if (arm.defBuff === 'regen') G.hp = Math.min(maxHpForLv(G.level), G.hp + Math.max(1, Math.round(maxHpForLv(G.level) * 0.06)));
     if (arm.defBuff === 'mpRegen') G.mp = Math.min(maxMpForLv(G.level), G.mp + Math.max(1, Math.round(maxMpForLv(G.level) * 0.05)));
+    if (arm.defBuff === 'sanityCloak') {
+      G.hp = Math.min(maxHpForLv(G.level), G.hp + Math.max(1, Math.round(maxHpForLv(G.level) * 0.06)));
+      G.mp = Math.min(maxMpForLv(G.level), G.mp + Math.max(1, Math.round(maxMpForLv(G.level) * 0.06)));
+    }
     if (BT.buffs.foodRegen > 0) {
       const fHeal = Math.max(1, Math.round(maxHpForLv(G.level) * (BT.foodRegenPct || 0.05)));
       G.hp = Math.min(maxHpForLv(G.level), G.hp + fHeal);
@@ -1164,6 +1273,7 @@ function finishEnemyTurnEnd(forceEnd = false) {
   if (G.hp > 0) tickPoisonFor('player');
 
   for (const k of Object.keys(BT.buffs)) if (BT.buffs[k] > 0) BT.buffs[k]--;
+  if (BT.setFlags && BT.setFlags.brassShield > 0) BT.setFlags.brassShield--;
   if (BT.enemy.defDebuff > 0) BT.enemy.defDebuff--;
   if (BT.eBuffs) { if (BT.eBuffs.atk > 0) BT.eBuffs.atk--; if (BT.eBuffs.def > 0) BT.eBuffs.def--; }
 
@@ -1267,6 +1377,13 @@ function renderBattleUI() {
   if (BT.buffs.foodGuaranteeCrit > 0) bTags.push(`💥必爆!`);
   if (BT.buffs.foodImmConfuse > 0) bTags.push(`💫免亂(${BT.buffs.foodImmConfuse})`);
   if (BT.buffs.foodImmAll > 0) bTags.push(`✨全免(${BT.buffs.foodImmAll})`);
+  if (typeof getActiveGearSets === 'function') {
+    getActiveGearSets().forEach(s => bTags.push(`${s.icon}${s.name}`));
+  }
+  if (BT.setFlags && BT.setFlags.dragonCounter > 0) bTags.push('🔥逆鱗+20%');
+  if (BT.setFlags && BT.setFlags.seraphWard > 0) bTags.push('✨聖光護佑');
+  if (BT.setFlags && BT.setFlags.brassShield > 0) bTags.push(`💨蒸氣盾(${BT.setFlags.brassShield})`);
+  if (BT.setFlags && BT.setFlags.frostChill > 0) bTags.push('❄️敵遲緩');
   const _hudMeal = (typeof getActiveMealBuff === 'function') ? getActiveMealBuff() : null;
   if (_hudMeal) bTags.push(`${_hudMeal.icon}${_hudMeal.name}(${_hudMeal.battlesLeft})`);
   formatStatusTags(BT.pStatus).forEach(t => bTags.push(t));
@@ -1292,7 +1409,7 @@ function renderBattleUI() {
     if (BT.calamity.spearCharge) eStTags.push('⚠下回合:滅世聖槍');
     if (BT.calamity.frenzy) eStTags.push('💢飢餓暴走');
     if (BT.calamity.family === 'elder') eStTags.push(`👁️理智動搖${BT.calamity.sanity}/3`);
-    const doomLeft = Math.max(0, 10 - (BT.calamity.turnCount || 0));
+    const doomLeft = Math.max(0, (BT.calamity.doomTurn || 10) - (BT.calamity.turnCount || 0));
     eStTags.push(doomLeft <= 3 ? `☠暗夜詛咒剩${doomLeft}回合!` : `⏳詛咒:${doomLeft}回合`);
   }
   $('btEnemyElem').innerHTML = `弱點:${wE.icon}${wE.name}｜抗性:${rE.icon}${rE.name}${eStTags.length ? `｜<span style="color:#ffd859;font-weight:700;">${eStTags.join(' ')}</span>` : ''}`;
@@ -1355,7 +1472,7 @@ function renderBattleUI() {
   } else {
     const hint = document.createElement('span');
     hint.style.fontSize = '12px'; hint.style.color = 'var(--muted)'; hint.style.fontWeight = '700';
-    hint.textContent = BT.autoBattle ? '🤖 自動戰鬥進行中（自動施展普通攻擊）' : '⚔️ 請選擇戰鬥行動';
+    hint.textContent = BT.autoBattle ? '自動戰鬥進行中（自動施展普通攻擊）' : '請選擇戰鬥行動';
     leftGrp.appendChild(hint);
   }
   tabsEl.appendChild(leftGrp);
@@ -1363,7 +1480,7 @@ function renderBattleUI() {
   const autoBtn = document.createElement('button');
   autoBtn.type = 'button';
   autoBtn.className = 'skill-tab' + (BT.autoBattle ? ' active' : '');
-  autoBtn.textContent = BT.autoBattle ? '🤖 自動戰鬥：開' : '🤖 自動戰鬥：關';
+  autoBtn.innerHTML = `${pxIcon('gear', 14)} 自動戰鬥：${BT.autoBattle ? '開' : '關'}`;
   autoBtn.onclick = () => {
     BT.autoBattle = !BT.autoBattle;
     window._autoBattlePref = BT.autoBattle;
@@ -1386,10 +1503,10 @@ function renderBattleUI() {
     const fleeLabel = isCalFlee ? (BT.calamity.family === 'elder' ? '快逃……' : '拼死逃離') : '逃跑';
     const fleeSub = isBoss ? 'Boss戰無法逃跑' : (isCalFlee ? '答題正確即可無傷逃脫（答錯扣15%HP）' : '撤退回入口');
     const btns = [
-      { cls:'atk', icon:'⚔️', label:'普通攻擊', sub:`武器Lv.${wep.level}・0消耗`, disabled: BT.busy, onClick: () => executePlayerSkill(SKILLS.normal) },
-      { cls:'skl', icon:'✨', label:'技能',     sub:'查看全部招式',             disabled: BT.busy, onClick: () => { AudioSys.sfxClick(); BT.menuView = 'skills'; renderBattleUI(); } },
-      { cls:'itm', icon:'🧪', label:'道具',     sub:`紅${G.items.hpPot} / 藍${G.items.mpPot}`, disabled: BT.busy, onClick: () => { AudioSys.sfxClick(); BT.menuView = 'items'; renderBattleUI(); } },
-      { cls:'',    icon:'🏃', label:fleeLabel,  sub: fleeSub, disabled: BT.busy || isBoss, onClick: () => {
+      { cls:'atk', icon:pxIcon('sword', 18), label:'普通攻擊', sub:`武器Lv.${wep.level}・0消耗`, disabled: BT.busy, onClick: () => executePlayerSkill(SKILLS.normal) },
+      { cls:'skl', icon:pxIcon('star', 18), label:'技能',     sub:'查看全部招式',             disabled: BT.busy, onClick: () => { AudioSys.sfxClick(); BT.menuView = 'skills'; renderBattleUI(); } },
+      { cls:'itm', icon:pxIcon('potion', 18), label:'道具',     sub:`紅${G.items.hpPot} / 藍${G.items.mpPot}`, disabled: BT.busy, onClick: () => { AudioSys.sfxClick(); BT.menuView = 'items'; renderBattleUI(); } },
+      { cls:'',    icon:pxIcon('run', 18), label:fleeLabel,  sub: fleeSub, disabled: BT.busy || isBoss, onClick: () => {
         if (!BT || BT.busy || isBoss) return;
         clearTimeout(BT.autoTimer);
         if (isCalFlee && typeof launchSingleQuiz === 'function') {
@@ -1454,8 +1571,8 @@ function renderBattleUI() {
       .reduce((sum, k) => sum + (G.items[k] || 0), 0);
 
     const catBtns = [
-      { cls:'itm', icon:'💚', label:'回復類道具', sub:`藥水／強化／料理 共 ${healPotTotal + foodTotal} 件`, disabled: BT.busy, onClick: () => { AudioSys.sfxClick(); BT.menuView = 'items_heal'; renderBattleUI(); } },
-      { cls:'atk', icon:'💥', label:'攻擊類道具', sub:`口袋魔法（單體／全體） 共 ${atkTotal} 件`, disabled: BT.busy, onClick: () => { AudioSys.sfxClick(); BT.menuView = 'items_atk'; renderBattleUI(); } }
+      { cls:'itm', icon:pxIcon('heart', 18), label:'回復類道具', sub:`藥水／強化／料理 共 ${healPotTotal + foodTotal} 件`, disabled: BT.busy, onClick: () => { AudioSys.sfxClick(); BT.menuView = 'items_heal'; renderBattleUI(); } },
+      { cls:'atk', icon:pxIcon('bolt', 18), label:'攻擊類道具', sub:`口袋魔法（單體／全體） 共 ${atkTotal} 件`, disabled: BT.busy, onClick: () => { AudioSys.sfxClick(); BT.menuView = 'items_atk'; renderBattleUI(); } }
     ];
     catBtns.forEach(b => {
       const el = document.createElement('button');
@@ -1651,7 +1768,7 @@ function useBattleItem(itemId) {
     renderBattleUI();
     if (areAllEnemiesDefeated()) {
       setTimeout(() => { if (BT) handleBattleWin(); }, 650);
-    } else if (chanceTarget && chanceTarget.hp > 0 && !BT._chanceActive && Math.random() < CHANCE_TRIGGER_RATE) {
+    } else if (chanceTarget && chanceTarget.hp > 0 && !BT._chanceActive && !(BT.entity && BT.entity.isMidBoss) && Math.random() < CHANCE_TRIGGER_RATE) {
       setTimeout(() => {
         if (BT) triggerChanceOpportunity(chanceTarget, 'ranged', () => { if (BT) runCompanionAndEnemyTurn(); });
       }, 500);
@@ -1746,19 +1863,25 @@ function executePlayerSkill(sk) {
 
   // Deduct cost (melee HP cost = floor(maxHP * pct))
   const realCost = getSkillCost(sk);
+  let steamOverload = false;
+  if (sk.cat === 'tech' && sk.costType === 'mp' && typeof hasGearSet === 'function' && hasGearSet('royalSteam') && Math.random() < 0.25) {
+    steamOverload = true;
+    addFloatText('⚙️蒸氣過載!免MP', 148, 146, '#f5b041');
+  }
   if (sk.costType === 'hp') G.hp = Math.max(1, G.hp - realCost);
-  if (sk.costType === 'mp') G.mp = Math.max(0, G.mp - realCost);
+  if (sk.costType === 'mp' && !steamOverload) G.mp = Math.max(0, G.mp - realCost);
 
   const wep = getWeapon();
   const cls = getClass();
   const atkBuff = (BT.buffs.atk > 0 ? 1.5 : 1.0) * (BT.buffs.rally > 0 ? 1.35 : 1.0) * (BT.buffs.itemAtk > 0 ? 1.3 : 1.0) * (1 + getAccBonus('atkPct') / 100);
   const mealObj = (typeof getActiveMealBuff === 'function') ? getActiveMealBuff() : null;
   const mealCritAdd = (mealObj && mealObj.buff && mealObj.buff.critAdd) ? mealObj.buff.critAdd : 0;
-  let critRate = cls.critBase + (BT.buffs.crit > 0 ? 0.20 : 0) + (BT.buffs.foodCrit > 0 ? 0.15 : 0) + mealCritAdd + (sk.bonusCrit || 0) + (wep.effect === 'crit' ? 0.12 : 0) + (getAccBonus('critBonus') / 100);
+  let critRate = cls.critBase + (BT.buffs.crit > 0 ? 0.20 : 0) + (BT.buffs.foodCrit > 0 ? 0.15 : 0) + mealCritAdd + (sk.bonusCrit || 0) + (wep.effect === 'crit' ? 0.12 : (wep.effect === 'abyssalBite' ? 0.15 : 0)) + (getAccBonus('critBonus') / 100);
 
   if (sk.cat === 'support') {
     AudioSys.sfxHeal();
-    BT.buffs[sk.buff] = 3;
+    const supDur = (typeof hasGearSet === 'function' && hasGearSet('steelKnight')) ? 4 : 3;
+    BT.buffs[sk.buff] = supDur;
     BT.fx.push({ type: 'aura', x: 162, y: 218, color: '#ffe066', tick: 0, max: 26 });
     addFloatText(sk.name + '!', 162, 178, '#ffe066');
     let calCalm = '';
@@ -1766,7 +1889,12 @@ function executePlayerSkill(sk) {
       BT.calamity.sanity = Math.max(0, BT.calamity.sanity - 1);
       calCalm = `（理智動搖降至 ${BT.calamity.sanity}/3）`;
     }
-    setBattleLog(`✨ 施展「${sk.name}」：${sk.effect}！${calCalm}`);
+    let seraphNote = '';
+    if (typeof hasGearSet === 'function' && hasGearSet('seraphLight')) {
+      if (BT.setFlags) BT.setFlags.seraphWard = 1;
+      seraphNote = '｜✨聖光護佑(減傷20%)';
+    }
+    setBattleLog(`✨ 施展「${sk.name}」：${sk.effect}！${calCalm}${seraphNote}`);
   } else if (sk.cat === 'heal') {
     AudioSys.sfxHeal();
     BT.fx.push({ type: 'aura', x: 162, y: 218, color: '#68f2b8', tick: 0, max: 26 });
@@ -1775,16 +1903,21 @@ function executePlayerSkill(sk) {
       BT.calamity.sanity = Math.max(0, BT.calamity.sanity - 1);
       calCalm = `（理智動搖降至 ${BT.calamity.sanity}/3）`;
     }
+    let seraphNote = '';
+    if (typeof hasGearSet === 'function' && hasGearSet('seraphLight')) {
+      if (BT.setFlags) BT.setFlags.seraphWard = 1;
+      seraphNote = '｜✨聖光護佑(減傷20%)';
+    }
     if (sk.restoreMp) {
       const rec = Math.round(maxMpForLv(G.level) * sk.restoreMp);
       G.mp = Math.min(maxMpForLv(G.level), G.mp + rec);
       addFloatText(`+${rec} MP`, 162, 178, '#78c5ff');
-      setBattleLog(`✨ 施展「${sk.name}」，回復 ${rec} MP！${calCalm}`);
+      setBattleLog(`✨ 施展「${sk.name}」，回復 ${rec} MP！${calCalm}${seraphNote}`);
     } else {
       const heal = Math.round(maxHpForLv(G.level) * sk.healPct);
       G.hp = Math.min(maxHpForLv(G.level), G.hp + heal);
       addFloatText(`+${heal} HP`, 162, 178, '#68f2b8');
-      setBattleLog(`💚 施展「${sk.name}」，回復 ${heal} HP！${calCalm}`);
+      setBattleLog(`💚 施展「${sk.name}」，回復 ${heal} HP！${calCalm}${seraphNote}`);
     }
   } else {
     // 收集目標：若為範圍技能 (sk.aoe) 則打全部存活敵人，否則只打當前指定目標
@@ -1851,13 +1984,52 @@ function executePlayerSkill(sk) {
       let enemyDef = tgt.def * frenzyDefMul * (tgt.defDebuff > 0 ? 0.8 : 1.0) * ((BT.eBuffs && BT.eBuffs.def > 0) ? 1.4 : 1.0);
       if (sk.armorBreak) enemyDef *= (1 - sk.armorBreak);
       if (wep.effect === 'pen') enemyDef *= 0.8;
+      if (wep.effect === 'voidOverload') enemyDef *= 0.7;
+      if (wep.style === 'cannon' && typeof hasGearSet === 'function' && hasGearSet('brassSteam')) enemyDef *= 0.9;
       let dmg = sk.cat === 'tech' ? raw : Math.max(3, raw - enemyDef * 0.45);
       if (wep.effect === 'burn') dmg *= 1.15;
-      if (G.classId === 'explorer') dmg *= 0.9; // 探險家可使用全武器，但所有武器傷害 ×0.9
+      if (G.classId === 'explorer' && !(typeof hasGearSet === 'function' && hasGearSet('relicHunter'))) dmg *= 0.9; // 探險家可使用全武器（裝備【遺跡獵人】套裝解除 ×0.9 懲罰）
+      if (steamOverload) dmg *= 1.15;
+      if (BT.setFlags && BT.setFlags.dragonCounter > 0) dmg *= 1.20;
 
-      const forcedCrit = (BT.buffs.foodGuaranteeCrit > 0);
+      // 殺手限定武器專屬增傷效果
+      let voidBurst = false;
+      if (wep.effect === 'voidOverload') {
+        if (tIdx === 0) BT.voidHitCount = (BT.voidHitCount || 0) + 1;
+        if ((BT.voidHitCount || 0) % 3 === 0) {
+          voidBurst = true;
+          dmg *= 1.30;
+          if (tIdx === 0) addFloatText('⚡虛空過載!', 162, 136, '#e879f9');
+        }
+      }
+      if (wep.effect === 'calamityBreak') {
+        const hasShieldOrDef = (tgt === BT.enemy && BT.calamity && BT.calamity.ward > 0) || (BT.eBuffs && BT.eBuffs.def > 0);
+        if (hasShieldOrDef) dmg *= 1.40;
+        if (tgt === BT.enemy && BT.calamity && BT.calamity.active) dmg *= 1.25;
+      }
+      if (wep.effect === 'abyssalBite' && tgt.hp < tgt.maxHp * 0.5) {
+        dmg *= 1.25;
+      }
+      if (wep.effect === 'sealResonance') {
+        let sc = 0;
+        if (tgt.defDebuff > 0) sc++;
+        if (tgt === BT.enemy && BT.eStatus) {
+          if (BT.eStatus.paralyze > 0) sc++;
+          if (BT.eStatus.poisonStacks && BT.eStatus.poisonStacks.length > 0) sc++;
+          if (BT.eStatus.confuse > 0) sc++;
+        } else if (tgt.stunned > 0) sc++;
+        if (tgt === BT.enemy && BT.calamity && BT.calamity.active) {
+          if (BT.calamity.ward > 0) sc++;
+          if (BT.calamity.spearCharge) sc++;
+          if (BT.calamity.frenzy) sc++;
+          if (BT.calamity.sanity > 0) sc++;
+        }
+        if (sc > 0) dmg *= (1 + sc * 0.15);
+      }
+
+      const forcedCrit = (BT.buffs.foodGuaranteeCrit > 0) || voidBurst;
       const isCrit = forcedCrit || (Math.random() < critRate);
-      if (isCrit) { dmg *= 1.5; anyCrit = true; if (forcedCrit) BT.buffs.foodGuaranteeCrit = 0; }
+      if (isCrit) { dmg *= 1.5; anyCrit = true; if (BT.buffs.foodGuaranteeCrit > 0) BT.buffs.foodGuaranteeCrit = 0; }
 
       // 災厄種位格威壓與專屬護盾機制
       let calTag = '';
@@ -1870,7 +2042,7 @@ function executePlayerSkill(sk) {
           addFloatText('RESIST', 465, 118, '#ff7b9c');
         }
         if (cal.family === 'angel' && cal.ward > 0) {
-          if (elemTag === '弱點' || sk.cat === 'magic' || sk.cat === 'tech' || isCrit) {
+          if (elemTag === '弱點' || sk.cat === 'magic' || sk.cat === 'tech' || isCrit || wep.effect === 'calamityBreak') {
             cal.ward = 0;
             calTag += '・破盾!';
             addFloatText('💥聖盾破碎!', 448, 102, '#ffe066');
@@ -1935,14 +2107,39 @@ function executePlayerSkill(sk) {
       const ls = Math.max(1, Math.round(totalDmgAll * 0.12));
       G.hp = Math.min(maxHpForLv(G.level), G.hp + ls);
       wepNote += `｜吸血+${ls}`;
+    } else if (wep.effect === 'abyssalBite' && totalDmgAll > 0) {
+      const ls = Math.max(1, Math.round(totalDmgAll * 0.15));
+      G.hp = Math.min(maxHpForLv(G.level), G.hp + ls);
+      wepNote += `｜深淵吸血+${ls}`;
     } else if (wep.effect === 'mpLeech') {
       G.mp = Math.min(maxMpForLv(G.level), G.mp + 4);
       wepNote += '｜回魔+4';
+    } else if (wep.effect === 'sealResonance') {
+      G.mp = Math.min(maxMpForLv(G.level), G.mp + 6);
+      wepNote += '｜破印回魔+6';
+    }
+    if (BT.setFlags && BT.setFlags.dragonCounter > 0) {
+      BT.setFlags.dragonCounter = 0;
+      wepNote += '｜🔥逆鱗+20%';
+    }
+    if (steamOverload) {
+      wepNote += '｜⚙️過載免MP+15%';
+    }
+    if (sk.cat === 'magic' && anyCrit && typeof hasGearSet === 'function' && hasGearSet('astralMage')) {
+      const mpBack = Math.max(2, Math.round(maxMpForLv(G.level) * 0.12));
+      G.mp = Math.min(maxMpForLv(G.level), G.mp + mpBack);
+      addFloatText(`🌌回魔+${mpBack}`, 162, 152, '#7cc0ff');
+      wepNote += `｜🌌星界爆擊回魔+${mpBack}`;
     }
     if (BT.buffs.foodLifesteal > 0 && totalDmgAll > 0) {
       const fls = Math.max(1, Math.round(totalDmgAll * 0.15));
       G.hp = Math.min(maxHpForLv(G.level), G.hp + fls);
       wepNote += `｜料理吸血+${fls}`;
+    }
+    if (totalDmgAll > 0 && typeof hasGearSet === 'function' && hasGearSet('frostGale') && Math.random() < 0.25) {
+      if (BT.setFlags) BT.setFlags.frostChill = 1;
+      addFloatText('❄️寒霜遲緩!', 455, 118, '#63b3ed');
+      wepNote += '｜❄️寒霜遲緩(敵傷-20%)';
     }
 
     // 異常狀態套用（開放法師 mage 與牧師 cleric 皆可觸發）
@@ -1960,7 +2157,7 @@ function executePlayerSkill(sk) {
     } else {
       setBattleLog(`⚔️ 使用「${sk.name}」造成 ${totalDmgAll} 傷害${anyCrit ? '（爆擊×1.5！）' : ''}${wepNote}${statusNote}`);
     }
-    BT._pendingChance = (chanceTarget && chanceTarget.hp > 0 && !BT._chanceActive && Math.random() < CHANCE_TRIGGER_RATE)
+    BT._pendingChance = (chanceTarget && chanceTarget.hp > 0 && !BT._chanceActive && !(BT.entity && BT.entity.isMidBoss) && Math.random() < CHANCE_TRIGGER_RATE)
       ? { target: chanceTarget, atkType: chanceAtkType }
       : null;
   }
@@ -1997,16 +2194,18 @@ function runCompanionAndEnemyTurn() {
   let didAttack = false;
   let compChanceTarget = null;
 
+  const _seraphCompBonus = (typeof hasGearSet === 'function' && hasGearSet('seraphLight')) ? 0.15 : 0;
+
   for (const c of comps) {
     if (areAllEnemiesDefeated()) break;
     let specialTriggered = false;
 
-    // 1. 坦克類隨從：先判定是否觸發嘲諷（50%），若觸發再依稀有度判定嘲諷是否成功（N:20% / R:30% / SSR:50%）
-    if (c.role === '坦輔' && !BT._tauntSucceeded && Math.random() < 0.50) {
+    // 1. 坦克類隨從：先判定是否觸發嘲諷（50%，熾天使聖光 +15%），若觸發再依稀有度判定嘲諷是否成功
+    if (c.role === '坦輔' && !BT._tauntSucceeded && Math.random() < (0.50 + _seraphCompBonus)) {
       specialTriggered = true;
-      const successRate = (typeof getCompanionTauntSuccessRate === 'function')
+      const successRate = Math.min(0.95, ((typeof getCompanionTauntSuccessRate === 'function')
         ? getCompanionTauntSuccessRate(c)
-        : 0.20;
+        : 0.20) + _seraphCompBonus);
       if (Math.random() < successRate) {
         BT._tauntSucceeded = true;
         BT._activeTauntComp = c;
@@ -2019,7 +2218,7 @@ function runCompanionAndEnemyTurn() {
     }
 
     // 2. 回復類／具備回復能力隨從（未觸發嘲諷時）：回復量 N:20% / R:30% / SSR:40% 最大 HP
-    const healChance = (c.role === '回復' || c.role === '神話') ? 0.65 : 0.45;
+    const healChance = Math.min(0.95, ((c.role === '回復' || c.role === '神話') ? 0.65 : 0.45) + _seraphCompBonus);
     const healThresh = (c.role === '回復' || c.role === '神話') ? 0.92 : 0.85;
     if (!specialTriggered && c.heal > 0 && G.hp < maxHp * healThresh && Math.random() < healChance) {
       specialTriggered = true;
@@ -2032,28 +2231,29 @@ function runCompanionAndEnemyTurn() {
       compMsg += `${c.name}施放回復，恢復 ${ch} HP（${Math.round(healPct * 100)}%）！`;
     }
 
-    // 3. 輔助／神話類隨從（未觸發其他特殊技能時）：機率回復 6% MP
-    if (!specialTriggered && (c.role === '輔助' || c.role === '神話') && G.mp < maxMp && Math.random() < 0.35) {
+    // 3. 輔助／神話類隨從（未觸發其他特殊技能時）：機率回復 MP（一般 6% / UR 10%）
+    const isUrComp = !!(c.rarity === 'UR' || c.rarityKey === 'ur');
+    if (!specialTriggered && (c.role === '輔助' || c.role === '神話') && G.mp < maxMp && Math.random() < Math.min(0.95, (isUrComp ? 0.45 : 0.35) + _seraphCompBonus)) {
       specialTriggered = true;
-      const cm = Math.max(2, Math.round(maxMp * 0.06));
+      const cm = Math.max(2, Math.round(maxMp * (isUrComp ? 0.10 : 0.06)));
       G.mp = Math.min(maxMp, G.mp + cm);
       addFloatText(`+${cm} MP`, 165, 198, '#7cc0ff');
       compMsg += `${c.name}支援回魔 +${cm} MP！`;
     }
 
     // 4. 只有在「沒有觸發特殊技能」時才會協助攻擊
-    //    攻擊型（小狗、蜥蜴、蛇、貓咪、惡魔）：主角基礎攻 × 0.5
-    //    輔助／回復／坦克類：主角基礎攻 × 0.2
+    //    攻擊型：主角基礎攻 × 0.5（UR × 0.65）
+    //    輔助／回復／坦克類：主角基礎攻 × 0.2（UR × 0.30）
     if (!specialTriggered) {
       const isAtk = (typeof isAttackTypeCompanion === 'function')
         ? isAttackTypeCompanion(c)
         : ['近戰', '爆發', '遠程', '均衡', '科技', '傳說'].includes(c.role);
-      const ratio = isAtk ? 0.5 : 0.2;
+      const ratio = isAtk ? (isUrComp ? 0.65 : 0.5) : (isUrComp ? 0.30 : 0.2);
       let cDmg = Math.max(1, Math.round(basePlayerAtk * ratio * (BT.buffs.rally > 0 ? 1.35 : 1)));
       let tag = '';
-      if (c.role === '科技') { cDmg = Math.round(cDmg * 1.2); tag = '（穿甲）'; }
-      else if ((c.role === '爆發' || c.role === '近戰' || c.role === '傳說') && Math.random() < 0.25) {
-        cDmg = Math.round(cDmg * 1.5); tag = '（爆擊!）';
+      if (c.role === '科技') { cDmg = Math.round(cDmg * (isUrComp ? 1.25 : 1.2)); tag = '（穿甲）'; }
+      else if ((c.role === '爆發' || c.role === '近戰' || c.role === '傳說') && Math.random() < (isUrComp ? 0.35 : 0.25)) {
+        cDmg = Math.round(cDmg * (isUrComp ? 1.6 : 1.5)); tag = '（爆擊!）';
       }
       const cTgt = getActiveEnemyTarget();
       cTgt.hp = Math.max(0, cTgt.hp - cDmg);
@@ -2079,8 +2279,8 @@ function runCompanionAndEnemyTurn() {
     return;
   }
 
-  // 隨從命中弱點時，也有 1/5（20%）機率觸發 Chance 追擊機會
-  if (compChanceTarget && compChanceTarget.hp > 0 && !BT._chanceActive && Math.random() < CHANCE_TRIGGER_RATE) {
+  // 隨從命中弱點時，也有 1/5（20%）機率觸發 Chance 追擊機會（中 Boss 戰除外，僅保留弱點震懾）
+  if (compChanceTarget && compChanceTarget.hp > 0 && !BT._chanceActive && !(BT.entity && BT.entity.isMidBoss) && Math.random() < CHANCE_TRIGGER_RATE) {
     setTimeout(() => {
       if (BT) triggerChanceOpportunity(compChanceTarget, 'auto', () => { if (BT) runEnemyTurnQueue(); });
     }, compMsg ? 500 : 120);
@@ -2181,8 +2381,9 @@ function handleBattleWin() {
   const _winMeal = (typeof getActiveMealBuff === 'function') ? getActiveMealBuff() : null;
   const mealExpMul = (_winMeal && _winMeal.buff && _winMeal.buff.expPct) ? (1 + _winMeal.buff.expPct / 100) : 1;
   const mealGoldMul = (_winMeal && _winMeal.buff && _winMeal.buff.goldPct) ? (1 + _winMeal.buff.goldPct / 100) : 1;
-  const expGain = Math.round((5 + BT.enemy.lv * 3.6 + BT.enemy.lv * BT.enemy.lv * 0.24) * (isBig ? 3.2 : isMid ? 2.0 : 1.0) * tierExpMul * eliteExpMul * mealExpMul * (1 + getAccBonus('expBonus') / 100)) * enemyCount;
-  const goldGain = Math.round((15 + BT.enemy.lv * 5) * (isBig ? 3.5 : isCalWin ? 3.5 : isMid ? 2 : 1.2) * mealGoldMul * (1 + getAccBonus('goldBonus') / 100)) * enemyCount;
+  const _relicSetMul = (typeof hasGearSet === 'function' && hasGearSet('relicHunter')) ? 1.15 : 1.0;
+  const expGain = Math.round((5 + BT.enemy.lv * 3.6 + BT.enemy.lv * BT.enemy.lv * 0.24) * (isBig ? 3.2 : isMid ? 2.0 : 1.0) * tierExpMul * eliteExpMul * mealExpMul * _relicSetMul * (1 + getAccBonus('expBonus') / 100)) * enemyCount;
+  const goldGain = Math.round((15 + BT.enemy.lv * 5) * (isBig ? 3.5 : isCalWin ? 3.5 : isMid ? 2 : 1.2) * mealGoldMul * _relicSetMul * (1 + getAccBonus('goldBonus') / 100)) * enemyCount;
   // 消耗 1 場戰前餐場數
   if (_winMeal && G.homestead && G.homestead.activeMeal) {
     G.homestead.activeMeal.battlesLeft--;
@@ -2216,18 +2417,34 @@ function handleBattleWin() {
       if (extra && extra.length) hsDrops = hsDrops.concat(extra);
     }
   }
+  let killerCoreGain = 0;
+  if (isCalWin) {
+    if (!G.items) G.items = {};
+    killerCoreGain = Math.random() < 0.45 ? 2 : 1;
+    G.items.killerCore = (G.items.killerCore || 0) + killerCoreGain;
+  }
   if (isCalWin && typeof showToast === 'function') {
     const titleMap = { angel: '弑神者', mawworm: '深淵行者', elder: '破印賢者' };
     const tName = titleMap[BT.entity.calamityFamily] || '災厄征服者';
-    showToast(`🏆 討伐殺手怪物【${BT.enemy.name}】！獲得榮譽稱號「${tName}」與高階獎勵！`);
+    showToast(`🏆 討伐殺手怪物【${BT.enemy.name}】！獲得稱號「${tName}」與 ☠️暗夜魔核 +${killerCoreGain}！`);
   }
   const hsChips = hsDrops.map(d => ({ icon: d.icon, text: `${d.name} +${d.amt}`, border: d.color }));
+  if (killerCoreGain > 0) {
+    hsChips.unshift({ icon: '☠️', text: `暗夜魔核 +${killerCoreGain}`, border: '#e879f9' });
+  }
   // 混合成長制加速：戰鬥勝利推動莊園作物與牧場產出
   if (typeof advanceHomesteadGrowth === 'function') {
     const accel = isBig ? 450 : (isMid || (BT.entity && BT.entity.isElite)) ? 210 : 90;
     advanceHomesteadGrowth(accel, false);
   }
   const levelUpInfo = gainExp(expGain);
+  if (typeof hasGearSet === 'function' && hasGearSet('forestTraveler')) {
+    const fHp = Math.max(1, Math.round(maxHpForLv(G.level) * 0.15));
+    const fMp = Math.max(1, Math.round(maxMpForLv(G.level) * 0.15));
+    G.hp = Math.min(maxHpForLv(G.level), G.hp + fHp);
+    G.mp = Math.min(maxMpForLv(G.level), G.mp + fMp);
+    hsChips.push({ icon: '🌿', text: `森語回復 +${fHp}HP/+${fMp}MP`, border: '#68d391' });
+  }
 
   // Remove defeated enemy from floor
   DG.enemies = DG.enemies.filter(e => e.id !== BT.entity.id);
@@ -2239,6 +2456,9 @@ function handleBattleWin() {
     DG.bossDefeated = true;
     const isFirstClearD8 = (DG.dungeon.id === 8 && !G.clearedDungeons.includes(8));
     if (!G.clearedDungeons.includes(DG.dungeon.id)) G.clearedDungeons.push(DG.dungeon.id);
+    if (typeof updateQuestProgress === 'function') {
+      updateQuestProgress('dungeon_clear', 1, { dungeonId: DG.dungeon.id });
+    }
     if (isFirstClearD8 && typeof ensureStoryState === 'function') {
       const st = ensureStoryState();
       if (!st.seenEnding) st.pendingEnding = true;

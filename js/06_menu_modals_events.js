@@ -13,6 +13,9 @@ function closeModal() {
   }
   if (typeof stopHsModalRefresh === 'function') stopHsModalRefresh();
   $('modalBackdrop').classList.remove('open');
+  setTimeout(() => {
+    if (typeof maybeTriggerFairyWorldIntro === 'function') maybeTriggerFairyWorldIntro(false);
+  }, 180);
 }
 
 // Fisher-Yates 無偏差洗牌演算法（取代有偏差的 sort(() => Math.random() - 0.5)）
@@ -1225,6 +1228,288 @@ function confirmDiscardEquip({ title, detailHtml, returnTab, onConfirm }) {
   };
 }
 
+function buildBagStatusPanelHtml() {
+  const cls = getClass();
+  const wep = getWeapon();
+  const arm = getArmor();
+  const mhp = maxHpForLv(G.level);
+  const mmp = maxMpForLv(G.level);
+  const wepElem = elemById(wep.element);
+  const wepIsRanged = (typeof isRangedWeapon === 'function') ? isRangedWeapon(wep) : (wep.style === 'staff' || wep.style === 'cannon');
+  const effLabel = id => (WEAPON_EFFECTS.find(e => e.id === id) || WEAPON_EFFECTS[0]).label;
+  const bufLabel = id => (ARMOR_BUFFS.find(b => b.id === id) || ARMOR_BUFFS[0]).label;
+
+  const activeMeal = (typeof getActiveMealBuff === 'function') ? getActiveMealBuff() : null;
+  const mb = (activeMeal && activeMeal.buff) ? activeMeal.buff : {};
+  const mealRecipe = (activeMeal && typeof RECIPE_BY_ID !== 'undefined') ? RECIPE_BY_ID[activeMeal.id] : null;
+
+  // 基礎與加成後攻擊／防禦（對齊 04_battle_engine.js 計算公式）
+  const baseStat = getBaseStatForLv(G.level);
+  const accAtkPct = getAccBonus('atkPct');
+  const accDefPct = getAccBonus('defPct');
+  const accCritPct = getAccBonus('critBonus');
+  const accHpFlat = getAccBonus('hpBonus');
+  const accHpPct = getAccBonus('hpPct');
+  const accMpFlat = getAccBonus('mpBonus');
+  const accMpPct = getAccBonus('mpPct');
+  const accExpPct = getAccBonus('expBonus');
+  const accGoldPct = getAccBonus('goldBonus');
+
+  const mealAtkPct = mb.atkPct || 0;
+  const mealDefPct = mb.defPct || 0;
+  const mealCritPct = Math.round((mb.critAdd || 0) * 1000) / 10;
+  const mealExpPct = mb.expPct || 0;
+  const mealGoldPct = mb.goldPct || 0;
+
+  const charMelee = getPlayerMelee();
+  const charRanged = getPlayerRanged();
+  const wepAtk = wep.atk || 0;
+  const mealAtkMul = 1 + mealAtkPct / 100;
+  const mealDefMul = 1 + mealDefPct / 100;
+
+  const totalMelee = Math.round((charMelee + wepAtk) * mealAtkMul);
+  const totalRanged = Math.round((charRanged + wepAtk) * mealAtkMul);
+  const panelDef = getPlayerDef();
+  const totalDef = Math.round(panelDef * mealDefMul);
+
+  // 爆擊率完整彙總
+  const clsCritPct = Math.round((cls.critBase || 0) * 1000) / 10;
+  const wepCritPct = wep.effect === 'crit' ? 12 : 0;
+  const totalCritPct = Math.min(100, Math.round((clsCritPct + wepCritPct + accCritPct + mealCritPct) * 10) / 10);
+  const critParts = [`職業基礎 ${clsCritPct}%`];
+  if (wepCritPct) critParts.push(`武器銳利 +${wepCritPct}%`);
+  if (accCritPct) critParts.push(`飾品 +${accCritPct}%`);
+  if (mealCritPct) critParts.push(`戰前餐 +${mealCritPct}%`);
+
+  // 每回合自動回復（HP / MP）
+  const armHpRegenPct = arm.defBuff === 'regen' ? 6 : 0;
+  const mealHpRegenPct = mb.regenPct ? Math.round(mb.regenPct * 1000) / 10 : 0;
+  const totalHpRegenPct = Math.round((armHpRegenPct + mealHpRegenPct) * 10) / 10;
+  const hpRegenVal = (arm.defBuff === 'regen' ? Math.max(1, Math.round(mhp * 0.06)) : 0)
+    + (mb.regenPct ? Math.max(1, Math.round(mhp * mb.regenPct)) : 0);
+  const hpRegenSrc = [];
+  if (armHpRegenPct) hpRegenSrc.push(`防具再生 ${armHpRegenPct}%`);
+  if (mealHpRegenPct) hpRegenSrc.push(`戰前餐 ${mealHpRegenPct}%`);
+
+  const armMpRegenPct = arm.defBuff === 'mpRegen' ? 5 : 0;
+  const mpRegenVal = arm.defBuff === 'mpRegen' ? Math.max(1, Math.round(mmp * 0.05)) : 0;
+
+  // 額外戰鬥效果彙整
+  const extraRows = [];
+  // 攻擊向
+  if (wep.effect === 'lifesteal')     extraRows.push({ icon: '🩸', color: '#ff8da1', label: '吸血（武器）', val: '造成傷害 12% 轉為 HP' });
+  if (wep.effect === 'pen')           extraRows.push({ icon: '🗡️', color: '#f5be48', label: '破甲（武器）', val: '無視敵人 20% 防禦' });
+  if (wep.effect === 'mpLeech')       extraRows.push({ icon: '🔮', color: '#7cc0ff', label: '聚魔（武器）', val: '每次攻擊額外回復 4 MP' });
+  if (wep.effect === 'burn')          extraRows.push({ icon: '🔥', color: '#ff9248', label: '元素灼燒（武器）', val: '攻擊額外 +15% 傷害' });
+  if (wep.effect === 'calamityBreak') extraRows.push({ icon: '⚔️', color: '#f5d0fe', label: '破界裁決（殺手武器）', val: '對護盾/減傷 +40%，對殺手怪物 +25%（可破聖盾）' });
+  if (wep.effect === 'abyssalBite')   extraRows.push({ icon: '🩸', color: '#ff5e78', label: '深淵噬咬（殺手武器）', val: '爆擊 +15%、吸血 15%，對 HP<50% 敵人 +25%' });
+  if (wep.effect === 'sealResonance') extraRows.push({ icon: '👁️', color: '#c084fc', label: '破印共鳴（殺手武器）', val: '攻擊回 6 MP，敵人每種異常/殺手狀態增傷 +15%' });
+  if (wep.effect === 'voidOverload')  extraRows.push({ icon: '⚡', color: '#f59e0b', label: '虛空過載（殺手武器）', val: '無視 30% 防禦，每第 3 次攻擊必爆且 +30% 傷害' });
+  if (arm.defBuff === 'gutsWard')     extraRows.push({ icon: '🛡️', color: '#ffd859', label: '不屈暗甲（殺手防具）', val: '受傷 -15%；每戰 1 次致命傷保留 1 HP 並反彈 25%' });
+  if (arm.defBuff === 'sanityCloak')  extraRows.push({ icon: '🌌', color: '#c084fc', label: '清明結界（殺手防具）', val: '每回合回 6% HP/MP、免疫混亂、古神理智侵蝕減半' });
+  if (typeof getActiveGearSets === 'function') {
+    getActiveGearSets().forEach(s => {
+      extraRows.push({ icon: s.icon, color: s.color || '#ffe066', label: `套裝共鳴【${s.name}】(2/2)`, val: s.desc });
+    });
+  }
+  if (mb.weakDmgPct)              extraRows.push({ icon: '🎯', color: '#ffe066', label: '弱點增傷（戰前餐）', val: `弱點傷害額外 +${mb.weakDmgPct}%` });
+  const weakStunPct = 25 + Math.round((mb.weakStunBonus || 0) * 100);
+  extraRows.push({
+    icon: '⚡', color: mb.weakStunBonus ? '#ffe066' : '#cfd4e0',
+    label: '弱點震懾機率',
+    val: mb.weakStunBonus ? `${weakStunPct}%（基礎 25%＋戰前餐 +${Math.round(mb.weakStunBonus * 100)}%）` : '25%（基礎機制）'
+  });
+
+  // 生存防禦向（減傷乘算、荊棘加算，與 04_battle_engine.js 完全一致）
+  const armDmgRed = arm.defBuff === 'dmgReduce' ? 12 : 0;
+  const mealDmgRed = mb.dmgReducePct || 0;
+  if (armDmgRed || mealDmgRed) {
+    const keepMul = (armDmgRed ? 0.88 : 1) * (1 - mealDmgRed / 100);
+    const effRed = Math.round((1 - keepMul) * 1000) / 10;
+    const redSrc = [];
+    if (armDmgRed) redSrc.push(`防具堅韌 ${armDmgRed}%`);
+    if (mealDmgRed) redSrc.push(`戰前餐 ${mealDmgRed}%`);
+    extraRows.push({ icon: '🧱', color: '#8fd3ff', label: '傷害減免', val: `受到傷害 -${effRed}%（${redSrc.join(' × ')}）` });
+  }
+  const armThorns = arm.defBuff === 'thorns' ? 15 : 0;
+  const mealThorns = mb.thornsPct || 0;
+  if (armThorns || mealThorns) {
+    const thSrc = [];
+    if (armThorns) thSrc.push(`防具荊棘 ${armThorns}%`);
+    if (mealThorns) thSrc.push(`戰前餐 ${mealThorns}%`);
+    extraRows.push({ icon: '🌵', color: '#8ae89c', label: '荊棘反彈', val: `反彈 ${armThorns + mealThorns}% 所受傷害（${thSrc.join('＋')}）` });
+  }
+  if (arm.defBuff === 'evade') {
+    extraRows.push({ icon: '💨', color: '#a8f0e8', label: '靈巧閃避（防具）', val: '12% 機率完全閃避攻擊' });
+  }
+  const immList = [];
+  if (mb.immunePoison) immList.push('中毒');
+  if (mb.immuneParalyze) immList.push('麻痺／震懾');
+  if (mb.immuneConfuse) immList.push('混亂');
+  if (immList.length) {
+    extraRows.push({ icon: '🛡️', color: '#9cf0c4', label: '異常免疫（戰前餐）', val: `免疫：${immList.join('、')}` });
+  }
+  if (mb.startHpPct) {
+    extraRows.push({ icon: '💚', color: '#68f2b8', label: '開場回血（戰前餐）', val: `每場開場 +${Math.round(mb.startHpPct * 100)}% HP（+${Math.max(1, Math.round(mhp * mb.startHpPct))}）` });
+  }
+  if (mb.startMpPct) {
+    extraRows.push({ icon: '💙', color: '#78c5ff', label: '開場回魔（戰前餐）', val: `每場開場 +${Math.round(mb.startMpPct * 100)}% MP（+${Math.max(1, Math.round(mmp * mb.startMpPct))}）` });
+  }
+
+  // 收益探索向
+  const totalExpPct = accExpPct + mealExpPct;
+  const totalGoldPct = accGoldPct + mealGoldPct;
+  if (totalExpPct) {
+    const src = [];
+    if (accExpPct) src.push(`飾品 +${accExpPct}%`);
+    if (mealExpPct) src.push(`戰前餐 +${mealExpPct}%`);
+    extraRows.push({ icon: '📈', color: '#c4e1ff', label: '經驗值加成', val: `+${totalExpPct}%（${src.join('＋')}）` });
+  }
+  if (totalGoldPct) {
+    const src = [];
+    if (accGoldPct) src.push(`飾品 +${accGoldPct}%`);
+    if (mealGoldPct) src.push(`戰前餐 +${mealGoldPct}%`);
+    extraRows.push({ icon: '💰', color: '#ffe066', label: '金幣加成', val: `+${totalGoldPct}%（${src.join('＋')}）` });
+  }
+  if (mb.collectibleBonusPct) {
+    extraRows.push({ icon: '🎁', color: '#e2b8ff', label: '收集物掉落（戰前餐）', val: `額外掉落機率 +${mb.collectibleBonusPct}%` });
+  }
+
+  // 飾品總詞條彙整
+  const accSummaryDefs = [
+    { key: 'atkPct',    label: '攻擊力',   unit: '%', val: accAtkPct },
+    { key: 'defPct',    label: '防禦力',   unit: '%', val: accDefPct },
+    { key: 'hpBonus',   label: '最大HP',   unit: '',  val: accHpFlat },
+    { key: 'hpPct',     label: '最大HP',   unit: '%', val: accHpPct },
+    { key: 'mpBonus',   label: '最大MP',   unit: '',  val: accMpFlat },
+    { key: 'mpPct',     label: '最大MP',   unit: '%', val: accMpPct },
+    { key: 'critBonus', label: '爆擊率',   unit: '%', val: accCritPct },
+    { key: 'expBonus',  label: '經驗加成', unit: '%', val: accExpPct },
+    { key: 'goldBonus', label: '金幣加成', unit: '%', val: accGoldPct }
+  ].filter(x => x.val !== 0);
+
+  const equippedAccSlots = [0, 1, 2].map(i => {
+    const id = (G.equippedAccessories || [])[i];
+    const acc = id ? (G.accessories || []).find(a => a.id === id) : null;
+    if (!acc) return `<div style="padding:5px 7px;border:1px dashed var(--border);border-radius:6px;font-size:11px;color:var(--muted);">飾品格 ${i + 1}：未裝備</div>`;
+    const col = rarityByName(acc.rarity).color;
+    const afTxt = (acc.affixes || []).map(af => `${af.label}+${af.val}${af.unit || ''}`).join('、');
+    return `<div style="padding:5px 7px;border:1px solid ${col}66;background:#1a1529;border-radius:6px;font-size:11px;line-height:1.45;">
+      <strong style="color:${col};">💍 格${i + 1}：${acc.name}</strong> <span class="badge">${acc.rarity}</span>
+      <div style="color:#d9d2f2;">${afTxt || '無詞條'}</div>
+    </div>`;
+  }).join('');
+
+  const statTile = (title, main, sub, borderCol = 'var(--border)') => `
+    <div style="background:#1a1529;border:1px solid ${borderCol};border-radius:8px;padding:7px 9px;min-width:0;">
+      <div style="font-size:11px;color:var(--muted);">${title}</div>
+      <div style="font-size:15px;font-weight:800;margin:2px 0;color:#fff7e0;word-break:break-word;">${main}</div>
+      <div style="font-size:10px;color:#b9b0d8;line-height:1.35;">${sub}</div>
+    </div>`;
+
+  const armorLv = G.armorLv || 0;
+  const wepUpg = wep.upgLv || 0;
+
+  return `
+    <div style="display:flex;flex-direction:column;gap:8px;padding-right:2px;">
+      <div class="card-item" style="margin:0;">
+        <div style="font-size:12px;font-weight:700;color:#ffe6a3;margin-bottom:6px;">📊 核心能力總覽</div>
+        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;">
+          ${statTile(
+            `⚔️ 近戰總攻${!wepIsRanged ? '（主武器）' : ''}`,
+            `${totalMelee}${mealAtkPct ? ` <span style="font-size:11px;color:#9cf0c4;">(+${mealAtkPct}%)</span>` : ''}`,
+            `角色 ${charMelee}（基礎${Math.round(baseStat * cls.meleeMul)}${accAtkPct ? `×飾品+${accAtkPct}%` : ''}）＋ 武器 ${wepAtk}`,
+            !wepIsRanged ? '#f5be48' : 'var(--border)'
+          )}
+          ${statTile(
+            `🏹 遠程總攻${wepIsRanged ? '（主武器）' : ''}`,
+            `${totalRanged}${mealAtkPct ? ` <span style="font-size:11px;color:#9cf0c4;">(+${mealAtkPct}%)</span>` : ''}`,
+            `角色 ${charRanged}（基礎${Math.round(baseStat * cls.rangedMul)}${accAtkPct ? `×飾品+${accAtkPct}%` : ''}）＋ 武器 ${wepAtk}`,
+            wepIsRanged ? '#f5be48' : 'var(--border)'
+          )}
+          ${statTile(
+            '🛡️ 總防禦力',
+            `${totalDef}${mealDefPct ? ` <span style="font-size:11px;color:#9cf0c4;">(+${mealDefPct}%)</span>` : ''}`,
+            `基礎 ${Math.round(baseStat * cls.defMul)}＋防具 ${arm.def}${armorLv ? `＋強化 ${armorLv * 2}` : ''}${accDefPct ? `（飾品+${accDefPct}%）` : ''}`
+          )}
+          ${statTile(
+            '✨ 武器屬性與型態',
+            `<span style="color:${wepElem.color};">${wepElem.icon} ${wepElem.name}屬性</span>`,
+            `${wepIsRanged ? '遠程武器' : '近戰武器'}｜打中弱點觸發增傷與 ${weakStunPct}% 震懾`
+          )}
+          ${statTile(
+            '💥 總爆擊率',
+            `<span style="color:#ffdf6b;">${totalCritPct}%</span>`,
+            critParts.join('＋')
+          )}
+          ${statTile(
+            '❤️ HP / 💙 MP 上限',
+            `<span style="color:#ff8a93;">${mhp}</span> / <span style="color:#7cc0ff;">${mmp}</span>`,
+            `目前 ${G.hp}/${mhp} HP｜${G.mp}/${mmp} MP`
+          )}
+        </div>
+      </div>
+
+      <div class="card-item" style="margin:0;">
+        <div style="font-size:12px;font-weight:700;color:#9cf0c4;margin-bottom:6px;">💚 每回合自動回復</div>
+        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;font-size:12px;">
+          <div style="background:#182420;border:1px solid ${totalHpRegenPct ? '#58d68d88' : 'var(--border)'};border-radius:7px;padding:6px 8px;">
+            <div style="color:#9cf0c4;font-weight:700;">❤️ 每回合回復 HP</div>
+            <div style="font-size:14px;font-weight:800;margin-top:2px;">${totalHpRegenPct ? `+${hpRegenVal} HP（${totalHpRegenPct}%）` : '0（無回復效果）'}</div>
+            ${hpRegenSrc.length ? `<div style="font-size:10px;color:#bfead2;">來源：${hpRegenSrc.join('＋')}</div>` : ''}
+          </div>
+          <div style="background:#172030;border:1px solid ${armMpRegenPct ? '#5dade288' : 'var(--border)'};border-radius:7px;padding:6px 8px;">
+            <div style="color:#8cd0ff;font-weight:700;">💙 每回合回復 MP</div>
+            <div style="font-size:14px;font-weight:800;margin-top:2px;">${armMpRegenPct ? `+${mpRegenVal} MP（${armMpRegenPct}%）` : '0（無回復效果）'}</div>
+            ${armMpRegenPct ? `<div style="font-size:10px;color:#b8dfff;">來源：防具魔力護盾 ${armMpRegenPct}%</div>` : ''}
+          </div>
+        </div>
+      </div>
+
+      <div class="card-item" style="margin:0;">
+        <div style="font-size:12px;font-weight:700;color:#ffd0a3;margin-bottom:6px;">✨ 身上所有額外效果彙整</div>
+        <div style="display:flex;flex-direction:column;gap:4px;font-size:12px;">
+          ${extraRows.map(r => `
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;padding:4px 6px;background:#1a1529;border-radius:6px;">
+              <span style="color:${r.color};font-weight:700;flex-shrink:0;">${r.icon} ${r.label}</span>
+              <span style="color:#ece6ff;text-align:right;">${r.val}</span>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+
+      <div class="card-item" style="margin:0;">
+        <div style="font-size:12px;font-weight:700;color:#d6c8ff;margin-bottom:6px;">🧰 裝備與飾品明細</div>
+        <div style="display:flex;flex-direction:column;gap:5px;font-size:11px;line-height:1.45;">
+          <div style="padding:5px 7px;background:#1a1529;border:1px solid ${rarityByName(wep.rarity).color}66;border-radius:6px;">
+            <strong style="color:${rarityByName(wep.rarity).color};">⚔️ 武器：${wep.name}${wepUpg > 0 ? ` +${wepUpg}` : ''}</strong> <span class="badge">${wep.rarity}｜Lv.${wep.level}</span>
+            <div style="color:#d9d2f2;">攻+${wepAtk}｜${wepElem.icon}${wepElem.name}｜${wepIsRanged ? '遠程' : '近戰'}｜${effLabel(wep.effect)}</div>
+          </div>
+          <div style="padding:5px 7px;background:#1a1529;border:1px solid ${rarityByName(arm.rarity).color}66;border-radius:6px;">
+            <strong style="color:${rarityByName(arm.rarity).color};">🛡️ 防具：${arm.name}${armorLv > 0 ? `（強化+${armorLv}）` : ''}</strong> <span class="badge">${arm.rarity}｜Lv.${arm.level}</span>
+            <div style="color:#d9d2f2;">防+${arm.def}${armorLv ? `（強化+${armorLv * 2}）` : ''}｜${bufLabel(arm.defBuff)}</div>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(1,minmax(0,1fr));gap:4px;">
+            ${equippedAccSlots}
+          </div>
+          ${accSummaryDefs.length ? `
+            <div style="padding:5px 7px;background:#241c38;border:1px solid #8a7ab866;border-radius:6px;">
+              <strong style="color:#e6dcff;">💍 飾品詞條加總：</strong>
+              <span style="color:#ffe6a3;">${accSummaryDefs.map(x => `${x.label}+${x.val}${x.unit}`).join('｜')}</span>
+            </div>
+          ` : ''}
+          <div style="padding:5px 7px;background:#251f18;border:1px solid ${activeMeal ? '#f5be4888' : 'var(--border)'};border-radius:6px;">
+            ${activeMeal
+              ? `<strong style="color:#ffe6a3;">🍽️ 戰前餐：${(mealRecipe && mealRecipe.icon) || '🍱'} ${activeMeal.name}（剩餘 ${activeMeal.battlesLeft} 場）</strong><div style="color:#f5deb3;">${(mealRecipe && mealRecipe.effectText) || '效果生效中'}</div>`
+              : `<span style="color:var(--muted);">🍽️ 戰前餐：目前無生效中的料理效果（可至黃銅小館享用或在家園廚房製作）</span>`
+            }
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
 /* Backpack Modal (Usable anytime in Dungeon or World: Potions, Weapons, Armors, 3 Accessory Slots) */
 function openBagModal(activeTab = 'items', preserveScroll = false) {
   const prevCardScroll = (preserveScroll && $('modalCard')) ? $('modalCard').scrollTop : 0;
@@ -1234,6 +1519,13 @@ function openBagModal(activeTab = 'items', preserveScroll = false) {
   const mhp = maxHpForLv(G.level), mmp = maxMpForLv(G.level);
   const effLabel = id => (WEAPON_EFFECTS.find(e => e.id === id) || WEAPON_EFFECTS[0]).label;
   const bufLabel = id => (ARMOR_BUFFS.find(b => b.id === id) || ARMOR_BUFFS[0]).label;
+  const _hdrMeal = (typeof getActiveMealBuff === 'function') ? getActiveMealBuff() : null;
+  const _hdrAtkPct = (_hdrMeal && _hdrMeal.buff && _hdrMeal.buff.atkPct) ? _hdrMeal.buff.atkPct : 0;
+  const _hdrDefPct = (_hdrMeal && _hdrMeal.buff && _hdrMeal.buff.defPct) ? _hdrMeal.buff.defPct : 0;
+  const _hdrIsRanged = (typeof isRangedWeapon === 'function') ? isRangedWeapon(wep) : (wep.style === 'staff' || wep.style === 'cannon');
+  const _hdrMainAtk = Math.round(((_hdrIsRanged ? getPlayerRanged() : getPlayerMelee()) + (wep.atk || 0)) * (1 + _hdrAtkPct / 100));
+  const _hdrTotalDef = Math.round(getPlayerDef() * (1 + _hdrDefPct / 100));
+  const _hdrCritPct = Math.min(100, Math.round(((getClass().critBase || 0) * 100 + (wep.effect === 'crit' ? 12 : 0) + getAccBonus('critBonus') + ((_hdrMeal && _hdrMeal.buff && _hdrMeal.buff.critAdd) ? _hdrMeal.buff.critAdd * 100 : 0)) * 10) / 10);
 
   openModal(`
     <div class="modal-header">
@@ -1245,17 +1537,18 @@ function openBagModal(activeTab = 'items', preserveScroll = false) {
       <div style="font-size:12px;line-height:1.5;flex:1;">
         <div><strong>${G.account.username}</strong>（${getClass().name} Lv.${G.level}）｜HP <strong style="color:#ff8a93">${G.hp}/${mhp}</strong>｜MP <strong style="color:#7cc0ff">${G.mp}/${mmp}</strong></div>
         <div>⚔️ 武器：<strong>${wep.name}</strong>（攻+${wep.atk}｜${elemById(wep.element).icon}${elemById(wep.element).name}）</div>
-        <div>🛡️ 防具：<strong>${arm.name}</strong>（防+${arm.def}｜總防禦 ${getPlayerDef()}）</div>
+        <div>🛡️ 防具：<strong>${arm.name}</strong>（防+${arm.def}）｜總攻 <strong style="color:#ffe6a3;">${_hdrMainAtk}</strong>｜總防 <strong style="color:#9cf0c4;">${_hdrTotalDef}</strong>｜爆擊 <strong style="color:#ffdf6b;">${_hdrCritPct}%</strong></div>
       </div>
     </div>
     <div style="display:flex;gap:5px;margin-bottom:10px;flex-wrap:wrap;">
+      <button class="skill-tab ${activeTab==='status'?'active':''}" id="bTabStatus">📊 角色狀態</button>
       <button class="skill-tab ${activeTab==='items'?'active':''}" id="bTabItems">🧪 藥水道具</button>
       <button class="skill-tab ${activeTab==='weapons'?'active':''}" id="bTabWep">⚔️ 武器 (${G.weapons.length})</button>
       <button class="skill-tab ${activeTab==='armors'?'active':''}" id="bTabArm">🛡️ 防具 (${G.armors.length})</button>
       <button class="skill-tab ${activeTab==='acc'?'active':''}" id="bTabAcc">💍 裝飾品 3格 (${G.accessories.length})</button>
       ${typeof openMealBagModal === 'function' ? '<button class="skill-tab" id="bTabMeals" style="border-color:#f5be48;color:#ffe9a8;">🍱 料理／戰前餐</button>' : ''}
     </div>
-    <div id="bagContent" style="max-height:250px;overflow-y:auto;"></div>
+    <div id="bagContent" style="max-height:${activeTab==='status'?'min(46vh,360px)':'250px'};overflow-y:auto;"></div>
   `);
   if ($('bTabMeals')) $('bTabMeals').onclick = () => { AudioSys.sfxClick(); openMealBagModal(); };
 
@@ -1267,13 +1560,16 @@ function openBagModal(activeTab = 'items', preserveScroll = false) {
   drawBagPrev();
 
   $('mClose').onclick = closeModal;
+  $('bTabStatus').onclick = () => openBagModal('status');
   $('bTabItems').onclick = () => openBagModal('items');
   $('bTabWep').onclick = () => openBagModal('weapons');
   $('bTabArm').onclick = () => openBagModal('armors');
   $('bTabAcc').onclick = () => openBagModal('acc');
 
   const body = $('bagContent');
-  if (activeTab === 'items') {
+  if (activeTab === 'status') {
+    body.innerHTML = buildBagStatusPanelHtml();
+  } else if (activeTab === 'items') {
     body.innerHTML = `
       <div class="grid-2">
         <div class="card-item">
@@ -1704,7 +2000,7 @@ function openShopModal(tab = 'potions', venue = 'general') {
   // 確保舊呼叫不會誤導流至蜜莉亞雜貨鋪
   if (venue === 'general') {
     if (tab === 'gacha') return openGuildGachaModal();
-    if (tab === 'weapons' || tab === 'armors' || tab === 'wepGacha' || tab === 'sell') {
+    if (tab === 'weapons' || tab === 'armors' || tab === 'wepGacha' || tab === 'sell' || tab === 'calamity') {
       return openBlacksmithShopModal(tab);
     }
     tab = 'potions';
@@ -1741,6 +2037,7 @@ function openShopModal(tab = 'potions', venue = 'general') {
         <button class="skill-tab ${tab==='weapons'?'active':''}" id="sTabWep">⚔️ 武器購買</button>
         <button class="skill-tab ${tab==='wepGacha'?'active':''}" id="sTabWepGacha">🎲 武器碎片抽卡</button>
         <button class="skill-tab ${tab==='armors'?'active':''}" id="sTabArm">🛡️ 防具購買</button>
+        <button class="skill-tab ${tab==='calamity'?'active':''}" id="sTabCal" style="${tab==='calamity'?'':'border-color:#a855f7;color:#f5d0fe;'}">☠️ 殺手限定</button>
         <button class="skill-tab ${tab==='sell'?'active':''}" id="sTabSell">💰 裝備售出</button>
       </div>`;
   } else if (venue === 'guild') {
@@ -1777,6 +2074,7 @@ function openShopModal(tab = 'potions', venue = 'general') {
   if ($('sTabWep')) $('sTabWep').onclick = () => openBlacksmithShopModal('weapons');
   if ($('sTabWepGacha')) $('sTabWepGacha').onclick = () => openBlacksmithShopModal('wepGacha');
   if ($('sTabArm')) $('sTabArm').onclick = () => openBlacksmithShopModal('armors');
+  if ($('sTabCal')) $('sTabCal').onclick = () => openBlacksmithShopModal('calamity');
   if ($('sTabSell')) $('sTabSell').onclick = () => openBlacksmithShopModal('sell');
 
   const body = $('shopBody');
@@ -1961,12 +2259,15 @@ function openShopModal(tab = 'potions', venue = 'general') {
     const cycSsr = (G.gacha && G.gacha.tenPullCycleSsr) || 0;
     body.innerHTML = `
       <div class="card-item" style="margin-bottom:8px;border-color:var(--accent);">
-        <strong>✨ 隨從星界召喚祭壇（十連保底機制）</strong>
+        <strong>✨ 隨從星界召喚祭壇（十連保底機制 ＋ 滿分限定 UR）</strong>
         <div style="font-size:11px;color:var(--muted);margin-top:4px;">
-          機率公示：<strong style="color:#fde047;">SSR 2%</strong>｜<strong style="color:#60a5fa;">R 20%</strong>｜<strong style="color:#cbd5e1;">N 78%</strong>（9 種族×5 屬性共 45 隻隨從・重複自動轉化為結晶碎片）
+          一般機率公示：<strong style="color:#fde047;">SSR 2%</strong>｜<strong style="color:#60a5fa;">R 20%</strong>｜<strong style="color:#cbd5e1;">N 78%</strong>（另有 <strong style="color:#ff7af6;">10 隻十連滿分限定 UR 隨從</strong>・重複自動轉化為結晶碎片）
         </div>
         <div style="font-size:11px;color:#fde047;margin-top:4px;font-weight:700;">
           🛡️ 十連保底規則：每 5 次十連召喚，至少出現 1 隻 SSR、最多不超過 2 隻 SSR（本輪進度：${cycStep} / 5 次十連｜已出 ${cycSsr} / 2 隻 SSR）
+        </div>
+        <div style="font-size:11px;color:#ff94f8;margin-top:3px;font-weight:800;">
+          🌈 滿分奇蹟獎勵：十連抽測驗「10 / 10 題全對」時，該次十連必定保底獲得 1 隻限定 UR 隨從（優先給予未擁有 UR）！
         </div>
       </div>
       <div class="grid-2">
@@ -1976,10 +2277,13 @@ function openShopModal(tab = 'potions', venue = 'general') {
           <button class="btn btn-primary" id="btnGachaFree" ${canFree ? '' : 'disabled'}>${canFree ? '✨ 免費單抽 (1/1)' : '✅ 今日已抽取'}</button>
         </div>
         <div class="card-item" style="border-color:#56c2a5;">
-          <strong>🧠 考題挑戰・十連抽！</strong>
-          <div style="font-size:11px;color:var(--muted);margin:4px 0;">答對 <strong>8 / 10 題</strong>以上即可進行「隨從十連抽」（未達 8 題須重新作答；教師模式免答題）。</div>
+          <strong>🧠 考題挑戰・十連抽！（10題全對保底 UR）</strong>
+          <div style="font-size:11px;color:var(--muted);margin:4px 0;">答對 <strong>8 / 10 題</strong>可進行十連抽；<strong style="color:#ff94f8;">10 題全對必定保底 1 隻限定 UR 隨從</strong>！</div>
           <div style="margin-bottom:8px;">${buildQuestionBankPickerHtml('gachaSemSel', G.quizSem)}</div>
-          <button class="btn btn-green" id="btnGachaTenQuiz">${window._teacherModeUnlocked ? '🛠️ 教師模式：免答題直接十連抽' : '📚 開始 10 題測驗抽十連（需對8題）'}</button>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button class="btn btn-green" id="btnGachaTenQuiz">${window._teacherModeUnlocked ? '🛠️ 教師模式：一般十連抽' : '📚 開始 10 題測驗抽十連（10題全對保底UR）'}</button>
+            ${window._teacherModeUnlocked ? '<button class="btn" id="btnGachaTenUrTest" style="background:linear-gradient(135deg,#8f2882,#b87d18);border-color:#ffe066;color:#fff7df;">🌈 教師測試：滿分保底UR十連</button>' : ''}
+          </div>
         </div>
       </div>
     `;
@@ -2002,6 +2306,15 @@ function openShopModal(tab = 'potions', venue = 'general') {
       }
       launchTenPullQuiz(G.quizSem);
     };
+    if ($('btnGachaTenUrTest')) {
+      $('btnGachaTenUrTest').onclick = () => {
+        G.quizSem = $('gachaSemSel').value;
+        persist();
+        const { pulls, pityTriggered } = rollTenCompanionsWithPity({ guaranteeUr: true });
+        applyCompanionPulls(pulls);
+        showGachaResultModal(pulls, `🌈 教師測試（10/10 滿分保底 UR）— 隨從十連抽結果！${pityTriggered ? ' 🌟 觸發五連保底 SSR！' : ''}`);
+      };
+    }
   } else if (tab === 'potions') {
     const lv30 = G.level >= 30;
     const shopItems = [
@@ -2075,6 +2388,12 @@ function openShopModal(tab = 'potions', venue = 'general') {
     });
   } else if (tab === 'weapons') {
     const curWep = getWeapon();
+    const renderSetBadge = (item, kind) => {
+      if (typeof getItemGearSets !== 'function') return '';
+      const ms = getItemGearSets(item, kind).filter(m => m.set.id !== 'relicHunter' || kind === 'armor');
+      if (!ms.length) return '';
+      return ms.map(m => `<div style="font-size:10px;margin-top:2px;color:${m.active ? '#7ef2c8' : (m.set.color || '#ffe08a')};">${m.set.icon} <strong>${m.set.name}</strong> (${m.count}/2${m.active ? ' 已啟動' : ''})：${m.set.desc}</div>`).join('');
+    };
     body.innerHTML = `<div class="grid-2">${SHOP_WEAPONS.map(w => {
       const locked = G.level < w.reqLv;
       const rar = rarityByName(w.rarity);
@@ -2084,6 +2403,7 @@ function openShopModal(tab = 'potions', venue = 'general') {
         <div style="flex:1;min-width:0;">
           <div style="font-weight:700;color:${rar.color}">${w.name} <span class="badge">${w.rarity}｜Lv.${w.reqLv}</span></div>
           <div style="font-size:11px;color:var(--muted);margin:3px 0;">攻+${w.atk}${equipCompareArrow(w.atk, curWep.atk)}｜${elemById(w.element).icon}${elemById(w.element).name}｜${effLabel(w.effect)}</div>
+          ${renderSetBadge(w, 'weapon')}
           <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:4px;">
             <button class="dg-btn buy-w-gold" data-id="${w.id}" ${locked || G.gold < w.gold ? 'disabled' : ''}><svg viewBox="0 0 16 16" width="15" height="15" style="vertical-align:-2px;image-rendering:pixelated;flex-shrink:0;" aria-hidden="true"><rect x="5" y="1" width="6" height="1" fill="#2a1e36"/><rect x="3" y="2" width="2" height="1" fill="#2a1e36"/><rect x="11" y="2" width="2" height="1" fill="#2a1e36"/><rect x="2" y="3" width="1" height="2" fill="#2a1e36"/><rect x="13" y="3" width="1" height="2" fill="#2a1e36"/><rect x="1" y="5" width="1" height="6" fill="#2a1e36"/><rect x="14" y="5" width="1" height="6" fill="#2a1e36"/><rect x="2" y="11" width="1" height="2" fill="#2a1e36"/><rect x="13" y="11" width="1" height="2" fill="#2a1e36"/><rect x="3" y="13" width="2" height="1" fill="#2a1e36"/><rect x="11" y="13" width="2" height="1" fill="#2a1e36"/><rect x="5" y="14" width="6" height="1" fill="#2a1e36"/><rect x="5" y="2" width="6" height="12" fill="#f2b824"/><rect x="3" y="3" width="10" height="10" fill="#f2b824"/><rect x="2" y="5" width="12" height="6" fill="#f2b824"/><rect x="5" y="2" width="5" height="2" fill="#fff3a1"/><rect x="3" y="3" width="3" height="3" fill="#fff3a1"/><rect x="2" y="5" width="2" height="3" fill="#ffe066"/><rect x="5" y="12" width="6" height="2" fill="#b87314"/><rect x="11" y="10" width="2" height="3" fill="#b87314"/><rect x="12" y="6" width="2" height="5" fill="#d48c1c"/><rect x="6" y="4" width="4" height="8" fill="#ffe878"/><rect x="7" y="5" width="2" height="6" fill="#c97d12"/><rect x="7" y="5" width="1" height="4" fill="#fff7c2"/></svg> ${w.gold}</button>
             <button class="dg-btn buy-w-shard" data-id="${w.id}" ${locked || haveShards < w.shardCost ? 'disabled' : ''} style="display:inline-flex;align-items:center;gap:3px;">${shardIconHtml(rar.id, 14)} ${w.rarity}碎片×${w.shardCost}</button>
@@ -2092,7 +2412,7 @@ function openShopModal(tab = 'potions', venue = 'general') {
       </div>`;
     }).join('')}</div>`;
     const grantWep = (item) => {
-      const nw = { id:'w_'+Date.now(), name:item.name, rarity:item.rarity, level:item.reqLv, upgLv:0, atk:item.atk, element:item.element, style:item.style, effect:item.effect };
+      const nw = { id:'w_'+Date.now(), name:item.name, rarity:item.rarity, level:item.reqLv, upgLv:0, atk:item.atk, element:item.element, style:item.style, effect:item.effect, spriteKey:item.spriteKey };
       G.weapons.push(nw);
       const reason = getWeaponEquipBlockReason(nw);
       if (!reason) G.equippedWeaponId = nw.id;
@@ -2111,6 +2431,12 @@ function openShopModal(tab = 'potions', venue = 'general') {
     });
   } else if (tab === 'armors') {
     const curArm = getArmor();
+    const renderArmSetBadge = (item) => {
+      if (typeof getItemGearSets !== 'function') return '';
+      const ms = getItemGearSets(item, 'armor');
+      if (!ms.length) return '';
+      return ms.map(m => `<div style="font-size:10px;margin-top:2px;color:${m.active ? '#7ef2c8' : (m.set.color || '#ffe08a')};">${m.set.icon} <strong>${m.set.name}</strong> (${m.count}/2${m.active ? ' 已啟動' : ''})：${m.set.desc}</div>`).join('');
+    };
     body.innerHTML = `<div class="grid-2">${SHOP_ARMORS.map(a => {
       const locked = G.level < a.reqLv;
       const rar = rarityByName(a.rarity);
@@ -2120,6 +2446,7 @@ function openShopModal(tab = 'potions', venue = 'general') {
         <div style="flex:1;min-width:0;">
           <div style="font-weight:700;color:${rar.color}">${a.name} <span class="badge">${a.rarity}｜Lv.${a.reqLv}</span></div>
           <div style="font-size:11px;color:var(--muted);margin:3px 0;">防+${a.def}${equipCompareArrow(a.def, curArm.def)}｜${bufLabel(a.defBuff)}</div>
+          ${renderArmSetBadge(a)}
           <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:4px;">
             <button class="dg-btn buy-a-gold" data-id="${a.id}" ${locked || G.gold < a.gold ? 'disabled' : ''}><svg viewBox="0 0 16 16" width="15" height="15" style="vertical-align:-2px;image-rendering:pixelated;flex-shrink:0;" aria-hidden="true"><rect x="5" y="1" width="6" height="1" fill="#2a1e36"/><rect x="3" y="2" width="2" height="1" fill="#2a1e36"/><rect x="11" y="2" width="2" height="1" fill="#2a1e36"/><rect x="2" y="3" width="1" height="2" fill="#2a1e36"/><rect x="13" y="3" width="1" height="2" fill="#2a1e36"/><rect x="1" y="5" width="1" height="6" fill="#2a1e36"/><rect x="14" y="5" width="1" height="6" fill="#2a1e36"/><rect x="2" y="11" width="1" height="2" fill="#2a1e36"/><rect x="13" y="11" width="1" height="2" fill="#2a1e36"/><rect x="3" y="13" width="2" height="1" fill="#2a1e36"/><rect x="11" y="13" width="2" height="1" fill="#2a1e36"/><rect x="5" y="14" width="6" height="1" fill="#2a1e36"/><rect x="5" y="2" width="6" height="12" fill="#f2b824"/><rect x="3" y="3" width="10" height="10" fill="#f2b824"/><rect x="2" y="5" width="12" height="6" fill="#f2b824"/><rect x="5" y="2" width="5" height="2" fill="#fff3a1"/><rect x="3" y="3" width="3" height="3" fill="#fff3a1"/><rect x="2" y="5" width="2" height="3" fill="#ffe066"/><rect x="5" y="12" width="6" height="2" fill="#b87314"/><rect x="11" y="10" width="2" height="3" fill="#b87314"/><rect x="12" y="6" width="2" height="5" fill="#d48c1c"/><rect x="6" y="4" width="4" height="8" fill="#ffe878"/><rect x="7" y="5" width="2" height="6" fill="#c97d12"/><rect x="7" y="5" width="1" height="4" fill="#fff7c2"/></svg> ${a.gold}</button>
             <button class="dg-btn buy-a-shard" data-id="${a.id}" ${locked || haveShards < a.shardCost ? 'disabled' : ''} style="display:inline-flex;align-items:center;gap:3px;">${shardIconHtml(rar.id, 14)} ${a.rarity}碎片×${a.shardCost}</button>
@@ -2128,7 +2455,7 @@ function openShopModal(tab = 'potions', venue = 'general') {
       </div>`;
     }).join('')}</div>`;
     const grantArm = (item) => {
-      const na = { id:'a_'+Date.now(), name:item.name, rarity:item.rarity, level:item.reqLv, def:item.def, style:item.style, defBuff:item.defBuff };
+      const na = { id:'a_'+Date.now(), name:item.name, rarity:item.rarity, level:item.reqLv, def:item.def, style:item.style, defBuff:item.defBuff, spriteKey:item.spriteKey };
       G.armors.push(na); G.equippedArmorId = na.id;
       AudioSys.sfxWin(); persist(); showToast(`🛡️ 獲得並穿上了「${na.name}」！`); openShopModal('armors');
     };
@@ -2140,6 +2467,112 @@ function openShopModal(tab = 'potions', venue = 'general') {
       const it = SHOP_ARMORS.find(x => x.id === b.dataset.id);
       const rid = rarityByName(it.rarity).id;
       if (it && (G.shardsByRarity[rid] || 0) >= it.shardCost) { G.shardsByRarity[rid] -= it.shardCost; grantArm(it); }
+    });
+  } else if (tab === 'calamity') {
+    const cores = (typeof getKillerCoreCount === 'function') ? getKillerCoreCount() : ((G.items && G.items.killerCore) || 0);
+    const legShards = (G.shardsByRarity && G.shardsByRarity.legend) || 0;
+    const setOn = (typeof hasCalamitySetBonus === 'function') && hasCalamitySetBonus();
+    const calSpriteCenter = {
+      Cal_Sword_Godslayer:      { cx: 47,   cy: 34.5, s: 1.05 },
+      Cal_Daggers_AbyssFang:    { cx: 28.5, cy: 38.5, s: 0.78 },
+      Cal_Staff_ElderSeal:      { cx: 49,   cy: 30.5, s: 0.98 },
+      Cal_Gun_VoidTerminus:     { cx: 47,   cy: 36,   s: 1.12 },
+      Cal_Armor_GodslayerPlate: { cx: 20.5, cy: 50,   s: 1.00 },
+      Cal_Armor_ElderWardRobe:  { cx: 21.5, cy: 50.5, s: 1.05 }
+    };
+    const renderCalIcon = (imgSrc, spriteKey, alt, fallbackHtml) => {
+      if (!imgSrc) return fallbackHtml;
+      const box = 48, half = box / 2;
+      const cfg = calSpriteCenter[spriteKey] || { cx: 32, cy: 32, s: 0.75 };
+      const lx = Math.round(half - cfg.cx * cfg.s);
+      const ty = Math.round(half - cfg.cy * cfg.s);
+      const sz = Math.round(64 * cfg.s);
+      return `<div style="position:relative;width:${box}px;height:${box}px;overflow:hidden;background:rgba(15,10,25,0.75);border:1.5px solid #e879f9;border-radius:8px;flex-shrink:0;">
+        <img src="${imgSrc}" alt="${alt}" style="position:absolute;left:${lx}px;top:${ty}px;width:${sz}px;height:${sz}px;max-width:none;image-rendering:pixelated;pointer-events:none;">
+      </div>`;
+    };
+    const wepCards = (typeof CALAMITY_CRAFT_WEAPONS !== 'undefined' ? CALAMITY_CRAFT_WEAPONS : []).map(w => {
+      const e = elemById(w.element);
+      const canCraft = cores >= w.coreCost && legShards >= w.shardCost && G.gold >= w.gold;
+      const owned = G.weapons.some(x => x.spriteKey === w.spriteKey || x.name === w.name);
+      const imgSrc = (typeof FRLG_WEAPON_URIS !== 'undefined' && FRLG_WEAPON_URIS[w.spriteKey]) ? FRLG_WEAPON_URIS[w.spriteKey] : '';
+      return `<div class="card-item" style="display:flex;gap:8px;align-items:flex-start;border-color:#a855f7;background:rgba(44,18,58,0.55);">
+        ${renderCalIcon(imgSrc, w.spriteKey, w.name, equipIconHtml(w, 'weapon', 48))}
+        <div style="flex:1;min-width:0;">
+          <div style="font-weight:700;color:#f7c948;font-size:12px;">${w.name} <span class="badge" style="background:#581c87;color:#f5d0fe;">殺手限定</span>${owned ? ' <span style="color:#7ef2c8;font-size:10px;">(已持有)</span>' : ''}</div>
+          <div style="font-size:10px;color:#e5d4f7;">需Lv.${w.reqLv}｜攻+${w.atk}｜${e.icon}${e.name}｜${weaponRangeLabel(w)}</div>
+          <div style="font-size:10px;color:#ffd885;margin-top:2px;line-height:1.35;">${effLabel(w.effect)}</div>
+          <div style="font-size:10px;color:#cbd5e1;margin-top:3px;">需求：☠️魔核 ${w.coreCost} ＋ 傳說碎片 ${w.shardCost} ＋ 💰${w.gold}</div>
+          <button class="dg-btn craft-cal-w" data-id="${w.id}" ${canCraft ? '' : 'disabled'} style="margin-top:4px;background:#581c87;border-color:#e879f9;color:#fdf4ff;">⚒️ 鍛造武器</button>
+        </div>
+      </div>`;
+    }).join('');
+    const armCards = (typeof CALAMITY_CRAFT_ARMORS !== 'undefined' ? CALAMITY_CRAFT_ARMORS : []).map(a => {
+      const canCraft = cores >= a.coreCost && legShards >= a.shardCost && G.gold >= a.gold;
+      const owned = G.armors.some(x => x.spriteKey === a.spriteKey || x.name === a.name);
+      const imgSrc = (typeof FRLG_ARMOR_URIS !== 'undefined' && FRLG_ARMOR_URIS[a.spriteKey]) ? FRLG_ARMOR_URIS[a.spriteKey] : '';
+      return `<div class="card-item" style="display:flex;gap:8px;align-items:flex-start;border-color:#a855f7;background:rgba(44,18,58,0.55);">
+        ${renderCalIcon(imgSrc, a.spriteKey, a.name, equipIconHtml(a, 'armor', 48))}
+        <div style="flex:1;min-width:0;">
+          <div style="font-weight:700;color:#f7c948;font-size:12px;">${a.name} <span class="badge" style="background:#581c87;color:#f5d0fe;">殺手限定</span>${owned ? ' <span style="color:#7ef2c8;font-size:10px;">(已持有)</span>' : ''}</div>
+          <div style="font-size:10px;color:#e5d4f7;">需Lv.${a.reqLv}｜防+${a.def}</div>
+          <div style="font-size:10px;color:#ffd885;margin-top:2px;line-height:1.35;">${bufLabel(a.defBuff)}</div>
+          <div style="font-size:10px;color:#cbd5e1;margin-top:3px;">需求：☠️魔核 ${a.coreCost} ＋ 傳說碎片 ${a.shardCost} ＋ 💰${a.gold}</div>
+          <button class="dg-btn craft-cal-a" data-id="${a.id}" ${canCraft ? '' : 'disabled'} style="margin-top:4px;background:#581c87;border-color:#e879f9;color:#fdf4ff;">⚒️ 鍛造防具</button>
+        </div>
+      </div>`;
+    }).join('');
+    body.innerHTML = `
+      <div class="card-item" style="margin-bottom:8px;border-color:#e879f9;background:rgba(59,18,78,0.65);font-size:12px;line-height:1.55;">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+          <strong style="color:#f5d0fe;">☠️ 殺手怪物討伐限定鍛造</strong>
+          <span>持有暗夜魔核：<strong style="color:#e879f9;">☠️ ${cores}</strong>（討伐殺手怪物必掉 1～2 顆）</span>
+        </div>
+        <div style="margin-top:4px;font-size:11px;color:#fde68a;">
+          ✦ <strong>2 件套共鳴【☠ 殺手剋星】</strong>（裝備任 1 把殺手武器 ＋ 任 1 件殺手防具）${setOn ? '<span style="color:#7ef2c8;font-weight:700;">【已啟動】</span>' : '<span style="color:#cbd5e1;">【未啟動】</span>'}：<br>
+          ① 殺手位格壓制門檻放寬：<strong>同等級（主角等級 ≥ 殺手等級）即可完全解除壓制</strong>！<br>
+          ② 即死技【暗夜詛咒】延後至 <strong>第 13 回合</strong> 才發動！
+        </div>
+      </div>
+      <div style="font-weight:700;font-size:12px;color:#f5d0fe;margin:6px 0;">⚔️ 殺手限定武器（4 種・全職業對應）</div>
+      <div class="grid-2">${wepCards}</div>
+      <div style="font-weight:700;font-size:12px;color:#f5d0fe;margin:10px 0 6px;">🛡️ 殺手限定防具（2 種）</div>
+      <div class="grid-2">${armCards}</div>
+    `;
+    body.querySelectorAll('.craft-cal-w').forEach(b => b.onclick = () => {
+      const it = CALAMITY_CRAFT_WEAPONS.find(x => x.id === b.dataset.id);
+      if (!it) return;
+      if (!G.items) G.items = {};
+      if ((G.items.killerCore || 0) < it.coreCost || (G.shardsByRarity.legend || 0) < it.shardCost || G.gold < it.gold) {
+        AudioSys.sfxWrong(); return showToast('素材或金幣不足！');
+      }
+      G.items.killerCore -= it.coreCost;
+      G.shardsByRarity.legend -= it.shardCost;
+      G.gold -= it.gold;
+      const nw = { id:'w_cal_'+Date.now(), name:it.name, rarity:it.rarity, level:it.reqLv, upgLv:0, atk:it.atk, element:it.element, style:it.style, effect:it.effect, setId:'calamity', spriteKey:it.spriteKey };
+      G.weapons.push(nw);
+      const canEq = canClassEquipWeapon(G.classId, nw) && G.level >= nw.level;
+      if (canEq) G.equippedWeaponId = nw.id;
+      AudioSys.sfxWin(); persist(); updateTopHud();
+      showToast(canEq ? `⚒️ 鍛造並裝備了殺手限定武器「${nw.name}」！` : `⚒️ 鍛造成功！「${nw.name}」已存入背包。`);
+      openBlacksmithShopModal('calamity');
+    });
+    body.querySelectorAll('.craft-cal-a').forEach(b => b.onclick = () => {
+      const it = CALAMITY_CRAFT_ARMORS.find(x => x.id === b.dataset.id);
+      if (!it) return;
+      if (!G.items) G.items = {};
+      if ((G.items.killerCore || 0) < it.coreCost || (G.shardsByRarity.legend || 0) < it.shardCost || G.gold < it.gold) {
+        AudioSys.sfxWrong(); return showToast('素材或金幣不足！');
+      }
+      G.items.killerCore -= it.coreCost;
+      G.shardsByRarity.legend -= it.shardCost;
+      G.gold -= it.gold;
+      const na = { id:'a_cal_'+Date.now(), name:it.name, rarity:it.rarity, level:it.reqLv, def:it.def, style:it.style, defBuff:it.defBuff, setId:'calamity', spriteKey:it.spriteKey };
+      G.armors.push(na);
+      if (G.level >= na.level) G.equippedArmorId = na.id;
+      AudioSys.sfxWin(); persist(); updateTopHud();
+      showToast(G.level >= na.level ? `⚒️ 鍛造並穿上了殺手限定防具「${na.name}」！` : `⚒️ 鍛造成功！「${na.name}」已存入背包。`);
+      openBlacksmithShopModal('calamity');
     });
   }
 }
@@ -2157,7 +2590,7 @@ function openCompModal(filter = 'owned') {
     </div>
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px;">
       <div style="display:flex;gap:4px;flex-wrap:wrap;">
-        ${[['owned',`已擁有(${G.companions.length})`],['all','全部(50)'],['N','N'],['R','R'],['SSR','SSR']].map(([k,l]) =>
+        ${[['owned',`已擁有(${G.companions.length})`],['all',`全部(${COMPANION_POOL.length})`],['N','N'],['R','R'],['SSR','SSR'],['UR','🌈 UR']].map(([k,l]) =>
           `<button class="skill-tab ${filter===k?'active':''} comp-flt" data-f="${k}">${l}</button>`
         ).join('')}
       </div>

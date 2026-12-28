@@ -14,10 +14,11 @@ function playGachaCutscene(opts, onComplete) {
     { main: '#58d68d', glow: '#b8ffd6', name: '精良靈光' },
     { main: '#4cc3f7', glow: '#b8f0ff', name: '稀有星輝！' },
     { main: '#c77dff', glow: '#f0d4ff', name: '史詩紫雷爆發！！' },
-    { main: '#ffe066', glow: '#ffffff', name: '🌟 傳說奇蹟・虹金降臨！！' }
+    { main: '#ffe066', glow: '#ffffff', name: '🌟 傳說奇蹟・虹金降臨！！' },
+    { main: '#ff7af6', glow: '#ffffff', name: '🌈 滿分奇蹟・究極 UR 降臨！！！' }
   ];
-  const col = tierColors[Math.min(4, Math.max(0, tier))];
-  const baseCol = tier >= 3 ? '#4cc3f7' : col.main; // Dramatic fake-out upgrade flash for Epic/Legend/SSR!
+  const col = tierColors[Math.min(5, Math.max(0, tier))];
+  const baseCol = tier >= 3 ? '#4cc3f7' : col.main; // Dramatic fake-out upgrade flash for Epic/Legend/SSR/UR!
 
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   const W = Math.max(320, window.innerWidth);
@@ -202,12 +203,21 @@ function showWeaponGachaResultModal(results, onBack, skipCutscene = false) {
   });
 }
 
-/* Pure-RNG Companion Gacha (SSR 2% / R 20% / N 78%) */
+/* Pure-RNG Companion Gacha (SSR 2% / R 20% / N 78%; UR = 10/10 Full-Score Exclusive Guarantee!) */
 function sgTierColor(r) {
-  return r === 'SSR' ? '#fde047' : r === 'R' ? '#60a5fa' : '#cbd5e1';
+  return r === 'UR' ? '#ff7af6' : r === 'SSR' ? '#fde047' : r === 'R' ? '#60a5fa' : '#cbd5e1';
+}
+function rollOneUrCompanion() {
+  const urPool = COMPANION_POOL.filter(c => c.rarity === 'UR');
+  if (!urPool.length) return rollOneCompanion(true, 'SSR');
+  const ownedSet = new Set((G && Array.isArray(G.companions)) ? G.companions : []);
+  const unowned = urPool.filter(c => !ownedSet.has(c.id));
+  const pickFrom = unowned.length > 0 ? unowned : urPool;
+  return pickFrom[Math.floor(Math.random() * pickFrom.length)];
 }
 function rollOneCompanion(allowSsr = true, forcedRarity = null) {
-  let tier = forcedRarity;
+  if (forcedRarity === 'UR') return rollOneUrCompanion();
+  let tier = (forcedRarity && forcedRarity !== 'UR') ? forcedRarity : null;
   if (!tier) {
     const r = Math.random();
     if (!allowSsr) {
@@ -217,10 +227,11 @@ function rollOneCompanion(allowSsr = true, forcedRarity = null) {
     }
   }
   const pool = COMPANION_POOL.filter(c => c.rarity === tier);
-  return pool[Math.floor(Math.random() * pool.length)] || COMPANION_POOL[0];
+  return pool[Math.floor(Math.random() * pool.length)] || COMPANION_POOL.find(c => c.rarity !== 'UR') || COMPANION_POOL[0];
 }
 
-function rollTenCompanionsWithPity() {
+function rollTenCompanionsWithPity(opts = {}) {
+  const guaranteeUr = !!(opts && opts.guaranteeUr);
   G.gacha = G.gacha || {};
   const prevCount = Number(G.gacha.tenPullCycleCount || 0);
   let cycleSsr = Number(G.gacha.tenPullCycleSsr || 0);
@@ -242,6 +253,30 @@ function rollTenCompanionsWithPity() {
     pityTriggered = true;
   }
 
+  let urGuaranteed = false;
+  // 先確保一般抽卡槽絕無任何 UR 混入
+  for (let i = 0; i < pulls.length; i++) {
+    if (pulls[i] && pulls[i].rarity === 'UR') pulls[i] = rollOneCompanion(false);
+  }
+  if (guaranteeUr) {
+    // 嚴格確保每次 10 題全對「必定且只會出現 1 隻 UR 隨從」（優先替換 N / R 卡槽，不蓋掉 SSR）
+    const nonHighIdxs = pulls.map((c, i) => (c.rarity !== 'SSR' && c.rarity !== 'UR') ? i : -1).filter(i => i >= 0);
+    const urSlot = nonHighIdxs.length > 0
+      ? nonHighIdxs[Math.floor(Math.random() * nonHighIdxs.length)]
+      : Math.floor(Math.random() * pulls.length);
+    pulls[urSlot] = rollOneUrCompanion();
+    // 二次防呆校驗：保證整組 10 抽內 UR 數量嚴格等於 1
+    let seenUr = 0;
+    for (let i = 0; i < pulls.length; i++) {
+      if (pulls[i] && pulls[i].rarity === 'UR') {
+        seenUr++;
+        if (seenUr > 1) pulls[i] = rollOneCompanion(false);
+      }
+    }
+    if (seenUr === 0 && pulls.length > 0) pulls[0] = rollOneUrCompanion();
+    urGuaranteed = true;
+  }
+
   if (currentStep >= 5) {
     G.gacha.tenPullCycleCount = 0;
     G.gacha.tenPullCycleSsr = 0;
@@ -250,7 +285,7 @@ function rollTenCompanionsWithPity() {
     G.gacha.tenPullCycleSsr = Math.min(2, cycleSsr);
   }
   persist();
-  return { pulls, pityTriggered, stepAfter: currentStep };
+  return { pulls, pityTriggered, urGuaranteed, stepAfter: currentStep };
 }
 
 function applyCompanionPulls(results) {
@@ -260,8 +295,8 @@ function applyCompanionPulls(results) {
       c._isNew = true;
     } else {
       c._isNew = false;
-      const rarId = c.rarity === 'SSR' ? 'legend' : c.rarity === 'R' ? 'rare' : 'common';
-      const add = c.rarity === 'SSR' ? 6 : c.rarity === 'R' ? 3 : 2;
+      const rarId = (c.rarity === 'UR' || c.rarity === 'SSR') ? 'legend' : c.rarity === 'R' ? 'rare' : 'common';
+      const add = c.rarity === 'UR' ? 10 : c.rarity === 'SSR' ? 6 : c.rarity === 'R' ? 3 : 2;
       G.shardsByRarity[rarId] = (G.shardsByRarity[rarId] || 0) + add;
       c._dupNote = `轉化為${rarityByName(rarId).name}碎片+${add}`;
     }
@@ -281,7 +316,7 @@ function startSgModalSpriteAnim(selector) {
       if (!comp) return;
       window.NDSCompanionEngine.renderBattle(
         cv,
-        { species: comp.species, element: comp.element, rarity: comp.rarityKey },
+        { species: comp.species, element: comp.element, rarity: comp.rarityKey, spriteKey: comp.spriteKey, isUr: comp.rarity === 'UR' },
         tick,
         { pose: 'front' }
       );
@@ -296,7 +331,7 @@ function startSgModalSpriteAnim(selector) {
 
 function showGachaResultModal(results, title, skipCutscene = false) {
   if (!skipCutscene) {
-    const bestTier = Math.max(...results.map(c => c.rarity === 'SSR' ? 4 : c.rarity === 'R' ? 2 : 0));
+    const bestTier = Math.max(...results.map(c => c.rarity === 'UR' ? 5 : c.rarity === 'SSR' ? 4 : c.rarity === 'R' ? 2 : 0));
     playGachaCutscene({ kind: 'companion', tier: bestTier, isMulti: results.length > 1 }, () => {
       showGachaResultModal(results, title, true);
     });
@@ -309,7 +344,7 @@ function showGachaResultModal(results, title, skipCutscene = false) {
     const col = sgTierColor(c.rarity);
     return `
       <div style="background:radial-gradient(circle, rgba(139,92,246,0.22) 0%, rgba(13,10,22,0.85) 80%);border:1px solid ${col};border-radius:12px;padding:14px;text-align:center;margin-bottom:10px;">
-        <div style="font-size:16px;font-weight:800;color:${col};">${c.code} ${c.name} <span class="badge">${c.rarity}</span></div>
+        <div style="font-size:16px;font-weight:800;color:${col};">${c.rarity === 'UR' ? '🌈 ' : ''}${c.code} ${c.name} <span class="badge">${c.rarity}</span></div>
         <div style="display:flex;justify-content:center;margin:10px 0;">
           <div style="background:rgba(15,12,26,0.6);border:1px solid #392e57;border-radius:12px;padding:10px;">
             <canvas class="gacha-comp-cvs" data-cid="${c.id}" width="64" height="64" style="width:96px;height:96px;image-rendering:pixelated;image-rendering:crisp-edges;"></canvas>
@@ -325,12 +360,13 @@ function showGachaResultModal(results, title, skipCutscene = false) {
     <div class="grid-2" style="max-height:300px;overflow-y:auto;margin-bottom:10px;">
       ${results.map((c, idx) => {
         const col = sgTierColor(c.rarity);
+        const cardCls = c.rarity === 'UR' ? 'gacha-card-ur' : c.rarity === 'SSR' ? 'gacha-card-ssr' : 'gacha-card-anim';
         return `
-          <div class="card-item ${c.rarity!=='N'?'selected':''} ${c.rarity === 'SSR' ? 'gacha-card-ssr' : 'gacha-card-anim'}" style="animation-delay:${idx * 55}ms;border-color:${col};display:flex;align-items:center;gap:8px;">
+          <div class="card-item ${c.rarity!=='N'?'selected':''} ${cardCls}" style="animation-delay:${idx * 55}ms;border-color:${col};display:flex;align-items:center;gap:8px;">
             <canvas class="gacha-comp-cvs" data-cid="${c.id}" width="64" height="64" style="width:52px;height:52px;image-rendering:pixelated;image-rendering:crisp-edges;background:#151126;border-radius:6px;flex-shrink:0;"></canvas>
             <div style="min-width:0;">
               <div style="font-weight:800;color:${col};font-size:12px;">
-                ${c.rarity === 'SSR' ? '🌟' : ''}${c.code} ${c.name} <span class="badge">${c.rarity}</span>
+                ${c.rarity === 'UR' ? '🌈 ' : c.rarity === 'SSR' ? '🌟' : ''}${c.code} ${c.name} <span class="badge">${c.rarity}</span>
               </div>
               <div style="font-size:10px;color:#a5b4fc;">${c.role}・ATK+${c.atk}</div>
               <div style="font-size:10px;color:var(--muted);margin-top:2px;">
@@ -374,7 +410,7 @@ function launchTenPullQuiz(semKey) {
     const q = pool[idx];
     openModal(`
       <div class="modal-header">
-        <h2>🧠 十連抽測驗 (${idx + 1} / 10)｜對 ${score} 題・錯 ${wrongCount} 題（需對 8 題）</h2>
+        <h2>🧠 十連抽測驗 (${idx + 1} / 10)｜對 ${score} 題・錯 ${wrongCount} 題（8題達標・10題全對保底UR！）</h2>
         <button class="close-btn" id="mAbort">放棄</button>
       </div>
       <div style="font-size:14px;font-weight:700;margin-bottom:10px;line-height:1.5;">${q.q}</div>
@@ -429,17 +465,22 @@ function launchTenPullQuiz(semKey) {
           return;
         }
 
+        const isFullScore = (isLast && score === 10);
         $('tqRes').innerHTML = `
           <div>${ok ? '✅ 正確！' : '❌ 答錯！（尚可容錯 ' + (2 - wrongCount) + ' 題）'} ${q.exp}</div>
-          <button class="btn btn-primary" style="margin-top:8px;" id="tqNext">${!isLast ? '下一題' : `🎉 答對 ${score}/10 題達標！立即進行十連抽！`}</button>
+          <button class="btn btn-primary" style="margin-top:8px;${isFullScore ? 'background:linear-gradient(135deg,#b833a8,#d99b26);border-color:#ffe066;' : ''}" id="tqNext">${!isLast ? '下一題' : (isFullScore ? '🌈 10/10 滿分全對！立即召喚保底 UR 十連抽！' : `🎉 答對 ${score}/10 題達標！立即進行十連抽！`)}</button>
         `;
         $('tqNext').onclick = () => {
           idx++;
           if (idx < 10) renderNext();
           else if (score >= 8) {
-            const { pulls, pityTriggered } = rollTenCompanionsWithPity();
+            const fullUr = (score === 10);
+            const { pulls, pityTriggered, urGuaranteed } = rollTenCompanionsWithPity({ guaranteeUr: fullUr });
             applyCompanionPulls(pulls);
-            showGachaResultModal(pulls, `🎉 測驗達標（答對 ${score}/10）— 隨從十連抽結果！${pityTriggered ? ' 🌟 觸發五連保底 SSR！' : ''}`);
+            showGachaResultModal(
+              pulls,
+              `🎉 測驗達標（答對 ${score}/10）— 隨從十連抽結果！${urGuaranteed ? ' 🌈 10題全對保底限定 UR！' : ''}${pityTriggered ? ' 🌟 觸發五連保底 SSR！' : ''}`
+            );
           } else {
             showToast('❌ 未答對 8 題，無法進行十連抽，請重新答題！');
             launchTenPullQuiz(semKey);

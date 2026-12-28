@@ -79,11 +79,22 @@ function updateFairyGuidance() {
   if (!w || !tip || !G) return;
   if (MODE === 'battle') { w.style.display = 'none'; return; }
   w.style.display = 'flex';
-  if (MODE === 'world') {
+  if (MODE === 'town') {
+    const activeQ = (G.quests && G.quests.active) || {};
+    const doneQ = (G.quests && Array.isArray(G.quests.completed)) ? G.quests.completed : [];
+    const claimableMain = [1,2,3,4,5,6,7,8].find(i => activeQ[`mq_explore_${i}`] >= 1);
+    const nextInfo = (typeof getNextTargetDungeonInfo === 'function') ? getNextTargetDungeonInfo() : null;
+    if (claimableMain) tip.textContent = '🎁 主線任務完成了！快去左下方「冒險者公會」找艾莉領獎！';
+    else if (activeQ.mq_explore_1 === undefined && !doneQ.includes('mq_explore_1')) tip.textContent = '📜 先去左下方藍屋頂「冒險者公會」找艾莉接取主線任務！';
+    else if (nextInfo && nextInfo.questState === 'unaccepted') tip.textContent = `📜 可至左下方公會接取下一章主線【#${nextInfo.dgId} ${nextInfo.name}】！`;
+    else if (nextInfo) tip.textContent = `🧭 目標：出城往「${nextInfo.dirShort}」探索 #${nextInfo.dgId} ${nextInfo.name}！`;
+    else tip.textContent = '🧚‍♀️ 點我可以隨時複習世界觀與戰鬥教學喔♪';
+  } else if (MODE === 'world') {
+    const nextInfo = (typeof getNextTargetDungeonInfo === 'function') ? getNextTargetDungeonInfo() : null;
     if (G.level >= 30 && !G.hasJobChanged) tip.textContent = '🎉 達 30 等了！打開右上選單→角色轉職！';
     else if (G.stamina <= 0) tip.textContent = '⚡ 體力歸零囉！點「答題補體力」繼續冒險！';
     else if (G.savedDungeonRun) { const sd = DUNGEONS.find(x => x.id === G.savedDungeonRun.dungeonId); tip.textContent = sd ? `💾 探索存檔：#${sd.id} ${sd.name} 第 ${G.savedDungeonRun.floor} 層可接續！` : '✨ 點擊紅點開始冒險！'; }
-    else if (G.clearedDungeons.length === 0) tip.textContent = '✨ 點擊紅點「#1 翠綠試煉洞窟」開始冒險！';
+    else if (nextInfo) tip.textContent = `🧭 主線目標：出城鎮往「${nextInfo.dirShort}」前往 #${nextInfo.dgId} ${nextInfo.name}！`;
     else tip.textContent = `🗺️ 已通關 ${G.clearedDungeons.length}/8 關！有問題隨時點我解惑♪`;
   } else if (MODE === 'dungeon' && DG) {
     if (DG.floor === DG.dungeon.floors) tip.textContent = '👑 大 Boss 就在前方！擊敗後開啟稀有武器箱！';
@@ -93,8 +104,26 @@ function updateFairyGuidance() {
   }
 }
 
-function openFairyHelpModal(topic = 'explore') {
+function openFairyHelpModal(topic = 'world') {
+  const nextInfo = (typeof getNextTargetDungeonInfo === 'function') ? getNextTargetDungeonInfo() : null;
+  const nextDirBox = nextInfo
+    ? `<div style="margin-top:8px;padding:7px 9px;background:rgba(245,190,72,0.13);border:1px solid #e5b24c;border-radius:7px;font-size:12px;">
+        🧭 <strong>目前主線指引：</strong>【#${nextInfo.dgId} ${nextInfo.name}】（出城鎮後往<strong>「${nextInfo.dirShort}」</strong>・${nextInfo.region}）<br>
+        <span style="font-size:11px;color:#e6d7bd;">${nextInfo.routeText}</span>
+       </div>`
+    : `<div style="margin-top:8px;padding:7px 9px;background:rgba(88,214,141,0.13);border:1px solid #58d68d;border-radius:7px;font-size:12px;">🏆 已完成全部 8 座地下城的主線調查！</div>`;
+
   const topics = [
+    {
+      id: 'world',
+      label: '🌍 世界觀與公會指引',
+      body:
+        '<strong>【蒸氣與綠意之都・艾瑟利亞】</strong><br>' +
+        '・這座世界仰賴地脈蒸氣與黃銅齒輪機關運轉。然而近期各地氣候出現異常劇變，野外魔物大量湧現，各座地下城最深處更出現了舊地圖上不存在的「第 8 層」房間。<br>' +
+        '・請先前往城鎮左下方的<strong>「📜 冒險者公會」</strong>找<strong>接待員・艾莉</strong>接取八章主線任務<strong>【探索地下城】</strong>（可獲豐厚經驗與賞金），準備出發時也可向公會詢問下一個目標地下城在出城後的哪個方位！' +
+        nextDirBox +
+        '<div style="margin-top:8px;"><button type="button" class="dg-btn" id="btnReplayFairyIntro" style="background:#263c52;border-color:#6cd4fa;color:#e8fbff;">🧚‍♀️ 重播露娜的新手世界觀導覽對話</button></div>'
+    },
     { id:'explore', label:'🗺️ 探索與寶箱', body:'・使用「左側虛擬搖桿」、「方向鍵/WASD」或「直接點擊地板」移動（點擊新位置可立刻轉向）。<br>・每層支線死胡同藏有寶箱：一般寶箱直接拿僅得少量金幣，<strong>答題升級才能獲得結晶碎片與飾品</strong>；藍寶石「高級封印寶箱」需答對難題開啟，<strong>必定獲得武器碎片</strong>！<br>・找到灰階「岩石樓梯」即可前往下一層（愈深層迷宮愈大愈複雜）。' },
     { id:'battle',  label:'⚔️ 戰鬥機制', body:
       '<strong>【傷害與防禦】</strong><br>' +
@@ -134,6 +163,13 @@ function openFairyHelpModal(topic = 'explore') {
     </div>
   `);
   $('mClose').onclick = closeModal;
+  if ($('btnReplayFairyIntro')) {
+    $('btnReplayFairyIntro').onclick = () => {
+      AudioSys.sfxClick();
+      closeModal();
+      if (typeof maybeTriggerFairyWorldIntro === 'function') maybeTriggerFairyWorldIntro(true);
+    };
+  }
   document.querySelectorAll('.fairy-q-btn').forEach(b => b.onclick = () => { AudioSys.sfxClick(); openFairyHelpModal(b.dataset.id); });
   $('fairySemSel').onchange = () => {
     G.quizSem = $('fairySemSel').value;
@@ -142,7 +178,7 @@ function openFairyHelpModal(topic = 'explore') {
   };
 }
 
-$('fairyWidget').onclick = () => { AudioSys.sfxClick(); openFairyHelpModal('explore'); };
+$('fairyWidget').onclick = () => { AudioSys.sfxClick(); openFairyHelpModal('world'); };
 
 // Top-Right 3x2 Collapsible Main Menu Dropdown Logic
 const closeMenu = () => {
@@ -223,9 +259,9 @@ $('btnStaminaQuiz').onclick = () => { AudioSys.sfxClick(); openStaminaQuizModal(
     const pct = Math.round((AudioSys.bgmVol || 0) * 100);
     if (slider) slider.value = String(pct);
     if (volLabel) volLabel.textContent = `${pct}%`;
-    if (btnSound) btnSound.textContent = (AudioSys.muted || (AudioSys.bgmMuted && AudioSys.muted)) ? '🔇' : (AudioSys.bgmMuted || pct === 0) ? '🔈' : '🔊';
-    if (btnBgm) btnBgm.textContent = AudioSys.bgmMuted ? '🎵 音樂：關' : '🎵 音樂：開';
-    if (btnAll) btnAll.textContent = AudioSys.muted ? '🔇 總音：關' : '🔊 總音：開';
+    if (btnSound) btnSound.innerHTML = (AudioSys.muted || (AudioSys.bgmMuted && AudioSys.muted)) ? pxIcon('sound_off') : (AudioSys.bgmMuted || pct === 0) ? pxIcon('sound_low') : pxIcon('sound_on');
+    if (btnBgm) btnBgm.textContent = AudioSys.bgmMuted ? '音樂：關' : '音樂：開';
+    if (btnAll) btnAll.textContent = AudioSys.muted ? '總音：關' : '總音：開';
   };
   if (btnSound && pop) {
     btnSound.onclick = (e) => {

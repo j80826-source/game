@@ -1298,7 +1298,7 @@ function buildHeroPaperDollConfig(gender, classId, wep, arm) {
 
 // [圖檔資源已抽離至 01_pixel_assets_data.js] FRLG_WEAPON_URIS (19,768 chars)
 // [圖檔資源已抽離至 01_pixel_assets_data.js] FRLG_ARMOR_URIS (32,612 chars)
-const FRLG_ARMOR_META = {"Adventurer_Common_ScoutVest": {"slot": "armor", "femaleDy": 0}, "Adventurer_Rare_RangerMantle": {"slot": "armor", "femaleDy": 0}, "Adventurer_SSR_RelicHunterArmor": {"slot": "armor", "femaleDy": 0}, "Cleric_Common_NoviceRobe": {"slot": "armor", "femaleDy": 0}, "Cleric_Rare_HolyVestment": {"slot": "armor", "femaleDy": 0}, "Cleric_SSR_SeraphArchbishopRobe": {"slot": "armor", "femaleDy": 0}, "Gunner_Rare_BrassBandolierCoat": {"slot": "armor", "femaleDy": 0}, "Gunner_SSR_RoyalSteamArmor": {"slot": "armor", "femaleDy": 0}, "Mage_Common_ApprenticeRobe": {"slot": "armor", "femaleDy": 0}, "Mage_Rare_ArcanePurpleRobe": {"slot": "armor", "femaleDy": 0}, "Mage_SSR_AstralArchmageRobe": {"slot": "armor", "femaleDy": 0}, "Rogue_Common_ShadowGarb": {"slot": "armor", "femaleDy": 0}, "Rogue_Rare_ChainShinobi": {"slot": "armor", "femaleDy": 0}, "Rogue_SSR_OniCrimsonGarb": {"slot": "armor", "femaleDy": 0}, "Universal_Rare_GaleCloak": {"slot": "cloak", "femaleDy": 1}, "Universal_SSR_MorningstarMantle": {"slot": "cloak", "femaleDy": 1}, "Warrior_Common_IronChainmail": {"slot": "armor", "femaleDy": 0}, "Warrior_Rare_SteelKnightPlate": {"slot": "armor", "femaleDy": 0}, "Warrior_SSR_DragonlordArmor": {"slot": "armor", "femaleDy": 0}};
+const FRLG_ARMOR_META = {"Adventurer_Common_ScoutVest": {"slot": "armor", "femaleDy": 0}, "Adventurer_Rare_RangerMantle": {"slot": "armor", "femaleDy": 0}, "Adventurer_SSR_RelicHunterArmor": {"slot": "armor", "femaleDy": 0}, "Cleric_Common_NoviceRobe": {"slot": "armor", "femaleDy": 0}, "Cleric_Rare_HolyVestment": {"slot": "armor", "femaleDy": 0}, "Cleric_SSR_SeraphArchbishopRobe": {"slot": "armor", "femaleDy": 0}, "Gunner_Rare_BrassBandolierCoat": {"slot": "armor", "femaleDy": 0}, "Gunner_SSR_RoyalSteamArmor": {"slot": "armor", "femaleDy": 0}, "Mage_Common_ApprenticeRobe": {"slot": "armor", "femaleDy": 0}, "Mage_Rare_ArcanePurpleRobe": {"slot": "armor", "femaleDy": 0}, "Mage_SSR_AstralArchmageRobe": {"slot": "armor", "femaleDy": 0}, "Rogue_Common_ShadowGarb": {"slot": "armor", "femaleDy": 0}, "Rogue_Rare_ChainShinobi": {"slot": "armor", "femaleDy": 0}, "Rogue_SSR_OniCrimsonGarb": {"slot": "armor", "femaleDy": 0}, "Universal_Rare_GaleCloak": {"slot": "cloak", "femaleDy": 1}, "Universal_SSR_MorningstarMantle": {"slot": "cloak", "femaleDy": 1}, "Warrior_Common_IronChainmail": {"slot": "armor", "femaleDy": 0}, "Warrior_Rare_SteelKnightPlate": {"slot": "armor", "femaleDy": 0}, "Warrior_SSR_DragonlordArmor": {"slot": "armor", "femaleDy": 0}, "Cal_Armor_GodslayerPlate": {"slot": "armor", "femaleDy": 0}, "Cal_Armor_ElderWardRobe": {"slot": "armor", "femaleDy": 0}};
 // [圖檔資源已抽離至 01_pixel_assets_data.js] FRLG_HEAD_MASK_URIS (2,163 chars)
 // [圖檔資源已抽離至 01_pixel_assets_data.js] FRLG_HAND_MASK_URIS (751 chars)
 const _frlgImgs = { ow: null, bm: null, bf: null, owByClass: {}, bmByClass: {}, bfByClass: {}, weapons: {}, armors: {}, headMasks: {}, handMasks: {} };
@@ -1372,6 +1372,10 @@ function pickFrlgWeaponKey(wep) {
   const rar = wep.rarity || '普通';
   const el = wep.element || '';
   const nm = wep.name || '';
+  if (/弑神裁決/.test(nm)) return 'Cal_Sword_Godslayer';
+  if (/深淵噬魂/.test(nm)) return 'Cal_Daggers_AbyssFang';
+  if (/古神破印/.test(nm)) return 'Cal_Staff_ElderSeal';
+  if (/虛空終焉/.test(nm)) return 'Cal_Gun_VoidTerminus';
   if (st === 'staff') {
     if (rar === '傳說' || /星界|銀河/.test(nm)) return 'SSR_01_Staff_AstralGalaxy';
     if (rar === '史詩' || el === 'fire' || /紅寶石|天界/.test(nm)) return 'W02_Staff_CelestialRuby';
@@ -1800,6 +1804,8 @@ function pickFrlgArmorKey(arm, classId = 'explorer') {
     if (nm.includes('遺跡獵人')) return 'Adventurer_SSR_RelicHunterArmor';
     if (nm.includes('熾天使')) return 'Cleric_SSR_SeraphArchbishopRobe';
     if (nm.includes('龍王')) return 'Warrior_SSR_DragonlordArmor';
+    if (nm.includes('暗夜弑神') || nm.includes('弑神戰甲')) return 'Cal_Armor_GodslayerPlate';
+    if (nm.includes('破印清明') || nm.includes('清明星袍')) return 'Cal_Armor_ElderWardRobe';
     const rar = arm.rarity || '普通';
     const tier = (rar === '傳說' || rar === '史詩') ? 'SSR' : (rar === '稀有' ? 'Rare' : 'Common');
     const st = arm.style || 'leather';
@@ -2500,7 +2506,7 @@ function drawCompanionBattleBackSprite(c, x, y, scale, compOrId, tick = 0) {
   const key = `${comp.id}_back45_${phase}`;
   if (!_compBt64Cache.has(key)) {
     const off = window.NDSCompanionEngine.createBattleCanvas(
-      { species: comp.species, element: comp.element, rarity: comp.rarityKey },
+      { species: comp.species, element: comp.element, rarity: comp.rarityKey, spriteKey: comp.spriteKey, isUr: comp.rarity === 'UR' },
       { pose: 'back_45', frameTick: phase * 12 }
     );
     _compBt64Cache.set(key, off);
@@ -2523,7 +2529,7 @@ function drawCompanionBattleBackSprite(c, x, y, scale, compOrId, tick = 0) {
   const key = `${comp.id}_back45_${phase}`;
   if (!_compBt64Cache.has(key)) {
     const off = window.NDSCompanionEngine.createBattleCanvas(
-      { species: comp.species, element: comp.element, rarity: comp.rarityKey },
+      { species: comp.species, element: comp.element, rarity: comp.rarityKey, spriteKey: comp.spriteKey, isUr: comp.rarity === 'UR' },
       { pose: 'back_45', frameTick: phase * 12 }
     );
     _compBt64Cache.set(key, off);

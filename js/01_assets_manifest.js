@@ -65,7 +65,11 @@ const FRLG_WEAPON_URIS = {
   "W17_Staff_ShadowCrystal": "./assets/hero/weapons/W17_Staff_ShadowCrystal.png",
   "W18_Gun_SteamRepeater": "./assets/hero/weapons/W18_Gun_SteamRepeater.png",
   "W19_Gun_AzureArcCannon": "./assets/hero/weapons/W19_Gun_AzureArcCannon.png",
-  "SSR_08_Gun_SolarCannon": "./assets/hero/weapons/SSR_08_Gun_SolarCannon.png"
+  "SSR_08_Gun_SolarCannon": "./assets/hero/weapons/SSR_08_Gun_SolarCannon.png",
+  "Cal_Sword_Godslayer": "./assets/hero/weapons/Cal_Sword_Godslayer.png",
+  "Cal_Daggers_AbyssFang": "./assets/hero/weapons/Cal_Daggers_AbyssFang.png",
+  "Cal_Staff_ElderSeal": "./assets/hero/weapons/Cal_Staff_ElderSeal.png",
+  "Cal_Gun_VoidTerminus": "./assets/hero/weapons/Cal_Gun_VoidTerminus.png"
 };
 
 const FRLG_ARMOR_URIS = {
@@ -87,7 +91,9 @@ const FRLG_ARMOR_URIS = {
   "Universal_SSR_MorningstarMantle": "./assets/hero/armors/Universal_SSR_MorningstarMantle.png",
   "Warrior_Common_IronChainmail": "./assets/hero/armors/Warrior_Common_IronChainmail.png",
   "Warrior_Rare_SteelKnightPlate": "./assets/hero/armors/Warrior_Rare_SteelKnightPlate.png",
-  "Warrior_SSR_DragonlordArmor": "./assets/hero/armors/Warrior_SSR_DragonlordArmor.png"
+  "Warrior_SSR_DragonlordArmor": "./assets/hero/armors/Warrior_SSR_DragonlordArmor.png",
+  "Cal_Armor_GodslayerPlate": "./assets/hero/armors/Cal_Armor_GodslayerPlate.png",
+  "Cal_Armor_ElderWardRobe": "./assets/hero/armors/Cal_Armor_ElderWardRobe.png"
 };
 
 const FRLG_HEAD_MASK_URIS = {

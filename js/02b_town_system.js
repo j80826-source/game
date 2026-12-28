@@ -88,6 +88,8 @@ const TOWN_NPCS = [
     greeting: '歡迎回到艾瑟利亞公會！這裡可以領取懸賞委託、招募隨從或免費休憩。',
     buildingId: 'guild',
     questIds: [
+      'mq_explore_1', 'mq_explore_2', 'mq_explore_3', 'mq_explore_4',
+      'mq_explore_5', 'mq_explore_6', 'mq_explore_7', 'mq_explore_8',
       'q_guild_quiz_1', 'q_guild_quiz_2', 'q_guild_minigame_1',
       'q_guild_chest_10', 'q_guild_chest_20', 'q_guild_chest_30'
     ]
@@ -313,8 +315,72 @@ const SIDE_QUESTS = {
     title: '寶藏獵人大師',
     desc: '在任意地下城累計開啟 30 個寶箱。',
     type: 'chest', target: 30, reward: { gold: 2000, exp: 5000 }
+  },
+  // === 公會八個主線任務【探索地下城】（漸進解鎖＋每次接取專屬對話＋大量經驗與金幣） ===
+  mq_explore_1: {
+    id: 'mq_explore_1', giver: 'npc_guild', isMain: true, chapter: 1, targetDungeonId: 1,
+    title: '【探索地下城・其一】翠綠試煉洞窟',
+    desc: '前往出城後「西南方」微風草原村郊，通關【#1 翠綠試煉洞窟】（擊敗最深層首領）。',
+    type: 'dungeon_clear', target: 1, reward: { gold: 600, exp: 350 }
+  },
+  mq_explore_2: {
+    id: 'mq_explore_2', giver: 'npc_guild', isMain: true, chapter: 2, targetDungeonId: 2,
+    title: '【探索地下城・其二】迷霧叢林遺跡',
+    desc: '前往出城後「正西方」迷霧沼澤林，通關【#2 迷霧叢林遺跡】調查底層異常結構。',
+    type: 'dungeon_clear', target: 1, reward: { gold: 1200, exp: 900 }
+  },
+  mq_explore_3: {
+    id: 'mq_explore_3', giver: 'npc_guild', isMain: true, chapter: 3, targetDungeonId: 3,
+    title: '【探索地下城・其三】珊瑚深海神殿',
+    desc: '前往出城後「西南方最南端海岸」陽光棕櫚海濱，通關【#3 珊瑚深海神殿】。',
+    type: 'dungeon_clear', target: 1, reward: { gold: 2200, exp: 2000 }
+  },
+  mq_explore_4: {
+    id: 'mq_explore_4', giver: 'npc_guild', isMain: true, chapter: 4, targetDungeonId: 4,
+    title: '【探索地下城・其四】熾熱流沙金字塔',
+    desc: '前往出城後「東南方沙漠」熾熱流沙沙漠，通關【#4 熾熱流沙金字塔】查明先遣隊線索。',
+    type: 'dungeon_clear', target: 1, reward: { gold: 3800, exp: 4200 }
+  },
+  mq_explore_5: {
+    id: 'mq_explore_5', giver: 'npc_guild', isMain: true, chapter: 5, targetDungeonId: 5,
+    title: '【探索地下城・其五】齒輪蒸氣工坊',
+    desc: '前往出城後「正東方」急流蒸氣溪谷，通關【#5 齒輪蒸氣工坊】平息失控機關。',
+    type: 'dungeon_clear', target: 1, reward: { gold: 6000, exp: 8500 }
+  },
+  mq_explore_6: {
+    id: 'mq_explore_6', giver: 'npc_guild', isMain: true, chapter: 6, targetDungeonId: 6,
+    title: '【探索地下城・其六】霜雪冰晶洞穴',
+    desc: '前往出城後「西北方雪山」霜雪山嶺，通關【#6 霜雪冰晶洞穴】追蹤地脈匯聚點。',
+    type: 'dungeon_clear', target: 1, reward: { gold: 9500, exp: 16000 }
+  },
+  mq_explore_7: {
+    id: 'mq_explore_7', giver: 'npc_guild', isMain: true, chapter: 7, targetDungeonId: 7,
+    title: '【探索地下城・其七】熔岩火山鍛爐',
+    desc: '前往出城後「北偏西方高地」熔岩火山脊，通關【#7 熔岩火山鍛爐】突破臨界防線。',
+    type: 'dungeon_clear', target: 1, reward: { gold: 15000, exp: 30000 }
+  },
+  mq_explore_8: {
+    id: 'mq_explore_8', giver: 'npc_guild', isMain: true, chapter: 8, targetDungeonId: 8,
+    title: '【探索地下城・其八】虛空終焉神殿',
+    desc: '前往出城後「東北方高台」虛空終焉高台，通關【#8 虛空終焉神殿】縫合世界主裂口。',
+    type: 'dungeon_clear', target: 1, reward: { gold: 25000, exp: 55000 }
   }
 };
+
+const MAIN_QUEST_IDS = [
+  'mq_explore_1', 'mq_explore_2', 'mq_explore_3', 'mq_explore_4',
+  'mq_explore_5', 'mq_explore_6', 'mq_explore_7', 'mq_explore_8'
+];
+
+function isMainQuestUnlocked(q) {
+  if (!q || !q.isMain) return true;
+  if (q.chapter <= 1) return true;
+  ensureQuestState();
+  const prevQId = `mq_explore_${q.chapter - 1}`;
+  if (G.quests.completed.includes(prevQId)) return true;
+  const cleared = (G && Array.isArray(G.clearedDungeons)) ? G.clearedDungeons : [];
+  return cleared.includes(q.chapter - 1);
+}
 
 /* ============================================================
    2. NPC 外部 PNG 圖片安全載入與快取
@@ -435,6 +501,9 @@ function enterTown(spawnOpts) {
   setMode('town');
   updateTownHud();
   if (typeof maybeTriggerEndingStory === 'function') maybeTriggerEndingStory();
+  setTimeout(() => {
+    if (typeof maybeTriggerFairyWorldIntro === 'function') maybeTriggerFairyWorldIntro(false);
+  }, 420);
 }
 
 function updateTownHud() {
@@ -462,6 +531,9 @@ function getNpcQuestMarker(npcId) {
     }
   }
   for (const qId of npc.questIds) {
+    const q = SIDE_QUESTS[qId];
+    if (!q) continue;
+    if (q.isMain && !isMainQuestUnlocked(q)) continue;
     if (G.quests.active[qId] === undefined && !G.quests.completed.includes(qId)) {
       return { symbol: '!', color: '#ffe066' };
     }
@@ -479,6 +551,9 @@ function updateQuestProgress(type, amount = 1, meta = null) {
   for (const [qId, prog] of Object.entries(G.quests.active)) {
     const q = SIDE_QUESTS[qId];
     if (!q || q.type !== type || prog >= q.target) continue;
+    if (q.type === 'dungeon_clear' && q.targetDungeonId) {
+      if (!meta || Number(meta.dungeonId) !== Number(q.targetDungeonId)) continue;
+    }
     // 若任務指定特定怪物種類（q.targetKind），則只累計相符的怪物
     if (q.targetKind) {
       if (!meta) continue;
@@ -491,7 +566,7 @@ function updateQuestProgress(type, amount = 1, meta = null) {
     G.quests.active[qId] = Math.min(q.target, prog + amount);
     changed = true;
     if (G.quests.active[qId] >= q.target && typeof showToast === 'function') {
-      showToast(`📜 支線任務達成：「${q.title}」！請回城鎮找 NPC 領獎`);
+      showToast(`📜 ${q.isMain ? '主線' : '支線'}任務達成：「${q.title}」！請回城鎮找 NPC 領獎`);
     }
   }
   if (changed && typeof persist === 'function') persist();
@@ -501,16 +576,40 @@ function acceptSideQuest(qId) {
   ensureQuestState();
   const q = SIDE_QUESTS[qId];
   if (!q || G.quests.active[qId] !== undefined || G.quests.completed.includes(qId)) return;
+  if (q.isMain && !isMainQuestUnlocked(q)) {
+    if (typeof AudioSys !== 'undefined') AudioSys.sfxWrong();
+    if (typeof showToast === 'function') showToast('🔒 請先完成前一階段的主線【探索地下城】委託！');
+    return;
+  }
   if (q.minLv && (G.level || 1) < q.minLv) {
     if (typeof AudioSys !== 'undefined') AudioSys.sfxWrong();
     if (typeof showToast === 'function') showToast(`🔒 等級不足！需要 Lv.${q.minLv} 才能接取「${q.title}」`);
     return;
   }
-  G.quests.active[qId] = 0;
+  const alreadyCleared = !!(q.type === 'dungeon_clear' && q.targetDungeonId && Array.isArray(G.clearedDungeons) && G.clearedDungeons.includes(q.targetDungeonId));
+  G.quests.active[qId] = alreadyCleared ? q.target : 0;
   if (typeof AudioSys !== 'undefined') AudioSys.sfxClick();
   if (typeof persist === 'function') persist();
-  if (typeof showToast === 'function') showToast(`📜 已接取支線任務：${SIDE_QUESTS[qId].title}`);
+  if (typeof showToast === 'function') {
+    showToast(alreadyCleared
+      ? `📜 已接取${q.isMain ? '主線' : '支線'}任務：${q.title}（已通關，可直接領獎！）`
+      : `📜 已接取${q.isMain ? '主線' : '支線'}任務：${q.title}`);
+  }
   updateTownHud();
+
+  // 主線任務【探索地下城】：每次接取觸發該章節專屬對話框劇情
+  if (q.isMain && q.targetDungeonId && window.STORY_DATA && window.STORY_DATA.mainQuestAccept && typeof openStoryDialogue === 'function') {
+    const pages = window.STORY_DATA.mainQuestAccept[q.targetDungeonId];
+    if (Array.isArray(pages) && pages.length) {
+      closeTownModal();
+      openStoryDialogue(pages, () => {
+        const guildNpc = TOWN_NPCS.find(n => n.id === 'npc_guild');
+        if (guildNpc && typeof MODE !== 'undefined' && MODE === 'town') openGuildModal(guildNpc);
+      });
+      return true;
+    }
+  }
+  return false;
 }
 
 function claimSideQuest(qId) {
@@ -870,21 +969,39 @@ function triggerTownInteract() {
   }
 }
 
-function exitTownToWorld() {
+function exitTownToWorld(skipGuide = false) {
   if (typeof AudioSys !== 'undefined') AudioSys.sfxClick();
   if (typeof closeTownModal === 'function') closeTownModal();
   if (typeof closeModal === 'function') closeModal();
+
+  // 當玩家準備出城出發探險時：若下一個目標地下城尚未聽過公會出發方位提醒，自動以對話框告知出城後的方向
+  if (!skipGuide && G && !G._isGuestPlaceholder && typeof getNextTargetDungeonInfo === 'function' && typeof openGuildDirectionDialogue === 'function' && typeof ensureStoryState === 'function') {
+    const nextInfo = getNextTargetDungeonInfo();
+    const st = ensureStoryState();
+    if (nextInfo && st.lastGuidedDepartureDgId !== nextInfo.dgId) {
+      st.lastGuidedDepartureDgId = nextInfo.dgId;
+      if (typeof persist === 'function') persist();
+      openGuildDirectionDialogue(() => exitTownToWorld(true), true);
+      return;
+    }
+  }
+
   if (typeof DG !== 'undefined' && DG && DG._isWorldBattle) DG = null;
   if (typeof BT !== 'undefined') BT = null;
-  if (typeof WM !== 'undefined' && WM) {
-    WM.player.x = WM_TOWN_POS.x;
-    WM.player.y = WM_TOWN_POS.y + 68;
-    WM.player.dir = 'down';
-    WM.target = null;
-    WM.nearbyInteract = null;
-    WM.encounterCooldown = 90;
-    if (typeof updateActiveSectors === 'function') updateActiveSectors();
-    if (typeof updateWorldCamera === 'function') updateWorldCamera(true);
+  if (typeof WM !== 'undefined') {
+    if (!WM && typeof initWorldMapState === 'function') initWorldMapState();
+    if (WM) {
+      WM.player.x = WM_TOWN_POS.x;
+      WM.player.y = WM_TOWN_POS.y + 72;
+      WM.player.dir = 'down';
+      WM.player.moving = false;
+      WM.target = null;
+      WM.nearbyInteract = null;
+      WM.encounterCooldown = 90;
+      if (G) G.worldPos = { x: Math.round(WM.player.x), y: Math.round(WM.player.y), v: 4 };
+      if (typeof updateActiveSectors === 'function') updateActiveSectors();
+      if (typeof updateWorldCamera === 'function') updateWorldCamera(true);
+    }
   }
   if (typeof setMode === 'function') setMode('world');
 }
@@ -1133,23 +1250,24 @@ function buyTownPotion(key, price, label = '', category = 'potions') {
   openPotionShopModal(TOWN_NPCS.find(n => n.id === 'npc_alchemist'), category);
 }
 
-// --- 支線任務列表渲染 ---
-function renderQuestRowsForNpc(npcId) {
+// --- 主線與支線任務列表渲染 ---
+function renderQuestRowsByIds(qIdList, npcId, isMainBoard = false) {
   ensureQuestState();
-  const npc = TOWN_NPCS.find(n => n.id === npcId);
-  if (!npc || !npc.questIds.length) return '';
-  return npc.questIds.map(qId => {
+  return qIdList.map(qId => {
     const q = SIDE_QUESTS[qId];
+    if (!q) return '';
     const done = G.quests.completed.includes(qId);
     const active = G.quests.active[qId] !== undefined;
     const prog = active ? G.quests.active[qId] : 0;
-    const lvLocked = !done && !active && !!q.minLv && ((G.level || 1) < q.minLv);
+    const mainLocked = q.isMain && !done && !active && !isMainQuestUnlocked(q);
+    const lvLocked = !done && !active && !mainLocked && !!q.minLv && ((G.level || 1) < q.minLv);
     let btnHtml = '';
     if (done) btnHtml = `<span style="font-size:11px;color:#7ef2c8;font-weight:700;">✅ 已完成</span>`;
-    else if (active && prog >= q.target) btnHtml = `<button type="button" class="dg-btn" style="background:#2a6e54;border-color:#7ef2c8;" onclick="claimSideQuest('${qId}');openTownNpcModal('${npcId}')">🎁 領取獎勵</button>`;
-    else if (active) btnHtml = `<span style="font-size:11px;color:#ffe066;">進度 ${prog}/${q.target}</span>`;
+    else if (active && prog >= q.target) btnHtml = `<button type="button" class="dg-btn" style="background:#2a6e54;border-color:#7ef2c8;" onclick="claimSideQuest('${qId}');openGuildOrNpcAfterQuest('${npcId}')">🎁 領取獎勵</button>`;
+    else if (active) btnHtml = `<span style="font-size:11px;color:#ffe066;font-weight:700;">調查中 (${prog}/${q.target})</span>`;
+    else if (mainLocked) btnHtml = `<button type="button" class="dg-btn" disabled style="opacity:0.6;">🔒 待解鎖</button>`;
     else if (lvLocked) btnHtml = `<button type="button" class="dg-btn" disabled style="opacity:0.65;">🔒 需 Lv.${q.minLv}</button>`;
-    else btnHtml = `<button type="button" class="dg-btn" onclick="acceptSideQuest('${qId}');openTownNpcModal('${npcId}')">📜 接取</button>`;
+    else btnHtml = `<button type="button" class="dg-btn" style="${isMainBoard ? 'background:#7a4f16;border-color:#ffe066;color:#fff7d6;' : ''}" onclick="if(!acceptSideQuest('${qId}')) openGuildOrNpcAfterQuest('${npcId}')">📜 接取${isMainBoard ? '主線' : ''}</button>`;
 
     const accRewardHtml = q.reward.accessory ? (() => {
       const a = q.reward.accessory;
@@ -1158,17 +1276,34 @@ function renderQuestRowsForNpc(npcId) {
       return `<div style="font-size:10px;color:${rCol};margin-top:2px;">💍 報酬飾品：<strong>${a.name}（${a.rarity}）</strong>｜${affTxt}</div>`;
     })() : '';
 
+    const highlightMain = isMainBoard && !done && !mainLocked;
     return `
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px;background:rgba(255,255,255,0.05);border:1px solid #78552a;border-radius:8px;margin-bottom:6px;opacity:${lvLocked ? 0.65 : 1};">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px;background:${highlightMain ? 'rgba(218,165,55,0.14)' : 'rgba(255,255,255,0.05)'};border:1px solid ${highlightMain ? '#e5b24c' : '#78552a'};border-radius:8px;margin-bottom:6px;opacity:${(lvLocked || mainLocked) ? 0.6 : 1};">
         <div>
-          <strong style="color:#ffe699;">${q.title}</strong>${q.minLv ? ` <span class="badge" style="font-size:9.5px;margin-left:4px;">需 Lv.${q.minLv}</span>` : ''}
-          <div style="font-size:11px;color:#cbbba0;">${q.desc}</div>
+          <strong style="color:${isMainBoard ? '#ffe066' : '#ffe699'};">${q.title}</strong>${q.minLv ? ` <span class="badge" style="font-size:9.5px;margin-left:4px;">需 Lv.${q.minLv}</span>` : ''}
+          <div style="font-size:11px;color:#cbbba0;">${mainLocked ? '完成前一階段【探索地下城】主線委託後開放接取。' : q.desc}</div>
           <div style="font-size:10px;color:#a8e6cf;">獎勵：💰 ${q.reward.gold} 金幣、✨ ${q.reward.exp} EXP</div>
           ${accRewardHtml}
         </div>
         <div style="flex-shrink:0;">${btnHtml}</div>
       </div>`;
   }).join('');
+}
+
+function openGuildOrNpcAfterQuest(npcId) {
+  const npc = TOWN_NPCS.find(n => n.id === npcId);
+  if (!npc) return;
+  if (npc.buildingId === 'guild') return openGuildModal(npc);
+  if (npc.buildingId === 'blacksmith') return openBlacksmithModal(npc);
+  return openTownNpcModal(npcId);
+}
+
+function renderQuestRowsForNpc(npcId) {
+  ensureQuestState();
+  const npc = TOWN_NPCS.find(n => n.id === npcId);
+  if (!npc || !npc.questIds.length) return '';
+  const sideIds = npc.questIds.filter(id => !(SIDE_QUESTS[id] && SIDE_QUESTS[id].isMain));
+  return renderQuestRowsByIds(sideIds, npcId, false);
 }
 
 // --- 蒸氣打鐵舖 ---
@@ -1179,13 +1314,15 @@ function openBlacksmithModal(npc) {
   const shopBtns = (typeof openBlacksmithShopModal === 'function') ? `
     <button type="button" class="dg-btn" style="background:#6b1d22;border-color:#d47a5e;" onclick="closeTownModal();openBlacksmithShopModal('weapons')">⚔️ 武器購買／抽卡</button>
     <button type="button" class="dg-btn" style="background:#19345c;border-color:#6b9bd2;" onclick="closeTownModal();openBlacksmithShopModal('armors')">🛡️ 防具購買</button>
+    <button type="button" class="dg-btn" style="background:#3e1b4f;border-color:#e879f9;color:#f5d0fe;" onclick="closeTownModal();openBlacksmithShopModal('calamity')">☠️ 殺手限定鍛造</button>
     <button type="button" class="dg-btn" style="background:#5c4318;border-color:#ffd885;color:#fff4cc;" onclick="closeTownModal();openBlacksmithShopModal('sell')">💰 裝備售出</button>` : '';
 
   const maxForgeLv = (typeof MAX_FORGE_LV !== 'undefined') ? MAX_FORGE_LV : 5;
   const isWepMaxed = wep && (wep.upgLv || 0) >= maxForgeLv;
+  const coreCnt = (typeof getKillerCoreCount === 'function') ? getKillerCoreCount() : ((G.items && G.items.killerCore) || 0);
 
   showTownModal(`
-    ${renderNpcHeader(npc, `<br>目前金幣：<strong>💰 ${G.gold || 0}</strong>`)}
+    ${renderNpcHeader(npc, `<br>目前金幣：<strong>💰 ${G.gold || 0}</strong>｜暗夜魔核：<strong style="color:#e879f9;">☠️ ${coreCnt}</strong>`)}
     <div style="padding:10px;background:rgba(180,80,40,0.18);border:1px solid #b86a35;border-radius:8px;margin-bottom:10px;">
       <div style="margin-bottom:6px;">
         <strong>⚒️ 強化當前武器：</strong>${wep ? `${wep.name} (+${wep.upgLv || 0}/${maxForgeLv})｜ATK ${wep.atk}` : '未裝備武器'}
@@ -1240,6 +1377,8 @@ function openGuildModal(npc) {
     ${renderNpcHeader(npc)}
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
       <button type="button" class="dg-btn" style="background:#2a6e54;border-color:#7ef2c8;" onclick="townGuildRest()">🛏️ 公會免費休憩（回滿 HP/MP）</button>
+      <button type="button" class="dg-btn" style="background:#7a4f16;border-color:#ffe066;color:#fff7d6;" onclick="closeTownModal();if(typeof openGuildDirectionDialogue==='function')openGuildDirectionDialogue(()=>exitTownToWorld(true),false)">🧭 出發探險（詢問目標方向並出城）</button>
+      <button type="button" class="dg-btn" style="background:#4a3518;border-color:#e5b24c;color:#ffe6a3;" onclick="closeTownModal();if(typeof openGuildDirectionDialogue==='function')openGuildDirectionDialogue(()=>openGuildModal(TOWN_NPCS.find(n=>n.id==='npc_guild')),false)">💬 詢問下個地下城方位</button>
       ${compBtn}
       ${typeof openHomesteadGuildModal === 'function' ? `<button type="button" class="dg-btn" style="background:#6e4e18;border-color:#ffd885;color:#fff6d6;" onclick="openHomesteadGuildModal('furniture')">🏡 家園裝飾兌換／圖鑑</button>` : ''}
       ${typeof openStoryCodexModal === 'function' ? `<button type="button" class="dg-btn" style="background:#3a284f;border-color:#c8a2f0;color:#f3e6ff;" onclick="openStoryCodexModal()">📖 觀測檔案簿</button>` : ''}
@@ -1254,7 +1393,9 @@ function openGuildModal(npc) {
         ${charBtn}
       </div>
     </div>
-    <h4 style="margin:6px 0;color:#ffd885;">📋 公會支線任務板</h4>
+    <h4 style="margin:6px 0;color:#ffe066;">🧭 公會主線任務【探索地下城】（共 8 章）</h4>
+    ${renderQuestRowsByIds(MAIN_QUEST_IDS, 'npc_guild', true)}
+    <h4 style="margin:10px 0 6px;color:#ffd885;">📋 公會支線任務板</h4>
     ${renderQuestRowsForNpc('npc_guild')}
   `);
 }

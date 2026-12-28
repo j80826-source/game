@@ -84,6 +84,18 @@
     'demon:light':  '08_demon_yellow_frlg_overworld_4dir.png',
     // 第九批：元素精靈系列
     'spirit:water': '09_elemental_cyan_frlg_overworld_4dir.png',
+
+    // 第十批：十連滿分限定 UR 隨從 4 向地圖跟隨圖
+    'ur_01_fire_phoenix':    'ur_01_fire_phoenix_overworld_4dir.png',
+    'ur_02_fire_dragon':     'ur_02_fire_dragon_overworld_4dir.png',
+    'ur_03_water_leviathan': 'ur_03_water_leviathan_overworld_4dir.png',
+    'ur_04_water_whale':     'ur_04_water_whale_overworld_4dir.png',
+    'ur_05_grass_deer':      'ur_05_grass_deer_overworld_4dir.png',
+    'ur_06_grass_treant':    'ur_06_grass_treant_overworld_4dir.png',
+    'ur_07_light_seraph':    'ur_07_light_seraph_overworld_4dir.png',
+    'ur_08_light_griffin':   'ur_08_light_griffin_overworld_4dir.png',
+    'ur_09_dark_observer':   'ur_09_dark_observer_overworld_4dir.png',
+    'ur_10_dark_reaper':     'ur_10_dark_reaper_overworld_4dir.png',
     //'spirit:fire':  '09_elemental_red_frlg_overworld_4dir.png',
     //'spirit:grass': '09_elemental_green_frlg_overworld_4dir.png',
     //'spirit:light': '09_elemental_yellow_frlg_overworld_4dir.png',
@@ -133,13 +145,19 @@
   }
 
   function normalizeRarity(rar) {
+    if (rar === 'UR' || rar === 'ur') return 'ur';
     if (rar === 'SSR' || rar === 'ssr') return 'ssr';
     if (rar === 'R' || rar === 'rare') return 'rare';
     return 'common';
   }
 
-  function resolveCustomEntry(species, element) {
+  function resolveCustomEntry(species, element, spriteKey, isUr) {
     if (!customManifestReady || !customByKey) return null;
+    if (spriteKey && customByKey[spriteKey]) {
+      return { key: spriteKey, entry: customByKey[spriteKey] };
+    }
+    // UR 專屬隨從尚未放入自訂 PNG 前，絕不借用一般種族圖檔，改退回 UR 專屬光環程序像素
+    if (isUr) return null;
     const primaryKey = `${species}:${element}`;
     if (customByKey[primaryKey]) {
       return { key: primaryKey, entry: customByKey[primaryKey] };
@@ -153,7 +171,12 @@
     return null;
   }
 
-  function resolveOverworld4DirKey(species, element) {
+  function resolveOverworld4DirKey(species, element, spriteKey, isUr) {
+    if (spriteKey) {
+      const sk = String(spriteKey).toLowerCase();
+      if (OVERWORLD_4DIR_MAP[sk]) return sk;
+    }
+    if (isUr) return null;
     const sp = (species || '').toLowerCase();
     const el = (element || '').toLowerCase();
     const primary = `${sp}:${el}`;
@@ -167,7 +190,8 @@
 
   function getOverworld4DirInfo(cfg) {
     if (!cfg || CONFIG.mode !== 'custom') return null;
-    const key = resolveOverworld4DirKey(cfg.species, cfg.element);
+    const isUr = !!(cfg.isUr || cfg.rarity === 'UR' || cfg.rarityKey === 'ur');
+    const key = resolveOverworld4DirKey(cfg.species, cfg.element, cfg.spriteKey, isUr);
     if (!key) return null;
     const file = OVERWORLD_4DIR_MAP[key];
     if (!file) return null;
@@ -183,9 +207,10 @@
     const sp = (cfg && cfg.species) || 'slime';
     const el = (cfg && cfg.element) || 'fire';
     const rar = normalizeRarity(cfg && (cfg.rarityKey || cfg.rarity));
+    const isUr = !!(cfg && (cfg.isUr || cfg.rarity === 'UR' || cfg.rarityKey === 'ur' || rar === 'ur'));
 
     if (CONFIG.mode === 'custom') {
-      const hit = resolveCustomEntry(sp, el);
+      const hit = resolveCustomEntry(sp, el, cfg && cfg.spriteKey, isUr);
       if (!hit) return null;
       const want = pose === 'front' ? 'front' : 'back';
       const file = hit.entry[want] || hit.entry.front || hit.entry.back;
@@ -204,9 +229,10 @@
     const sp = (cfg && cfg.species) || 'slime';
     const el = (cfg && cfg.element) || 'fire';
     const rar = normalizeRarity(cfg && (cfg.rarityKey || cfg.rarity));
+    const isUr = !!(cfg && (cfg.isUr || cfg.rarity === 'UR' || cfg.rarityKey === 'ur' || rar === 'ur'));
 
     if (CONFIG.mode === 'custom') {
-      const hit = resolveCustomEntry(sp, el);
+      const hit = resolveCustomEntry(sp, el, cfg && cfg.spriteKey, isUr);
       if (!hit) return null;
       // 優先使用單張正面圖，避免地圖讀到多格 walk 圖表造成破圖
       const file = hit.entry.front || hit.entry.back;
@@ -220,7 +246,7 @@
     };
   }
 
-  // ⭐ 核心函式：移除 COMPANION_POOL 內所有沒有圖檔的隨從，並同步清理玩家存檔
+  // ⭐ 核心函式：移除 COMPANION_POOL 內所有沒有圖檔的隨從（保留 UR 限定隨從），並同步清理玩家存檔
   function pruneMissingFromPool() {
     if (!CONFIG.pruneMissingCompanions || CONFIG.mode !== 'custom' || !customManifestReady) return;
     const pool = typeof COMPANION_POOL !== 'undefined' ? COMPANION_POOL : window.COMPANION_POOL;
@@ -229,6 +255,10 @@
     const kept = [];
     removedCompanions = [];
     for (const c of pool) {
+      if (c && (c.isUr || c.rarity === 'UR' || c.rarityKey === 'ur')) {
+        kept.push(c);
+        continue;
+      }
       const bi = getBattleInfo(c, 'back_45');
       if (bi && bi.url) {
         kept.push(c);
@@ -238,9 +268,13 @@
     }
 
     pool.length = 0;
+    let normalSeq = 0;
     kept.forEach((c, idx) => {
       c.index = idx + 1;
-      c.code = '#' + String(idx + 1).padStart(2, '0');
+      if (!(c.isUr || c.rarity === 'UR')) {
+        normalSeq++;
+        c.code = '#' + String(normalSeq).padStart(2, '0');
+      }
       pool.push(c);
     });
 
