@@ -244,12 +244,20 @@ function drawEliteAura(c, cx, cy, rx, ry, tick = 0) {
 
 function startBattle(enemyEntity) {
   const hasExplicitLv = enemyEntity && typeof enemyEntity.lv === 'number' && !isNaN(enemyEntity.lv) && enemyEntity.lv > 0;
-  const baseLv = hasExplicitLv
+  let baseLv = hasExplicitLv
     ? Math.max(1, Math.min(100, Math.round(enemyEntity.lv)))
     : Math.max(1, DG.dungeon.minLv + (DG.floor - 1));
   const isBig = enemyEntity.isBigBoss;
   const isMid = enemyEntity.isMidBoss;
   const isCalamity = !!enemyEntity.isCalamity && !isBig && !isMid;
+  // 已通關地下城：開戰前再校驗一次，若玩家在該層升級導致殺手低於玩家超過 5 等，上修為剛好低玩家 5 等
+  if (isCalamity && DG && DG.dungeon && G && Array.isArray(G.clearedDungeons) && G.clearedDungeons.includes(DG.dungeon.id)) {
+    const minClearedCalLv = Math.max(1, Math.min(100, (G.level || 1) - 5));
+    if (baseLv < minClearedCalLv) {
+      baseLv = minClearedCalLv;
+      enemyEntity.lv = baseLv;
+    }
+  }
   const isLeader = !!enemyEntity.isLeader;
   const isElite = !!enemyEntity.isElite && !isBig && !isMid && !isCalamity;
   const hpMult = isBig ? 5.2 : isMid ? 3.1 : isCalamity ? 3.6 : isLeader ? 1.55 : 1.25;

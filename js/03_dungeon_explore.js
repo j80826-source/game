@@ -132,7 +132,13 @@ function spawnKillerMonsterOnFloor(nearPlayer = false) {
 
   const spot = candidates[Math.floor(Math.random() * candidates.length)];
   const floorLv = Math.max(1, DG.dungeon.minLv + (DG.floor - 1));
-  const calLv = Math.min(100, floorLv + 5 + Math.floor(Math.random() * 6)); // 高出當層 5~10 等
+  let calLv = Math.min(100, floorLv + 5 + Math.floor(Math.random() * 6)); // 高出當層 5~10 等
+  // 已通關地下城：若殺手怪物低於玩家超過 5 等，自動上修為剛好低玩家 5 等
+  const isClearedDg = !!(G && Array.isArray(G.clearedDungeons) && G.clearedDungeons.includes(DG.dungeon.id));
+  if (isClearedDg && G && typeof G.level === 'number') {
+    const floorCap = Math.max(1, Math.min(100, G.level - 5));
+    if (calLv < floorCap) calLv = floorCap;
+  }
   const killer = {
     id: 'killer_' + Date.now() + '_' + Math.floor(Math.random() * 999),
     kind: 'calamity',

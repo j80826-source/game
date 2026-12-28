@@ -73,14 +73,14 @@ const AudioSys = {
         return;
       }
       const track = this._pendingBgm || this.currentBgm;
-      this._pendingBgm = null;
       if (track && !this.muted && !this.bgmMuted) {
+        this._pendingBgm = null;
         const el = this._bgmTracks[track];
         if (el) {
           if (el.paused) {
             el.volume = this.bgmVol * this._proximityDuck;
             this._extAudio = el;
-            el.play().catch(() => {});
+            el.play().catch(() => { this._pendingBgm = track; });
           }
         } else {
           this.playBgm(track);
@@ -261,15 +261,23 @@ const AudioSys = {
     this._proximityDuck = 1.0;
     const isFieldResume = _BGM_RESUME_TRACKS.has(trackName);
     if (!forceRestart && this.currentBgm === trackName) {
-      const curEl = this._bgmTracks[trackName];
-      if (curEl && !this.muted && !this.bgmMuted && curEl.paused) {
-        curEl.volume = this.bgmVol;
-        this._extAudio = curEl;
-        curEl.play().catch(() => { this._pendingBgm = trackName; });
-      } else if (curEl) {
-        curEl.volume = this.bgmVol;
+      if (this.muted || this.bgmMuted) {
+        this._pendingBgm = trackName;
+        return;
       }
-      return;
+      const curEl = this._bgmTracks[trackName];
+      if (curEl) {
+        curEl.volume = this.bgmVol * this._proximityDuck;
+        this._extAudio = curEl;
+        if (curEl.paused) {
+          curEl.play().catch(() => { this._pendingBgm = trackName; });
+        }
+        return;
+      }
+      if (this._bgmFallbackTimer && !BGM_EXTERNAL_FILES[trackName]) {
+        return;
+      }
+      // curEl 尚未建立（例如剛登入時預設靜音跳過了音軌建立）→ 繼續往下建立並播放！
     }
     // 切換曲目前：場地音樂只 pause() 保留進度；戰鬥音樂可重設回開頭
     if (this.currentBgm && this.currentBgm !== trackName) {
@@ -330,9 +338,12 @@ const AudioSys = {
       this.pauseBgm();
       this.stopKillerDread();
     } else if (typeof BT !== 'undefined' && BT && BT.calamity && BT.calamity.active) {
+      this.init();
       this.startKillerDread();
-    } else if (this.currentBgm) {
-      this.playBgm(this.currentBgm, false);
+    } else {
+      this.init();
+      const target = this.currentBgm || this._pendingBgm || (typeof MODE !== 'undefined' && MODE === 'dungeon' ? 'dungeon' : 'town');
+      if (target) this.playBgm(target, false);
     }
     return this.bgmMuted;
   },
@@ -342,8 +353,13 @@ const AudioSys = {
       this.pauseBgm();
       this.stopKillerDread();
     } else if (!this.bgmMuted) {
-      if (typeof BT !== 'undefined' && BT && BT.calamity && BT.calamity.active) this.startKillerDread();
-      else if (this.currentBgm) this.playBgm(this.currentBgm, false);
+      this.init();
+      if (typeof BT !== 'undefined' && BT && BT.calamity && BT.calamity.active) {
+        this.startKillerDread();
+      } else {
+        const target = this.currentBgm || this._pendingBgm || (typeof MODE !== 'undefined' && MODE === 'dungeon' ? 'dungeon' : 'town');
+        if (target) this.playBgm(target, false);
+      }
     }
   },
   tone(freq, dur = 0.1, type = 'square', vol = 0.08, delay = 0) {
