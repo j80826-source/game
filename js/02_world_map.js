@@ -2463,30 +2463,8 @@ function openDungeonEntryModal(d) {
 }
 
 /* ============================================================
-   13. 安全出城與手機觸控即時綁定
+   13. 手機觸控即時綁定（exitTownToWorld 已統一由 02b_town_system.js 維護）
    ============================================================ */
-function exitTownToWorld() {
-  if (typeof AudioSys !== 'undefined') AudioSys.sfxClick();
-  if (typeof closeTownModal === 'function') closeTownModal();
-  if (typeof closeModal === 'function') closeModal();
-  if (typeof DG !== 'undefined' && DG && DG._isWorldBattle) DG = null;
-  if (typeof BT !== 'undefined') BT = null;
-
-  if (!WM) initWorldMapState();
-  WM.player.x = WM_TOWN_POS.x;
-  WM.player.y = WM_TOWN_POS.y + 72;
-  WM.player.dir = 'down';
-  WM.player.moving = false;
-  WM.target = null;
-  WM.nearbyInteract = null;
-  WM.encounterCooldown = 90;
-
-  if (G) G.worldPos = { x: Math.round(WM.player.x), y: Math.round(WM.player.y), v: 4 };
-  updateActiveSectors();
-  updateWorldCamera(true);
-  if (typeof setMode === 'function') setMode('world');
-}
-
 window.addEventListener('DOMContentLoaded', () => {
   const btnInt = $('btnWmInteract');
   if (btnInt) {
@@ -2508,14 +2486,6 @@ window.addEventListener('DOMContentLoaded', () => {
       if (e) e.stopPropagation();
       AudioSys.sfxClick();
       openQuickTravelModal();
-    };
-  }
-
-  const btnExit = $('btnExitTown');
-  if (btnExit) {
-    btnExit.onclick = (e) => {
-      if (e) e.stopPropagation();
-      exitTownToWorld();
     };
   }
 });

@@ -171,6 +171,40 @@ window.STORY_DATA = {
     }
   ],
 
+  // 導航妖精（露娜）第一次進入戰鬥的畫面功能導覽（含聚光燈高亮）
+  battleTutorial: [
+    {
+      target: null,
+      role: '新手戰鬥教學 1/6',
+      text: '第一次進入戰鬥別緊張！我是導航妖精「露娜」～在開打前，讓我花幾秒鐘帶你認識戰鬥畫面上的每個功能吧！（隨時可按右上角「跳過」）'
+    },
+    {
+      target: '#btPlayerCard',
+      role: '我方狀態與隨從欄 2/6',
+      text: '左上角顯示你的「HP（生命）」與「MP（魔力）」、目前生效的強化／異常狀態，以及出戰的「隨從夥伴」。記得隨時注意血量，別讓 HP 歸零囉！'
+    },
+    {
+      target: '#btEnemyCard',
+      role: '敵方情報與弱點 3/6',
+      text: '右上角是敵人的等級、類型徽章與「屬性弱點／抗性」。打中弱點不但傷害更高、有機會震懾敵人，還能觸發綠色的「Chance 追擊機會」（答題直接擊殺一般怪，或重創 Boss）！Boss 還有黃銅「Break 護盾」，擊破可讓牠無法行動。'
+    },
+    {
+      target: '#battleLogPanel',
+      role: '戰鬥過程紀錄 4/6',
+      text: '這裡會即時記下每一回合的傷害、治療、弱點提示、異常狀態與敵人動向。如果不小心看漏了剛才發生什麼事，往這裡回顧就對了！'
+    },
+    {
+      target: '#battleCmdPanel',
+      role: '戰鬥指令操作區 5/6',
+      text: '下方就是你出招的地方！「攻擊」會用武器發動攻擊；「技能」消耗 MP 施放屬性招式打弱點；「道具」分為「回復類」與「攻擊類（口袋魔法）」兩層選單；「逃跑」可在非 Boss 戰中撤退（遇到危險的殺手怪物也記得快逃吧！）。'
+    },
+    {
+      target: null,
+      role: '準備開戰 6/6',
+      text: '都記住了嗎？接下來就靠你的智慧與勇氣贏得勝利吧！之後隨時點右上角的露娜，都能再次查看或重播這段教學喔♪'
+    }
+  ],
+
   // 八大地下城出城鎮（南門）後的實際方位與路線指引（嚴格對齊 02_world_map.js WM_SECTORS_DEF）
   dungeonDirections: {
     1: {
@@ -296,9 +330,9 @@ window.STORY_DATA = {
    進度狀態存取
    ============================================================ */
 function ensureStoryState() {
-  if (!G) return { seenF1: [], seenF8: [], seenEnding: false, pendingEnding: false, enteredD7: false, seenFairyIntro: false, lastGuidedDepartureDgId: 0 };
+  if (!G) return { seenF1: [], seenF8: [], seenEnding: false, pendingEnding: false, enteredD7: false, seenFairyIntro: false, seenBattleIntro: false, lastGuidedDepartureDgId: 0 };
   if (!G.story || typeof G.story !== 'object') {
-    G.story = { seenF1: [], seenF8: [], seenEnding: false, pendingEnding: false, enteredD7: false, seenFairyIntro: false, lastGuidedDepartureDgId: 0 };
+    G.story = { seenF1: [], seenF8: [], seenEnding: false, pendingEnding: false, enteredD7: false, seenFairyIntro: false, seenBattleIntro: false, lastGuidedDepartureDgId: 0 };
   }
   if (!Array.isArray(G.story.seenF1)) G.story.seenF1 = [];
   if (!Array.isArray(G.story.seenF8)) G.story.seenF8 = [];
@@ -306,6 +340,7 @@ function ensureStoryState() {
   G.story.pendingEnding = !!G.story.pendingEnding;
   G.story.enteredD7 = !!G.story.enteredD7;
   G.story.seenFairyIntro = !!G.story.seenFairyIntro;
+  G.story.seenBattleIntro = !!G.story.seenBattleIntro;
   G.story.lastGuidedDepartureDgId = Number(G.story.lastGuidedDepartureDgId || 0);
   return G.story;
 }
@@ -727,4 +762,139 @@ function openGuildDirectionDialogue(onDone = null, isDepartureGate = false) {
       text: `${prefix}${info.routeText}${questRemind}`
     }
   ], onDone);
+}
+
+// --- 導航妖精（露娜）首次進入戰鬥的聚光燈畫面教學 ---
+function maybeTriggerBattleTutorial(force = false, onDone = null) {
+  if (!G || G._isGuestPlaceholder || !G.account || !G.account.username) return false;
+  const st = ensureStoryState();
+  if (!force && st.seenBattleIntro) return false;
+  const steps = (window.STORY_DATA && window.STORY_DATA.battleTutorial) || [];
+  if (!steps.length) return false;
+  const existing = document.getElementById('btTutOverlay');
+  if (existing) existing.remove();
+
+  st.seenBattleIntro = true;
+  if (typeof persist === 'function') persist();
+
+  let idx = 0;
+  const overlay = document.createElement('div');
+  overlay.id = 'btTutOverlay';
+  overlay.style.cssText = 'position:fixed;inset:0;z-index:9600;pointer-events:auto;';
+
+  const spot = document.createElement('div');
+  spot.id = 'btTutSpot';
+  spot.style.cssText = 'position:fixed;pointer-events:none;border:3px solid #f0cf86;box-shadow:0 0 0 9999px rgba(8,6,5,0.68),0 0 18px rgba(240,207,134,0.65);transition:all 0.22s ease;display:none;';
+
+  const card = document.createElement('div');
+  card.id = 'btTutCard';
+  card.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);width:min(540px,92vw);background:linear-gradient(180deg,#2c2620 0%,#171411 100%);border:2px solid #c9993f;box-shadow:0 8px 28px rgba(0,0,0,0.72),inset 0 0 0 2px #0e0c0a;padding:12px 14px;color:#f2e8d5;font-family:"Noto Sans TC","Microsoft JhengHei",sans-serif;';
+
+  const dimFull = document.createElement('div');
+  dimFull.id = 'btTutDim';
+  dimFull.style.cssText = 'position:fixed;inset:0;background:rgba(8,6,5,0.68);pointer-events:none;';
+
+  overlay.appendChild(dimFull);
+  overlay.appendChild(spot);
+  overlay.appendChild(card);
+  document.body.appendChild(overlay);
+
+  const finish = () => {
+    window.removeEventListener('resize', renderStep);
+    window.removeEventListener('keydown', onKey);
+    overlay.remove();
+    if (typeof onDone === 'function') onDone();
+  };
+
+  const onKey = (e) => {
+    if (e.code === 'Space' || e.code === 'Enter') {
+      e.preventDefault();
+      e.stopPropagation();
+      nextStep();
+    } else if (e.code === 'Escape') {
+      e.preventDefault();
+      finish();
+    }
+  };
+
+  const nextStep = () => {
+    if (typeof AudioSys !== 'undefined' && AudioSys.sfxClick) AudioSys.sfxClick();
+    idx++;
+    if (idx >= steps.length) finish();
+    else renderStep();
+  };
+
+  function renderStep() {
+    const s = steps[idx];
+    const el = s.target ? document.querySelector(s.target) : null;
+    const rect = el ? el.getBoundingClientRect() : null;
+    const hasRect = rect && rect.width > 8 && rect.height > 8;
+    const vw = window.innerWidth, vh = window.innerHeight;
+
+    if (hasRect) {
+      const pad = 6;
+      const sx = Math.max(2, rect.left - pad);
+      const sy = Math.max(2, rect.top - pad);
+      const sw = Math.min(vw - sx - 2, rect.width + pad * 2);
+      const sh = Math.min(vh - sy - 2, rect.height + pad * 2);
+      dimFull.style.display = 'none';
+      spot.style.display = 'block';
+      spot.style.left = `${sx}px`;
+      spot.style.top = `${sy}px`;
+      spot.style.width = `${sw}px`;
+      spot.style.height = `${sh}px`;
+      // 把對話框放在不會遮住高亮區域的那一側
+      const midY = sy + sh / 2;
+      if (midY < vh * 0.5) {
+        card.style.top = '';
+        card.style.bottom = `${Math.max(14, Math.min(vh - 200, vh - (sy + sh) > 210 ? 18 : 14))}px`;
+      } else {
+        card.style.bottom = '';
+        card.style.top = `${Math.max(14, sy > 190 ? 18 : 14)}px`;
+      }
+    } else {
+      dimFull.style.display = 'block';
+      spot.style.display = 'none';
+      card.style.bottom = '18px';
+      card.style.top = '';
+    }
+
+    const isLast = idx === steps.length - 1;
+    card.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
+        <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+          <canvas id="btTutFairyCvs" width="64" height="64" style="width:40px;height:40px;display:inline-block;background:#16283a;border:2px solid #6cd4fa;flex-shrink:0;filter:drop-shadow(0 0 4px rgba(124,192,255,0.65));"></canvas>
+          <div style="min-width:0;">
+            <div style="font-weight:800;color:#ffe6a3;font-size:13.5px;font-family:'Noto Serif TC','Noto Sans TC',serif;">導航妖精・露娜</div>
+            <div style="font-size:11px;color:#82d0f5;">${s.role}</div>
+          </div>
+        </div>
+        <button type="button" id="btTutSkip" class="btn" style="padding:4px 10px;font-size:11.5px;flex-shrink:0;">跳過教學</button>
+      </div>
+      <div style="font-size:13px;line-height:1.65;color:#f4ecdc;margin-bottom:10px;">${s.text}</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+        <div style="display:flex;gap:4px;">
+          ${steps.map((_, i) => `<span style="width:${i === idx ? 16 : 6}px;height:6px;background:${i === idx ? '#f0cf86' : (i < idx ? '#8a6528' : '#3d3328')};display:inline-block;"></span>`).join('')}
+        </div>
+        <button type="button" id="btTutNext" class="btn btn-primary" style="padding:6px 16px;font-size:13px;font-weight:700;">${isLast ? '開始戰鬥！' : '下一步 ▶'}</button>
+      </div>
+    `;
+    const skipBtn = document.getElementById('btTutSkip');
+    const nextBtn = document.getElementById('btTutNext');
+    const fCvs = document.getElementById('btTutFairyCvs');
+    const srcFairy = document.getElementById('fairyCanvas');
+    if (fCvs && fCvs.getContext && srcFairy) {
+      if (typeof drawGuideFairy === 'function') drawGuideFairy(typeof animTick === 'number' ? animTick : 0);
+      const fCtx = fCvs.getContext('2d');
+      fCtx.clearRect(0, 0, 64, 64);
+      fCtx.drawImage(srcFairy, 0, 0, 64, 64);
+    }
+    if (skipBtn) skipBtn.onclick = finish;
+    if (nextBtn) nextBtn.onclick = nextStep;
+  }
+
+  window.addEventListener('resize', renderStep);
+  window.addEventListener('keydown', onKey);
+  renderStep();
+  return true;
 }

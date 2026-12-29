@@ -185,6 +185,11 @@ function generateFloor(floorNum) {
   DG.killerSpawnedByTimer = false;
   DG._calamityAlertDist = 9999;
   DG._lastKillerStaticMs = 0;
+  DG._tentacles = [];
+  DG._tentacleSpots = null;
+  DG._tentacleSpawnTimer = 140;
+  DG._tentacleHitCd = 0;
+  DG._tentacleFlash = 0;
   DG._lastDungeonTickMs = performance.now();
   const isFinal = (floorNum === DG.dungeon.floors);
   const isMidBossFloor = (!isFinal && floorNum === 4);
@@ -990,6 +995,9 @@ function updateDungeon() {
     }
   }
 
+  // 深處恐怖機關：擊敗中 Boss 後（4F 通關或 5F～7F）牆面與轉角隨機伸出深淵觸手
+  if (typeof updateDungeonTentacles === 'function') updateDungeonTentacles();
+
   if (DG.keys && DG.keys.length) {
     for (const ky of DG.keys) {
       if (!ky.collected && Math.hypot(DG.player.x - ky.x, DG.player.y - ky.y) < 22) {
@@ -1733,7 +1741,19 @@ function renderDungeon() {
   const pyScreen = Math.round(oy + DG.player.y - 26);
   drawHeroSprite(ctx, pxScreen, pyScreen, 1, G.gender, G.classId, DG.player.walkFrame || 0, null, null, DG.player.dir || 'down');
 
+  // 深處牆面與轉角隨機伸出的章魚觸手（覆蓋於地板／邊角上）
+  if (typeof drawDungeonTentacles === 'function') drawDungeonTentacles(ctx, ox, oy);
+
   ctx.restore();
+
+  // 被觸手擊中時的暗紅畫面邊緣閃爍
+  if (DG._tentacleFlash > 0) {
+    const tf = DG._tentacleFlash / 16;
+    ctx.save();
+    ctx.fillStyle = `rgba(180, 14, 38, ${(tf * 0.34).toFixed(2)})`;
+    ctx.fillRect(0, 0, 960, 540);
+    ctx.restore();
+  }
 
   // Theme-Matched Moonlighter Atmospheric Particles (Snow / Embers / Bubbles / Sand / Fireflies / Neon Sparks!)
   const pTh = d.theme || '';
@@ -1929,4 +1949,233 @@ function renderMinimap() {
   }
   miniCtx.fillStyle = '#4ce0f5';
   miniCtx.fillRect((DG.player.x / TILE) * tw - 1.5, (DG.player.y / TILE) * th - 1.5, 3.5, 3.5);
+}
+
+/* ============================================================
+   深處恐怖機關：擊敗中 Boss 後，牆面與轉角隨機伸出的章魚觸手
+   - 觸發條件：4F 擊敗中 Boss 後，或進入 5F～（最終層前）之深處樓層
+   - 支援水平／垂直翻轉，貼合任何轉角或平整牆面伸出
+   - 命中主角損失 10% 最大 HP（保留至少 1 HP，並附無敵冷卻防連擊）
+   ============================================================ */
+const _tentacleSprites = { a: null, b: null, started: false };
+
+function _ensureTentacleSprites() {
+  if (_tentacleSprites.started) return;
+  _tentacleSprites.started = true;
+  const load = (src) => {
+    const rec = { img: new Image(), ready: false, failed: false };
+    rec.img.onload = () => { rec.ready = true; };
+    rec.img.onerror = () => { rec.failed = true; };
+    rec.img.src = src;
+    return rec;
+  };
+  _tentacleSprites.a = load('./assets/dungeon/tentacle_a.png');
+  _tentacleSprites.b = load('./assets/dungeon/tentacle_b.png');
+}
+
+function isTentacleHazardActive() {
+  if (!DG || !DG.dungeon || !DG.grid) return false;
+  const isFinal = (DG.floor === DG.dungeon.floors);
+  if (isFinal) return false;
+  return (DG.floor >= 5) || (DG.floor === 4 && !!DG.midBossDefeated);
+}
+
+function _buildTentacleSpots() {
+  const spots = [];
+  if (!DG || !DG.grid) return spots;
+  const isWall = (tx, ty) => (ty >= 0 && ty < MH && tx >= 0 && tx < MW && DG.grid[ty][tx] === 1);
+  const spawnTx = DG.spawn ? DG.spawn.x / TILE : 0;
+  const spawnTy = DG.spawn ? DG.spawn.y / TILE : 0;
+  const stairTx = (DG.stairs && DG.stairs.x >= 0) ? DG.stairs.x : -99;
+  const stairTy = (DG.stairs && DG.stairs.y >= 0) ? DG.stairs.y : -99;
+
+  for (let y = 1; y < MH - 1; y++) {
+    for (let x = 1; x < MW - 1; x++) {
+      if (DG.grid[y][x] !== 0) continue; // 必須是可行走地板格
+      if (Math.hypot(x + 0.5 - spawnTx, y + 0.5 - spawnTy) < 3.0) continue;
+      if (Math.hypot(x - stairTx, y - stairTy) < 1.8) continue;
+
+      const wN = isWall(x, y - 1);
+      const wS = isWall(x, y + 1);
+      const wW = isWall(x - 1, y);
+      const wE = isWall(x + 1, y);
+      if (!wN && !wS && !wW && !wE) continue;
+
+      // 決定觸手錨定方向（牆面／轉角），確保觸手從牆內伸向走道
+      // tentacle_a 原圖基底位於右下角 (1,1)，向左上 (-1,-1) 捲曲
+      // tentacle_b 原圖基底位於左上角 (0,0)，向右下 (+1,+1) 捲曲
+      let anchorDirX = 0, anchorDirY = 0; // +1=右/下牆, -1=左/上牆
+      if (wE && !wW) anchorDirX = 1;
+      else if (wW && !wE) anchorDirX = -1;
+      if (wS && !wN) anchorDirY = 1;
+      else if (wN && !wS) anchorDirY = -1;
+      if (anchorDirX === 0 && anchorDirY === 0) continue;
+
+      // 平整牆面（只有單邊靠牆）時，隨機選一個垂直方向做自然傾斜
+      const opts = [];
+      if (anchorDirX !== 0 && anchorDirY !== 0) {
+        opts.push({ ax: anchorDirX, ay: anchorDirY });
+      } else if (anchorDirX !== 0) {
+        opts.push({ ax: anchorDirX, ay: 1 });
+        opts.push({ ax: anchorDirX, ay: -1 });
+      } else {
+        opts.push({ ax: 1, ay: anchorDirY });
+        opts.push({ ax: -1, ay: anchorDirY });
+      }
+      const pick = opts[Math.floor(Math.random() * opts.length)];
+      const variant = Math.random() < 0.5 ? 'a' : 'b';
+      // 透過翻轉讓基底對齊 (pick.ax, pick.ay) 角落方向
+      const flipX = variant === 'a' ? (pick.ax < 0) : (pick.ax > 0);
+      const flipY = variant === 'a' ? (pick.ay < 0) : (pick.ay > 0);
+
+      spots.push({
+        tx: x,
+        ty: y,
+        variant,
+        flipX,
+        flipY,
+        // 錨點位於靠近牆面的邊緣，伸出方向指向走道中心
+        anchorX: (x + 0.5 + pick.ax * 0.48) * TILE,
+        anchorY: (y + 0.5 + pick.ay * 0.48) * TILE,
+        reachDirX: -pick.ax,
+        reachDirY: -pick.ay,
+        isCorner: (anchorDirX !== 0 && anchorDirY !== 0)
+      });
+    }
+  }
+  return spots;
+}
+
+function updateDungeonTentacles() {
+  if (!DG) return;
+  if (DG._tentacleHitCd > 0) DG._tentacleHitCd--;
+  if (DG._tentacleFlash > 0) DG._tentacleFlash--;
+  if (!isTentacleHazardActive()) {
+    if (DG._tentacles && DG._tentacles.length) DG._tentacles = [];
+    return;
+  }
+  _ensureTentacleSprites();
+  if (!DG._tentacleSpots) DG._tentacleSpots = _buildTentacleSpots();
+  if (!Array.isArray(DG._tentacles)) DG._tentacles = [];
+  if (!DG._tentacleSpots.length) return;
+
+  // 定期在玩家附近（2.2～10.5 格）的牆面／轉角生成觸手
+  DG._tentacleSpawnTimer = (DG._tentacleSpawnTimer || 0) - 1;
+  if (DG._tentacleSpawnTimer <= 0 && DG._tentacles.length < 3) {
+    const pxT = DG.player.x / TILE, pyT = DG.player.y / TILE;
+    const near = DG._tentacleSpots.filter(s => {
+      const dist = Math.hypot(s.tx + 0.5 - pxT, s.ty + 0.5 - pyT);
+      if (dist < 2.2 || dist > 10.5) return false;
+      return !DG._tentacles.some(t => Math.hypot(t.tx - s.tx, t.ty - s.ty) < 2.5);
+    });
+    if (near.length > 0) {
+      const sp = near[Math.floor(Math.random() * near.length)];
+      DG._tentacles.push({
+        ...sp,
+        phase: 'warn', // warn -> extend -> hold -> retract
+        timer: 0,
+        ext: 0,
+        size: 56 + Math.floor(Math.random() * 14),
+        wobbleSeed: Math.random() * 10
+      });
+      DG._tentacleSpawnTimer = 115 + Math.floor(Math.random() * 115); // 約 2~3.8 秒一隻
+    } else {
+      DG._tentacleSpawnTimer = 60;
+    }
+  }
+
+  // 更新每隻觸手的伸縮生命週期與碰撞判定
+  const WARN_F = 54, EXT_F = 22, HOLD_F = 96, RET_F = 26;
+  const alive = [];
+  for (const t of DG._tentacles) {
+    t.timer++;
+    if (t.phase === 'warn') {
+      t.ext = 0;
+      if (t.timer >= WARN_F) { t.phase = 'extend'; t.timer = 0; }
+    } else if (t.phase === 'extend') {
+      const p = Math.min(1, t.timer / EXT_F);
+      // easeOutBack 營造猛然竄出牆面的驚悚感
+      const c1 = 1.70158, c3 = c1 + 1;
+      t.ext = Math.max(0, 1 + c3 * Math.pow(p - 1, 3) + c1 * Math.pow(p - 1, 2));
+      if (t.timer >= EXT_F) { t.phase = 'hold'; t.timer = 0; t.ext = 1; }
+    } else if (t.phase === 'hold') {
+      t.ext = 1;
+      if (t.timer >= HOLD_F) { t.phase = 'retract'; t.timer = 0; }
+    } else if (t.phase === 'retract') {
+      const p = Math.min(1, t.timer / RET_F);
+      t.ext = Math.max(0, 1 - p * p);
+      if (t.timer >= RET_F) continue;
+    }
+
+    // 觸手伸出超過 35% 時具備傷害判定（碰到扣 10% 最大 HP）
+    if (t.ext > 0.35 && DG._tentacleHitCd <= 0 && G && typeof maxHpForLv === 'function') {
+      const reachLen = Math.min(1, t.ext) * (t.size * 0.56);
+      const midX = t.anchorX + t.reachDirX * reachLen * 0.55;
+      const midY = t.anchorY + t.reachDirY * reachLen * 0.55;
+      const tipX = t.anchorX + t.reachDirX * reachLen * 0.92;
+      const tipY = t.anchorY + t.reachDirY * reachLen * 0.92;
+      const dMid = Math.hypot(DG.player.x - midX, DG.player.y - midY);
+      const dTip = Math.hypot(DG.player.x - tipX, DG.player.y - tipY);
+      if (dMid < 23 || dTip < 21) {
+        const dmg = Math.max(1, Math.round(maxHpForLv(G.level) * 0.10));
+        G.hp = Math.max(1, (G.hp || 1) - dmg);
+        DG._tentacleHitCd = 96; // 約 1.6 秒無敵緩衝
+        DG._tentacleFlash = 16;
+        if (typeof AudioSys !== 'undefined') {
+          if (typeof AudioSys.sfxHit === 'function') AudioSys.sfxHit();
+          if (typeof AudioSys.playTvStatic === 'function') AudioSys.playTvStatic(0.26, 0.35);
+        }
+        if (typeof updateTopHud === 'function') updateTopHud();
+        if (typeof persist === 'function') persist();
+        if (typeof showToast === 'function') showToast(`🩸 被深淵觸手擊中！損失 ${dmg} HP（10%）`);
+      }
+    }
+    alive.push(t);
+  }
+  DG._tentacles = alive;
+}
+
+function drawDungeonTentacles(c, ox, oy) {
+  if (!DG || !Array.isArray(DG._tentacles) || !DG._tentacles.length) return;
+  for (const t of DG._tentacles) {
+    const ax = Math.round(ox + t.anchorX);
+    const ay = Math.round(oy + t.anchorY);
+    if (ax < -120 || ax > 1080 || ay < -120 || ay > 660) continue;
+
+    // 1. 牆縫暗紅裂痕預警（warn 階段強烈脈動）
+    const crackAlpha = t.phase === 'warn'
+      ? (0.45 + Math.sin(animTick * 0.38 + t.wobbleSeed) * 0.38)
+      : Math.min(0.82, Math.max(0.25, t.ext));
+    c.save();
+    c.globalAlpha = crackAlpha;
+    c.fillStyle = '#24050c';
+    c.beginPath();
+    c.ellipse(ax, ay, 13, 8, 0, 0, Math.PI * 2);
+    c.fill();
+    c.strokeStyle = '#ff2e54';
+    c.lineWidth = t.phase === 'warn' ? 2 : 1.2;
+    c.beginPath();
+    c.ellipse(ax, ay, t.phase === 'warn' ? (10 + Math.sin(animTick * 0.32) * 3) : 12, 7, 0, 0, Math.PI * 2);
+    c.stroke();
+    c.restore();
+
+    if (t.ext <= 0.02) continue;
+    const rec = t.variant === 'b' ? _tentacleSprites.b : _tentacleSprites.a;
+    if (!rec || !rec.ready || rec.failed) continue;
+
+    const sc = Math.max(0.05, Math.min(1.12, t.ext));
+    const sway = Math.sin(animTick * 0.14 + t.wobbleSeed) * 0.10 * Math.min(1, t.ext);
+    const sz = t.size;
+
+    c.save();
+    c.translate(ax, ay);
+    c.rotate(sway);
+    c.scale((t.flipX ? -1 : 1) * sc, (t.flipY ? -1 : 1) * sc);
+    c.imageSmoothingEnabled = false;
+    // tentacle_a 原圖基底在右下 (sz, sz)；tentacle_b 原圖基底在左上 (0, 0)
+    const drawX = t.variant === 'a' ? -sz : 0;
+    const drawY = t.variant === 'a' ? -sz : 0;
+    c.drawImage(rec.img, drawX, drawY, sz, sz);
+    c.restore();
+  }
 }

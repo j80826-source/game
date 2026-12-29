@@ -329,7 +329,10 @@ function startBattle(enemyEntity) {
       atk: Math.round((8 + baseLv * 2.35) * atkMult * atkFactor * 0.75 * (isElite ? 1.2 : 1.0)),
       def: Math.round((3 + baseLv * 1.28) * (isBig ? 1.45 : (isMid || isCalamity) ? 1.25 : 1) * defFactor),
       resist, weak,
-      defDebuff: 0
+      defDebuff: 0,
+      breakMax: isBig ? 3 : isMid ? 2 : 0,
+      breakShield: isBig ? 3 : isMid ? 2 : 0,
+      brokenTurns: 0
     },
     calamity: isCalamity ? (() => {
       const _hasCalSet = (typeof hasCalamitySetBonus === 'function') && hasCalamitySetBonus();
@@ -372,7 +375,21 @@ function startBattle(enemyEntity) {
     targetIdx: 0,
     heroLunge: 0,
     enemyLunge: 0,
-    shake: 0
+    shake: 0,
+    shakeDx: 1,
+    shakeDy: 0.4,
+    hitStop: 0,
+    enemyFlash: 0,
+    enemySquash: 0,
+    heroFlash: 0,
+    speedLineTick: 0,
+    particles: [],
+    turnCount: 0,
+    totalDmgTaken: 0,
+    weakHits: 0,
+    critHits: 0,
+    breakCount: 0,
+    nextIntent: null
   };
 
   if ($('battleLogList')) $('battleLogList').innerHTML = '';
@@ -457,13 +474,25 @@ function startBattle(enemyEntity) {
     }
   };
 
+  const startFlow = () => {
+    if (typeof maybeTriggerBattleTutorial === 'function' && maybeTriggerBattleTutorial(false, () => {
+      if (!BT) return;
+      beginOpeningTurn();
+    })) {
+      BT.busy = true;
+      renderBattleUI();
+      return;
+    }
+    beginOpeningTurn();
+  };
+
   if (!isBig && !isMid && !isCalamity && !BT.reinforceCalled && Math.random() < 0.10) {
     BT.reinforceCalled = true;
     BT.busy = true;
     renderBattleUI();
-    triggerBattleReinforcement(beginOpeningTurn);
+    triggerBattleReinforcement(startFlow);
   } else {
-    beginOpeningTurn();
+    startFlow();
   }
 }
 
@@ -590,6 +619,13 @@ function triggerChanceOpportunity(target, atkType, onResume) {
     launchSingleQuiz(G.quizSem, (correct) => {
       if (!BT) return;
       if (correct) {
+        const fxPos = (target === BT.enemy)
+          ? { x: 458, y: 186 }
+          : (BT.reinforcements && BT.reinforcements[0] === target)
+            ? { x: 372, y: 162 }
+            : { x: 526, y: 166 };
+        BT.heroLunge = 18;
+        BT.fx = BT.fx || [];
         if (isBoss) {
           const wep = getEquippedWeapon();
           const charAtk = (atkType === 'ranged') ? getPlayerRanged()
@@ -597,15 +633,24 @@ function triggerChanceOpportunity(target, atkType, onResume) {
             : Math.max(getPlayerMelee(), getPlayerRanged());
           const bonusDmg = Math.max(1, Math.round(charAtk + (wep ? wep.atk : 0)));
           target.hp = Math.max(0, target.hp - bonusDmg);
-          BT.shake = 14;
+          BT.fx.push({ type: 'chanceFinish', x: fxPos.x, y: fxPos.y, tick: 0, max: 30, isKill: target.hp <= 0 });
+          triggerHitJuice({ isCrit: true, isWeak: true, isKill: target.hp <= 0, elemKey: 'grass', x: fxPos.x, y: fxPos.y });
+          BT.speedLineTick = Math.max(BT.speedLineTick || 0, 16);
           AudioSys.sfxCrit();
-          addFloatText(`💚 追擊 -${bonusDmg}`, 455, 134, '#4cff95');
+          addFloatText(`追擊 -${bonusDmg}`, fxPos.x - 16, fxPos.y - 44, '#4cff95', { kind: 'crit', scale: 1.22, life: 68 });
           setBattleLog(`💚 Chance 追擊成功！答對題目，對 Boss「${target.name}」追加造成 ${bonusDmg} 傷害（主角攻擊力＋武器傷害）！`);
         } else {
           target.hp = 0;
-          BT.shake = 16;
+          BT.fx.push({ type: 'chanceFinish', x: fxPos.x, y: fxPos.y, tick: 0, max: 38, isKill: true });
+          BT.hitStop = Math.max(BT.hitStop || 0, 9);
+          BT.shake = Math.max(BT.shake || 0, 22);
+          BT.shakeDx = 1.0; BT.shakeDy = 0.85;
+          BT.enemyFlash = Math.max(BT.enemyFlash || 0, 7);
+          BT.speedLineTick = Math.max(BT.speedLineTick || 0, 20);
+          spawnElemParticles(fxPos.x, fxPos.y, 'grass', 24, true);
+          spawnElemParticles(fxPos.x, fxPos.y, 'light', 12, false);
           AudioSys.sfxCrit();
-          addFloatText('💚 追擊擊殺!', 455, 134, '#4cff95');
+          addFloatText('追擊擊殺!', fxPos.x - 18, fxPos.y - 48, '#5effa3', { kind: 'crit', scale: 1.25, life: 74 });
           setBattleLog(`💚 Chance 追擊成功！答對題目，直接擊殺了「${targetLabel}」！`);
         }
       } else {
@@ -615,9 +660,9 @@ function triggerChanceOpportunity(target, atkType, onResume) {
       BT._chanceActive = false;
       renderBattleUI();
       if (areAllEnemiesDefeated()) {
-        setTimeout(() => { if (BT) handleBattleWin(); }, 650);
+        setTimeout(() => { if (BT) handleBattleWin(); }, correct ? 980 : 650);
       } else {
-        setTimeout(() => { if (BT && onResume) onResume(); }, 600);
+        setTimeout(() => { if (BT && onResume) onResume(); }, correct ? 820 : 600);
       }
     }, '追擊機會', false);
   }, 950);
@@ -1213,7 +1258,9 @@ function runEnemyAction() {
       armNote += `（不屈暗甲保 1HP 並反彈 ${gRefl}）`;
     }
     G.hp = Math.max(0, G.hp - totalDmg);
+    BT.totalDmgTaken = (BT.totalDmgTaken || 0) + totalDmg;
     BT.enemyLunge = 16;
+    triggerHitJuice({ isPlayerHit: true, isCrit: totalDmg >= Math.max(12, Math.round(maxHpForLv(G.level) * 0.2)), elemKey: 'phys', x: 162, y: 198 });
     BT.fx.push({ type: 'enemySlash', x: 162, y: 208, color: useSpecial ? pat.color : '#ff4d5e', tick: 0, max: 16 });
     AudioSys.sfxHit();
     addFloatText(hits > 1 ? `-${totalDmg} (${hits}連擊!)` : `-${totalDmg}`, 162, 178, useSpecial ? pat.color : '#ff5964');
@@ -1249,6 +1296,14 @@ function finishEnemyTurnEnd(forceEnd = false) {
   }
   if (BT._mainEnemyRef) delete BT._mainEnemyRef;
   BT.enemyActionQueue = [];
+  BT.turnCount = (BT.turnCount || 0) + 1;
+  if (BT.enemy && BT.enemy.hp > 0 && BT.enemy.breakMax > 0 && (BT.enemy.brokenTurns || 0) > 0) {
+    BT.enemy.brokenTurns--;
+    if (BT.enemy.brokenTurns <= 0) {
+      BT.enemy.breakShield = BT.enemy.breakMax;
+      setBattleLog(`🛡️ ${BT.enemy.name} 重整姿態，黃銅弱點護盾已恢復（${BT.enemy.breakMax}/${BT.enemy.breakMax}）！`);
+    }
+  }
   const arm = getArmor();
   if (G.hp > 0) {
     if (arm.defBuff === 'regen') G.hp = Math.min(maxHpForLv(G.level), G.hp + Math.max(1, Math.round(maxHpForLv(G.level) * 0.06)));
@@ -1348,9 +1403,107 @@ function setBattleLog(txt, kind = '') {
   list.scrollTop = list.scrollHeight;
 }
 
-function addFloatText(text, x, y, color = '#fff') {
+function applyBossBreakHit(tgt) {
+  if (!BT || !tgt || tgt !== BT.enemy || !tgt.breakMax || tgt.hp <= 0) return '';
+  if ((tgt.brokenTurns || 0) > 0) return '';
+  if ((tgt.breakShield || 0) <= 0) return '';
+  tgt.breakShield--;
+  if (tgt.breakShield <= 0) {
+    tgt.brokenTurns = 1;
+    BT.eStatus.paralyze = 1;
+    BT.breakCount = (BT.breakCount || 0) + 1;
+    BT.hitStop = Math.max(BT.hitStop || 0, 8);
+    BT.shake = Math.max(BT.shake || 0, 20);
+    BT.speedLineTick = Math.max(BT.speedLineTick || 0, 16);
+    spawnElemParticles(458, 175, 'light', 20, true);
+    if (typeof AudioSys !== 'undefined' && typeof AudioSys.sfxCrit === 'function') AudioSys.sfxCrit();
+    addFloatText('💥 BREAK! 弱點破防!', 410, 118, '#ffe066', { kind: 'crit', scale: 1.20, life: 68 });
+    setBattleLog(`💥 弱點破防（BREAK）！${tgt.name} 護盾碎裂陷入暈眩 1 回合，且破防期間受到傷害 ×1.5！`, 'heal');
+    return '・💥BREAK!';
+  }
+  addFloatText(`🛡️護盾 -1 (${tgt.breakShield}/${tgt.breakMax})`, 432, 118, '#f0cf86', { scale: 0.92, life: 42 });
+  return `・盾${tgt.breakShield}/${tgt.breakMax}`;
+}
+
+function addFloatText(text, x, y, color = '#fff', opts = null) {
   if (!BT) return;
-  BT.floats.push({ text, x, y, color, life: 45 });
+  const o = opts || {};
+  const life = o.life || 62;
+  BT.floats.push({
+    text,
+    x,
+    y,
+    vx: o.vx || 0,
+    vy: o.vy !== undefined ? o.vy : -0.45,
+    color,
+    life,
+    maxLife: life,
+    scale: o.scale || 1.0,
+    kind: o.kind || 'normal'
+  });
+}
+
+function spawnElemParticles(x, y, elemKey = 'phys', count = 14, isKill = false) {
+  if (!BT) return;
+  if (!Array.isArray(BT.particles)) BT.particles = [];
+  const palMap = {
+    fire:  ['#ff5e3a', '#ffaa33', '#fff0a6', '#d9381e'],
+    water: ['#38bdf8', '#7dd3fc', '#e0f2fe', '#0284c7'],
+    grass: ['#4ade80', '#a3e635', '#fef08a', '#16a34a'],
+    light: ['#fde047', '#fef9c3', '#ffffff', '#f59e0b'],
+    dark:  ['#c084fc', '#7e22ce', '#1e102e', '#f0abfc'],
+    phys:  ['#ffffff', '#ffe6a3', '#d9a94c', '#cbd5e1']
+  };
+  const cols = palMap[elemKey] || palMap.phys;
+  const total = isKill ? Math.max(count, 24) : count;
+  for (let i = 0; i < total; i++) {
+    const ang = (Math.PI * 2 * i) / total + (Math.random() - 0.5) * 0.55;
+    const spd = (isKill ? 2.4 : 1.5) + Math.random() * (isKill ? 3.8 : 2.6);
+    const vyBias = elemKey === 'fire' ? -1.4 : elemKey === 'water' ? -0.9 : elemKey === 'grass' ? -0.6 : 0;
+    BT.particles.push({
+      x: x + (Math.random() - 0.5) * 14,
+      y: y + (Math.random() - 0.5) * 14,
+      vx: Math.cos(ang) * spd,
+      vy: Math.sin(ang) * spd + vyBias,
+      gravity: elemKey === 'fire' ? -0.05 : elemKey === 'grass' ? 0.03 : 0.14,
+      size: (isKill ? 3 : 2) + Math.floor(Math.random() * 4),
+      color: cols[i % cols.length],
+      life: (isKill ? 30 : 20) + Math.floor(Math.random() * 14),
+      maxLife: 44
+    });
+  }
+  if (BT.particles.length > 140) BT.particles.splice(0, BT.particles.length - 140);
+}
+
+function triggerHitJuice(opts = {}) {
+  if (!BT) return;
+  const isCrit = !!opts.isCrit;
+  const isWeak = !!opts.isWeak;
+  const isKill = !!opts.isKill;
+  const isPlayerHit = !!opts.isPlayerHit;
+  const tx = typeof opts.x === 'number' ? opts.x : (isPlayerHit ? 162 : 458);
+  const ty = typeof opts.y === 'number' ? opts.y : (isPlayerHit ? 195 : 175);
+  const elem = opts.elemKey || 'phys';
+
+  if (isPlayerHit) {
+    BT.heroFlash = isCrit ? 6 : 4;
+    BT.hitStop = Math.max(BT.hitStop || 0, isCrit ? 4 : 2);
+    BT.shake = Math.max(BT.shake || 0, isCrit ? 12 : 7);
+    BT.shakeDx = -0.8; BT.shakeDy = 0.7;
+    spawnElemParticles(tx, ty, elem, isCrit ? 14 : 8, false);
+    return;
+  }
+
+  const stop = isKill ? 8 : isCrit ? 6 : isWeak ? 4 : 2;
+  const shakeAmt = isKill ? 18 : isCrit ? 14 : isWeak ? 10 : 6;
+  BT.hitStop = Math.max(BT.hitStop || 0, stop);
+  BT.shake = Math.max(BT.shake || 0, shakeAmt);
+  BT.shakeDx = isCrit ? 1.0 : isWeak ? 0.65 : 0.85;
+  BT.shakeDy = isCrit ? 0.85 : isWeak ? 0.9 : 0.35;
+  BT.enemyFlash = Math.max(BT.enemyFlash || 0, isKill ? 6 : isCrit ? 5 : isWeak ? 4 : 3);
+  BT.enemySquash = Math.max(BT.enemySquash || 0, isKill ? 10 : isCrit ? 9 : isWeak ? 7 : 5);
+  if (isCrit || isKill) BT.speedLineTick = Math.max(BT.speedLineTick || 0, isKill ? 14 : 10);
+  spawnElemParticles(tx, ty, elem, isCrit ? 18 : isWeak ? 15 : 10, isKill);
 }
 
 function renderBattleUI() {
@@ -1420,7 +1573,17 @@ function renderBattleUI() {
     const doomLeft = Math.max(0, (BT.calamity.doomTurn || 10) - (BT.calamity.turnCount || 0));
     eStTags.push(doomLeft <= 3 ? `☠暗夜詛咒剩${doomLeft}回合!` : `⏳詛咒:${doomLeft}回合`);
   }
-  $('btEnemyElem').innerHTML = `弱點:${wE.icon}${wE.name}｜抗性:${rE.icon}${rE.name}${eStTags.length ? `｜<span style="color:#ffd859;font-weight:700;">${eStTags.join(' ')}</span>` : ''}`;
+  const breakHtml = (BT.enemy.breakMax > 0)
+    ? ((BT.enemy.brokenTurns || 0) > 0
+        ? `｜<span style="color:#ffe066;font-weight:800;">💥破防×1.5</span>`
+        : `｜<span style="color:#f0cf86;font-weight:700;" title="弱點護盾：命中弱點可削盾破防">盾${'◆'.repeat(BT.enemy.breakShield || 0)}${'◇'.repeat(Math.max(0, BT.enemy.breakMax - (BT.enemy.breakShield || 0)))}</span>`)
+    : '';
+  const intentHtml = (BT.eStatus && BT.eStatus.paralyze > 0)
+    ? `｜<span style="color:#ffe066;">意圖:暈眩</span>`
+    : (BT.calamity && BT.calamity.spearCharge)
+      ? `｜<span style="color:#ff5e5e;font-weight:800;">意圖:💥聖槍</span>`
+      : `｜<span style="color:#e6c8a8;">意圖:⚔️攻</span>`;
+  $('btEnemyElem').innerHTML = `弱點:${wE.icon}${wE.name}｜抗性:${rE.icon}${rE.name}${breakHtml}${intentHtml}${eStTags.length ? `｜<span style="color:#ffd859;font-weight:700;">${eStTags.join(' ')}</span>` : ''}`;
   const mainBox = $('btEnemyMainBox');
   if (mainBox) {
     mainBox.classList.toggle('bt-target-active', mainIsTgt);
@@ -1753,11 +1916,14 @@ function useBattleItem(itemId) {
     targets.forEach((tgt, idx) => {
       let dmg = baseAtk * 0.2; // 主角攻擊力 * 0.2，無視敵人防禦力
       let tag = '';
-      if (elemKey === tgt.weak) { dmg *= 1.2; tag = '弱點'; }
+      if (elemKey === tgt.weak) { dmg *= 1.2; tag = '弱點'; BT.weakHits = (BT.weakHits || 0) + 1; }
       else if (elemKey === tgt.resist) { dmg *= 0.8; tag = '抗性'; }
+      if (tgt === BT.enemy && (tgt.brokenTurns || 0) > 0) dmg *= 1.5;
       dmg = Math.max(1, Math.round(dmg));
       tgt.hp = Math.max(0, tgt.hp - dmg);
+      triggerHitJuice({ isWeak: tag === '弱點', isKill: tgt.hp <= 0, elemKey, x: 458 - idx * 24, y: 175 + idx * 12 });
       let stunTag = '';
+      if (tag === '弱點') stunTag += applyBossBreakHit(tgt);
       const _pkMeal = (typeof getActiveMealBuff === 'function') ? getActiveMealBuff() : null;
       const _pkStunChance = 0.25 + ((_pkMeal && _pkMeal.buff && _pkMeal.buff.weakStunBonus) ? _pkMeal.buff.weakStunBonus : 0);
       if (tag === '弱點' && tgt.hp > 0 && Math.random() < _pkStunChance) {
@@ -2071,6 +2237,11 @@ function executePlayerSkill(sk) {
           addFloatText('⚔️斬斷觸手!', 448, 102, '#7ef2c8');
         }
       }
+      // 弱點破防期間增傷 ×1.5
+      if (tgt === BT.enemy && (tgt.brokenTurns || 0) > 0) {
+        dmg *= 1.5;
+        calTag += '・💥破防×1.5';
+      }
       dmg = Math.max(1, Math.round(dmg));
 
       // 暗殺秒殺判定（僅單體非 Boss）
@@ -2089,20 +2260,41 @@ function executePlayerSkill(sk) {
       tgt.hp = Math.max(0, tgt.hp - dmg);
       totalDmgAll += dmg;
 
-      // 弱點屬性攻擊：有 25% 機率使敵人陷入無法動彈（1 回合）
+      // 弱點屬性攻擊：有 25% 機率使敵人陷入無法動彈（1 回合）＋削減 Boss 黃銅護盾
       let weakStunTag = '';
+      if (elemTag === '弱點' && tgt.hp > 0) {
+        weakStunTag += applyBossBreakHit(tgt);
+      }
       if (elemTag === '弱點' && tgt.hp > 0 && Math.random() < mealStunChance) {
         if (tgt === BT.enemy) BT.eStatus.paralyze = 1;
         else tgt.stunned = 1;
-        weakStunTag = '・⚡弱點震懾!';
+        weakStunTag += '・⚡弱點震懾!';
         addFloatText('⚡無法動彈!', 465 - tIdx * 24, 128 + tIdx * 18, '#ffe066');
       }
       if (elemTag === '弱點' && tgt.hp > 0 && (!chanceTarget || tgt === BT.enemy)) {
         chanceTarget = tgt;
       }
 
-      // 浮動傷害數字錯開顯示
-      addFloatText(`${isCrit ? '💥' : ''}-${dmg}`, 465 - tIdx * 24, 150 + tIdx * 18, isCrit ? '#ffe066' : '#ff7b86');
+      // 浮動傷害數字錯開顯示＋打擊感（卡肉、閃白、擠壓回彈、屬性像素粒子、集中線）
+      const fxX = 458 - tIdx * 24;
+      const fxY = 175 + tIdx * 12;
+      const isWeakHit = (elemTag === '弱點');
+      const isResistHit = (elemTag === '抗性');
+      const isKillHit = (tgt.hp <= 0);
+      if (isWeakHit) BT.weakHits = (BT.weakHits || 0) + 1;
+      if (isCrit) BT.critHits = (BT.critHits || 0) + 1;
+      triggerHitJuice({
+        isCrit,
+        isWeak: isWeakHit,
+        isKill: isKillHit,
+        elemKey: useElem || 'phys',
+        x: fxX,
+        y: fxY
+      });
+      const numKind = isCrit ? 'crit' : isWeakHit ? 'weak' : isResistHit ? 'resist' : 'normal';
+      const numScale = isCrit ? 1.22 : isWeakHit ? 1.12 : isResistHit ? 0.92 : 1.0;
+      const numCol = isCrit ? '#ffe066' : isWeakHit ? '#5effa3' : isResistHit ? '#b8b2cc' : '#ff7b86';
+      addFloatText(`${isCrit ? '💥' : isWeakHit ? '✦' : ''}-${dmg}`, 465 - tIdx * 24, 150 + tIdx * 18, numCol, { kind: numKind, scale: numScale });
       hitNotes.push(`${tgt.reinfIdx ? '增援#' + tgt.reinfIdx : tgt.name}:${dmg}${(elemTag || calTag) ? '(' + elemTag + weakStunTag + calTag + ')' : ''}`);
     }
 
@@ -2267,11 +2459,14 @@ function runCompanionAndEnemyTurn() {
       cTgt.hp = Math.max(0, cTgt.hp - cDmg);
       const cIsWeak = !!(c.element && cTgt.weak && c.element === cTgt.weak);
       if (cIsWeak) {
+        BT.weakHits = (BT.weakHits || 0) + 1;
         tag += '（弱點!）';
-        addFloatText('弱點!', 470, 152, '#4cff95');
+        if (cTgt.hp > 0) tag += applyBossBreakHit(cTgt);
+        addFloatText('弱點!', 470, 152, '#4cff95', { kind: 'weak', scale: 1.15 });
         if (cTgt.hp > 0 && (!compChanceTarget || cTgt === BT.enemy)) compChanceTarget = cTgt;
       }
-      addFloatText(`-${cDmg}`, 470, 175, '#a8e6cf');
+      triggerHitJuice({ isWeak: cIsWeak, isKill: cTgt.hp <= 0, elemKey: c.element || 'phys', x: 465, y: 175 });
+      addFloatText(`-${cDmg}`, 470, 175, cIsWeak ? '#5effa3' : '#a8e6cf', { kind: cIsWeak ? 'weak' : 'normal' });
       compMsg += `${c.name}協助攻擊造成 ${cDmg}${tag} 傷害！`;
       didAttack = true;
     }
@@ -2456,10 +2651,16 @@ function handleBattleWin() {
 
   // Remove defeated enemy from floor
   DG.enemies = DG.enemies.filter(e => e.id !== BT.entity.id);
+  let winTitle = '⚔️ 戰鬥勝利！結算報酬';
+  let winSubtitle = `擊敗了 ${BT.enemy.name}（Lv.${BT.enemy.lv}）`;
+  let winNotice = '';
+  const extraLootChips = [];
+
   if (isMid) {
     DG.midBossDefeated = true;
-    const midNote = hsDrops.length ? `（家園收集物：${hsDrops.map(d => `${d.icon}${d.name}+${d.amt}`).join('、')}）` : '';
-    showToast(`🏆 擊敗中 Boss ${BT.enemy.name}！通往下一層的樓梯已解鎖！${midNote}`);
+    winTitle = '🏆 擊敗中 Boss！';
+    winNotice = '通往下一層的岩石樓梯已解鎖！';
+    extraLootChips.push({ icon: shardIconHtml(rar.id, 18), text: `${rar.name}碎片 +${shardGain}`, border: rar.color });
   } else if (isBig) {
     DG.bossDefeated = true;
     const isFirstClearD8 = (DG.dungeon.id === 8 && !G.clearedDungeons.includes(8));
@@ -2474,37 +2675,114 @@ function handleBattleWin() {
     const bossAcc = createDungeonBossAccessory(DG.dungeon);
     G.accessories.push(bossAcc);
     const accRarCol = rarityByName(bossAcc.rarity).color;
-    showLootBanner(`👑 擊敗大 Boss ${BT.enemy.name}！獲得地下城專屬飾品`, [
-      { icon: '💍', text: `${bossAcc.name}（${bossAcc.rarity}）`, border: accRarCol },
-      { icon: '✨', text: `EXP +${expGain}` },
-      { icon: '<svg viewBox="0 0 16 16" width="15" height="15" style="vertical-align:-2px;image-rendering:pixelated;flex-shrink:0;" aria-hidden="true"><rect x="5" y="1" width="6" height="1" fill="#2a1e36"/><rect x="3" y="2" width="2" height="1" fill="#2a1e36"/><rect x="11" y="2" width="2" height="1" fill="#2a1e36"/><rect x="2" y="3" width="1" height="2" fill="#2a1e36"/><rect x="13" y="3" width="1" height="2" fill="#2a1e36"/><rect x="1" y="5" width="1" height="6" fill="#2a1e36"/><rect x="14" y="5" width="1" height="6" fill="#2a1e36"/><rect x="2" y="11" width="1" height="2" fill="#2a1e36"/><rect x="13" y="11" width="1" height="2" fill="#2a1e36"/><rect x="3" y="13" width="2" height="1" fill="#2a1e36"/><rect x="11" y="13" width="2" height="1" fill="#2a1e36"/><rect x="5" y="14" width="6" height="1" fill="#2a1e36"/><rect x="5" y="2" width="6" height="12" fill="#f2b824"/><rect x="3" y="3" width="10" height="10" fill="#f2b824"/><rect x="2" y="5" width="12" height="6" fill="#f2b824"/><rect x="5" y="2" width="5" height="2" fill="#fff3a1"/><rect x="3" y="3" width="3" height="3" fill="#fff3a1"/><rect x="2" y="5" width="2" height="3" fill="#ffe066"/><rect x="5" y="12" width="6" height="2" fill="#b87314"/><rect x="11" y="10" width="2" height="3" fill="#b87314"/><rect x="12" y="6" width="2" height="5" fill="#d48c1c"/><rect x="6" y="4" width="4" height="8" fill="#ffe878"/><rect x="7" y="5" width="2" height="6" fill="#c97d12"/><rect x="7" y="5" width="1" height="4" fill="#fff7c2"/></svg>', text: `金幣 +${goldGain}` },
-      ...hsChips
-    ]);
-    showToast(`👑 擊敗 ${BT.enemy.name}！獲得專屬飾品「${bossAcc.name}」並解鎖後方稀有寶箱！`);
+    winTitle = '👑 討伐大 Boss 勝利！';
+    winNotice = `獲得專屬飾品「${bossAcc.name}（${bossAcc.rarity}）」，後方稀有寶箱已解鎖！`;
+    extraLootChips.push({ icon: '💍', text: `${bossAcc.name}（${bossAcc.rarity}）`, border: accRarCol });
+    extraLootChips.push({ icon: shardIconHtml(rar.id, 18), text: `${rar.name}碎片 +${shardGain}`, border: rar.color });
   } else {
-    showLootBanner('⚔️ 戰鬥勝利！獲得戰利品', [
-      { icon: '✨', text: `EXP +${expGain}` },
-      { icon: '<svg viewBox="0 0 16 16" width="15" height="15" style="vertical-align:-2px;image-rendering:pixelated;flex-shrink:0;" aria-hidden="true"><rect x="5" y="1" width="6" height="1" fill="#2a1e36"/><rect x="3" y="2" width="2" height="1" fill="#2a1e36"/><rect x="11" y="2" width="2" height="1" fill="#2a1e36"/><rect x="2" y="3" width="1" height="2" fill="#2a1e36"/><rect x="13" y="3" width="1" height="2" fill="#2a1e36"/><rect x="1" y="5" width="1" height="6" fill="#2a1e36"/><rect x="14" y="5" width="1" height="6" fill="#2a1e36"/><rect x="2" y="11" width="1" height="2" fill="#2a1e36"/><rect x="13" y="11" width="1" height="2" fill="#2a1e36"/><rect x="3" y="13" width="2" height="1" fill="#2a1e36"/><rect x="11" y="13" width="2" height="1" fill="#2a1e36"/><rect x="5" y="14" width="6" height="1" fill="#2a1e36"/><rect x="5" y="2" width="6" height="12" fill="#f2b824"/><rect x="3" y="3" width="10" height="10" fill="#f2b824"/><rect x="2" y="5" width="12" height="6" fill="#f2b824"/><rect x="5" y="2" width="5" height="2" fill="#fff3a1"/><rect x="3" y="3" width="3" height="3" fill="#fff3a1"/><rect x="2" y="5" width="2" height="3" fill="#ffe066"/><rect x="5" y="12" width="6" height="2" fill="#b87314"/><rect x="11" y="10" width="2" height="3" fill="#b87314"/><rect x="12" y="6" width="2" height="5" fill="#d48c1c"/><rect x="6" y="4" width="4" height="8" fill="#ffe878"/><rect x="7" y="5" width="2" height="6" fill="#c97d12"/><rect x="7" y="5" width="1" height="4" fill="#fff7c2"/></svg>', text: `金幣 +${goldGain}` },
-      { icon: shardIconHtml(rar.id, 18), text: `${rar.name}碎片 +${shardGain}`, border: rar.color },
-      ...hsChips
-    ]);
+    if (isCalWin) {
+      winTitle = '☠ 討伐殺手怪物成功！';
+      const titleMap = { angel: '弑神者', mawworm: '深淵行者', elder: '破印賢者' };
+      winNotice = `獲得稱號「${titleMap[BT.entity.calamityFamily] || '災厄征服者'}」與暗夜魔核 +${killerCoreGain}！`;
+    }
+    extraLootChips.push({ icon: shardIconHtml(rar.id, 18), text: `${rar.name}碎片 +${shardGain}`, border: rar.color });
   }
+  hsChips.forEach(c => extraLootChips.push(c));
+
   persist();
-  if (levelUpInfo && BT) {
+  if (BT) {
     BT.busy = true;
     BT.autoBattle = false;
-    BT.levelUpActive = true;
-    BT.levelUpInfo = levelUpInfo;
-    BT.fx = BT.fx || [];
-    BT.fx.push({ type: 'levelUp', x: 162, y: 198, tick: 0, max: 110 });
-    addFloatText('✨ LEVEL UP! HP 全部恢復!', 162, 126, '#fde047');
-    setBattleLog(`🌟 主角升至 Lv.${levelUpInfo.newLv}！HP 已全部恢復（${levelUpInfo.newMaxHp}/${levelUpInfo.newMaxHp}）！`, 'heal');
     renderBattleUI();
-    showBattleLevelUpModal(levelUpInfo);
-    return;
   }
-  BT = null;
-  setMode('dungeon');
+  showBattleWinModal({
+    title: winTitle,
+    subtitle: winSubtitle,
+    notice: winNotice,
+    expGain,
+    goldGain,
+    lootChips: extraLootChips,
+    levelUpInfo
+  });
+}
+
+function showBattleWinModal(summary) {
+  const goldSvg = '<svg viewBox="0 0 16 16" width="22" height="22" style="vertical-align:-4px;image-rendering:pixelated;flex-shrink:0;" aria-hidden="true"><rect x="5" y="1" width="6" height="1" fill="#2a1e36"/><rect x="3" y="2" width="2" height="1" fill="#2a1e36"/><rect x="11" y="2" width="2" height="1" fill="#2a1e36"/><rect x="2" y="3" width="1" height="2" fill="#2a1e36"/><rect x="13" y="3" width="1" height="2" fill="#2a1e36"/><rect x="1" y="5" width="1" height="6" fill="#2a1e36"/><rect x="14" y="5" width="1" height="6" fill="#2a1e36"/><rect x="2" y="11" width="1" height="2" fill="#2a1e36"/><rect x="13" y="11" width="1" height="2" fill="#2a1e36"/><rect x="3" y="13" width="2" height="1" fill="#2a1e36"/><rect x="11" y="13" width="2" height="1" fill="#2a1e36"/><rect x="5" y="14" width="6" height="1" fill="#2a1e36"/><rect x="5" y="2" width="6" height="12" fill="#f2b824"/><rect x="3" y="3" width="10" height="10" fill="#f2b824"/><rect x="2" y="5" width="12" height="6" fill="#f2b824"/><rect x="5" y="2" width="5" height="2" fill="#fff3a1"/><rect x="3" y="3" width="3" height="3" fill="#fff3a1"/><rect x="2" y="5" width="2" height="3" fill="#ffe066"/><rect x="5" y="12" width="6" height="2" fill="#b87314"/><rect x="11" y="10" width="2" height="3" fill="#b87314"/><rect x="12" y="6" width="2" height="5" fill="#d48c1c"/><rect x="6" y="4" width="4" height="8" fill="#ffe878"/><rect x="7" y="5" width="2" height="6" fill="#c97d12"/><rect x="7" y="5" width="1" height="4" fill="#fff7c2"/></svg>';
+  const needExp = (typeof expToNextLv === 'function') ? Math.max(1, expToNextLv(G.level)) : 100;
+  const curExp = Math.max(0, Math.min(needExp, G.exp || 0));
+  const expPct = Math.round((curExp / needExp) * 100);
+  const lootHtml = (summary.lootChips && summary.lootChips.length)
+    ? `<div style="margin-top:10px;">
+         <div style="font-size:11.5px;color:var(--muted);font-weight:700;margin-bottom:5px;">🎁 獲得戰利品：</div>
+         <div style="display:flex;gap:6px;flex-wrap:wrap;">
+           ${summary.lootChips.map(c => `<span class="loot-chip" style="padding:4px 9px;font-size:12px;${c.border ? `border-color:${c.border};` : ''}">${c.icon || ''}<span>${c.text}</span></span>`).join('')}
+         </div>
+       </div>`
+    : '';
+  const noticeHtml = summary.notice
+    ? `<div style="margin-top:8px;padding:7px 10px;background:rgba(229,178,76,0.14);border:1px solid #c9993f;font-size:12px;color:#ffe6a3;font-weight:700;">${summary.notice}</div>`
+    : '';
+  const lvNote = summary.levelUpInfo
+    ? `<div style="margin-top:8px;padding:7px 10px;background:rgba(88,214,141,0.14);border:1px solid #58d68d;font-size:12px;color:#a7f3d0;font-weight:700;">🌟 獲得足夠經驗！即將升級至 Lv.${summary.levelUpInfo.newLv}（點擊確認檢視升級詳情）</div>`
+    : '';
+  const confirmLabel = summary.levelUpInfo ? '確認並檢視升級 ▸' : '確認並返回地圖';
+
+  const onConfirm = () => {
+    closeModal();
+    if (summary.levelUpInfo && BT) {
+      const info = summary.levelUpInfo;
+      BT.levelUpActive = true;
+      BT.levelUpInfo = info;
+      BT.fx = BT.fx || [];
+      BT.fx.push({ type: 'levelUp', x: 162, y: 198, tick: 0, max: 110 });
+      addFloatText('✨ LEVEL UP! HP 全部恢復!', 162, 126, '#fde047');
+      setBattleLog(`🌟 主角升至 Lv.${info.newLv}！HP 已全部恢復（${info.newMaxHp}/${info.newMaxHp}）！`, 'heal');
+      renderBattleUI();
+      showBattleLevelUpModal(info);
+      return;
+    }
+    if (BT) {
+      BT = null;
+      setMode('dungeon');
+    }
+  };
+
+  openModal(`
+    <div class="modal-header" style="border-bottom-color:rgba(229,178,76,0.45);">
+      <h2 style="color:#ffe066;">${summary.title}</h2>
+      <button class="close-btn" id="mWinClose">✕</button>
+    </div>
+    <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">${summary.subtitle}</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;">
+      <div class="card-item" style="background:#132433 !important;border:2px solid #6fb8f2 !important;text-align:center;padding:12px 8px;">
+        <div style="font-size:11.5px;color:#9cd1ff;font-weight:700;letter-spacing:0.6px;">✨ 獲得經驗值</div>
+        <div style="font-size:24px;font-weight:900;color:#eaf6ff;margin:4px 0 2px;text-shadow:0 2px 0 #000;">+${summary.expGain}</div>
+        <div style="font-size:10.5px;color:#b8dfff;">EXP</div>
+      </div>
+      <div class="card-item" style="background:#2b2010 !important;border:2px solid #f0cf86 !important;text-align:center;padding:12px 8px;">
+        <div style="font-size:11.5px;color:#ffe6a3;font-weight:700;letter-spacing:0.6px;">${goldSvg} 獲得金幣</div>
+        <div style="font-size:24px;font-weight:900;color:#fff4c4;margin:4px 0 2px;text-shadow:0 2px 0 #000;">+${summary.goldGain}</div>
+        <div style="font-size:10.5px;color:#f0cf86;">目前持有 ${G.gold} 金幣</div>
+      </div>
+    </div>
+    <div class="card-item" style="padding:8px 10px;margin-bottom:4px;">
+      <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-bottom:4px;">
+        <span>Lv.${G.level} 經驗條進度</span>
+        <span>${curExp} / ${needExp}（${expPct}%）</span>
+      </div>
+      <div class="bar-track" style="height:10px;margin:0;">
+        <div class="bar-fill" style="background:#4aa3e8;width:${expPct}%;"></div>
+      </div>
+    </div>
+    ${lootHtml}
+    ${noticeHtml}
+    ${lvNote}
+    <div style="display:flex;justify-content:flex-end;margin-top:12px;">
+      <button class="btn btn-primary" id="btnWinConfirm" style="width:100%;padding:10px;font-size:14px;">${confirmLabel}</button>
+    </div>
+  `);
+  if ($('mWinClose')) $('mWinClose').onclick = onConfirm;
+  if ($('btnWinConfirm')) $('btnWinConfirm').onclick = onConfirm;
 }
 
 function showBattleLevelUpModal(info) {
@@ -2768,28 +3046,44 @@ function renderBattleBackdrop(d) {
 
 function renderBattleScene() {
   if (!BT || !DG) return;
+  const isFrozen = (BT.hitStop || 0) > 0;
+  if (isFrozen) BT.hitStop--;
+
   ctx.save();
   ctx.scale(1.5, 1.5);
   renderBattleBackdrop(DG.dungeon);
 
-  const sx = BT.shake > 0 ? Math.round((Math.random() - 0.5) * 8) : 0;
-  if (BT.shake > 0) BT.shake--;
+  const shakePow = BT.shake > 0 ? Math.min(12, BT.shake * 0.65) : 0;
+  const sx = BT.shake > 0 ? Math.round((Math.random() - 0.5) * shakePow * (BT.shakeDx || 1) * 1.8) : 0;
+  const sy = BT.shake > 0 ? Math.round((Math.random() - 0.5) * shakePow * (BT.shakeDy || 0.5) * 1.5) : 0;
+  if (BT.shake > 0 && !isFrozen) BT.shake--;
+  else if (BT.shake > 0 && isFrozen) BT.shake = Math.max(1, BT.shake - 0.25);
 
-  // Smooth Diagonal Melee Lunge Offsets (Hero lunges up-right from back-view, Enemy dashes down-left!)
+  // Smooth Diagonal Melee Lunge Offsets (paused during Hitstop for tactile "meat-cut" feel!)
   let heroDx = 0, heroDy = 0;
   if (BT.heroLunge > 0) {
     const p = Math.sin((BT.heroLunge / 18) * Math.PI);
     heroDx = Math.round(p * 125);
     heroDy = -Math.round(p * 24);
-    BT.heroLunge--;
+    if (!isFrozen) BT.heroLunge--;
   }
   let enemyDx = 0, enemyDy = 0;
   if (BT.enemyLunge > 0) {
     const p = Math.sin((BT.enemyLunge / 16) * Math.PI);
     enemyDx = -Math.round(p * 110);
     enemyDy = Math.round(p * 20);
-    BT.enemyLunge--;
+    if (!isFrozen) BT.enemyLunge--;
   }
+
+  // Hit squash/stretch & knockback offsets
+  const sqRatio = BT.enemySquash > 0 ? Math.sin((BT.enemySquash / 10) * Math.PI) : 0;
+  if (BT.enemySquash > 0 && !isFrozen) BT.enemySquash--;
+  const eFlash = BT.enemyFlash > 0;
+  if (BT.enemyFlash > 0) BT.enemyFlash--;
+  const hFlash = BT.heroFlash > 0;
+  if (BT.heroFlash > 0) BT.heroFlash--;
+  const kbX = sqRatio > 0 ? Math.round(sqRatio * 10) : 0;
+  const kbY = sqRatio > 0 ? -Math.round(sqRatio * 4) : 0;
 
   // Enemy (or Custom 64x64 Boss Model!) on upper-right diagonal battle pad + Reinforcements
   const isBoss = BT.entity.isMidBoss || BT.entity.isBigBoss;
@@ -2798,24 +3092,38 @@ function renderBattleScene() {
     BT.reinforcements.forEach((r, idx) => {
       if (r.hp <= 0) return;
       const pos = rOffsets[idx % rOffsets.length];
-      drawEnemyBattleSprite(ctx, pos.x + sx + Math.round(enemyDx * 0.7), pos.y + Math.round(enemyDy * 0.7), pos.sc, r.kind, r.tint, r.pal, r.dgId, r.dpId);
+      drawEnemyBattleSprite(ctx, pos.x + sx + Math.round(enemyDx * 0.7), pos.y + sy + Math.round(enemyDy * 0.7), pos.sc, r.kind, r.tint, r.pal, r.dgId, r.dpId);
     });
   }
   if (BT.enemy.hp > 0) {
+    ctx.save();
+    if (sqRatio > 0) {
+      ctx.translate(458 + sx + enemyDx + kbX, 224 + sy + enemyDy + kbY);
+      ctx.scale(1 + sqRatio * 0.16, 1 - sqRatio * 0.14);
+      ctx.translate(-(458 + sx + enemyDx + kbX), -(224 + sy + enemyDy + kbY));
+    }
+    if (eFlash) {
+      try { ctx.filter = 'brightness(3.8) contrast(0.6)'; } catch {}
+    }
     if (BT.entity && BT.entity.isCalamity && typeof drawDpCalamitySprite === 'function') {
       if (typeof drawCalamityAura === 'function') {
-        drawCalamityAura(ctx, 458 + sx + enemyDx, 224 + enemyDy, 86, 17, animTick, BT.enemy.tint || '#b06ef3');
+        try { ctx.filter = 'none'; } catch {}
+        drawCalamityAura(ctx, 458 + sx + enemyDx, 224 + sy + enemyDy, 86, 17, animTick, BT.enemy.tint || '#b06ef3');
+        if (eFlash) { try { ctx.filter = 'brightness(3.8) contrast(0.6)'; } catch {} }
       }
-      drawDpCalamitySprite(ctx, BT.enemy.dpId || BT.entity.dpId, 458 + sx + enemyDx, 228 + enemyDy, 2.35, false);
+      drawDpCalamitySprite(ctx, BT.enemy.dpId || BT.entity.dpId, 458 + sx + enemyDx + kbX, 228 + sy + enemyDy + kbY, 2.35, false);
     } else if (isBoss) {
-      drawBossBattleSprite(ctx, 394 + sx + enemyDx, 106 + enemyDy, 2.0, BT.enemy.name, BT.entity.isBigBoss, animTick, DG.dungeon.accentCol || '#ffe066', BT.enemy.dpId || BT.entity.dpId);
+      drawBossBattleSprite(ctx, 394 + sx + enemyDx + kbX, 106 + sy + enemyDy + kbY, 2.0, BT.enemy.name, BT.entity.isBigBoss, animTick, DG.dungeon.accentCol || '#ffe066', BT.enemy.dpId || BT.entity.dpId);
     } else {
       if (BT.entity && BT.entity.isElite) {
-        // 對齊戰鬥平台圓心 (458, 224) 與扁平透視比例，讓光環平貼場地
-        drawEliteAura(ctx, 458 + sx + enemyDx, 224 + enemyDy, 80, 15, animTick);
+        try { ctx.filter = 'none'; } catch {}
+        drawEliteAura(ctx, 458 + sx + enemyDx, 224 + sy + enemyDy, 80, 15, animTick);
+        if (eFlash) { try { ctx.filter = 'brightness(3.8) contrast(0.6)'; } catch {} }
       }
-      drawEnemyBattleSprite(ctx, 415 + sx + enemyDx, 148 + enemyDy, 3.3, BT.enemy.kind, BT.enemy.tint, BT.enemy.pal, BT.enemy.dgId, BT.enemy.dpId);
+      drawEnemyBattleSprite(ctx, 415 + sx + enemyDx + kbX, 148 + sy + enemyDy + kbY, 3.3, BT.enemy.kind, BT.enemy.tint, BT.enemy.pal, BT.enemy.dgId, BT.enemy.dpId);
     }
+    try { ctx.filter = 'none'; } catch {}
+    ctx.restore();
   }
   if (BT.reinforcements && BT.reinforcements.length) {
     const tgt = getActiveEnemyTarget();
@@ -2836,7 +3144,13 @@ function renderBattleScene() {
   }
 
   // GBA FireRed/LeafGreen Back-View Upper-Body Hero standing cleanly ON the foreground elliptical disc!
-  drawHeroBattleBackSprite(ctx, 98 + heroDx, 138 + heroDy, 2.0, G.gender, G.classId, BT.heroLunge > 0 ? 1 : 0);
+  ctx.save();
+  if (hFlash) {
+    try { ctx.filter = 'brightness(2.8) sepia(0.4) hue-rotate(-30deg)'; } catch {}
+  }
+  drawHeroBattleBackSprite(ctx, 98 + heroDx + (hFlash ? -5 : 0), 138 + heroDy + (hFlash ? 3 : 0), 2.0, G.gender, G.classId, BT.heroLunge > 0 ? 1 : 0);
+  try { ctx.filter = 'none'; } catch {}
+  ctx.restore();
   const comps = G.activeCompanions.map(id => COMPANION_POOL.find(c => c.id === id)).filter(Boolean);
   comps.forEach((c, idx) => {
     const cxPos = idx === 0 ? 34 : 212;
@@ -2847,7 +3161,7 @@ function renderBattleScene() {
   // Render Distinct Melee Slash, Ranged Beam/Orb, Enemy Claw & Aura FX!
   BT.fx = (BT.fx || []).filter(f => f.tick < f.max);
   BT.fx.forEach(f => {
-    f.tick++;
+    if (!isFrozen) f.tick++;
     const prog = f.tick / f.max;
     if (f.type === 'levelUp') {
       ctx.save();
@@ -2902,6 +3216,160 @@ function renderBattleScene() {
         const r = 10 + prog * 42;
         px(ctx, f.x + Math.cos(a) * r, f.y + Math.sin(a) * r, 4, 4, sp % 2 === 0 ? '#fda4af' : '#9f1239');
       }
+      ctx.restore();
+    } else if (f.type === 'chanceFinish') {
+      ctx.save();
+      const isKill = !!f.isKill;
+      const fadeOut = Math.max(0, 1 - Math.pow(Math.max(0, prog - 0.18) / 0.82, 1.35));
+
+      // 1. 瞬間翠綠白光切入閃屏（僅前 24% 幀）＋放射光芒
+      if (prog < 0.24) {
+        const flashK = 1 - prog / 0.24;
+        ctx.fillStyle = `rgba(110, 255, 175, ${(flashK * (isKill ? 0.38 : 0.22)).toFixed(2)})`;
+        ctx.fillRect(0, 0, 640, 360);
+      }
+
+      // 2. 雙層擴散衝擊波（地面橢圓氣浪 ＋ 傾斜能量環）
+      ctx.globalAlpha = fadeOut * 0.9;
+      ctx.strokeStyle = '#4cff95';
+      ctx.lineWidth = Math.max(1, 5.5 * (1 - prog * 0.72));
+      ctx.beginPath();
+      ctx.ellipse(f.x, f.y + 16, 20 + prog * (isKill ? 102 : 76), 7 + prog * 28, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#ffe066';
+      ctx.lineWidth = Math.max(1, 3.2 * (1 - prog * 0.65));
+      ctx.beginPath();
+      ctx.ellipse(f.x, f.y, 12 + prog * (isKill ? 78 : 58), 8 + prog * (isKill ? 42 : 30), -0.35, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // 3. 弧形尖鋒月牙揮砍（兩段交錯弧斬，取代生硬直線／長方形）
+      const drawCrescentSlash = (angle, sweepStart, sweepEnd, radius, maxThick, localProg, flipY) => {
+        if (localProg <= 0 || localProg >= 1) return;
+        const head = sweepStart + (sweepEnd - sweepStart) * Math.min(1, Math.pow(localProg, 0.52));
+        const tail = sweepStart + (sweepEnd - sweepStart) * Math.max(0, (localProg - 0.28) / 0.72);
+        const span = head - tail;
+        if (span <= 0.03) return;
+        const fade = Math.max(0, 1 - Math.pow(localProg, 1.45));
+        const steps = 16;
+
+        const buildBlade = (thickScale, rOffset) => {
+          const outerPts = [];
+          const innerPts = [];
+          for (let i = 0; i <= steps; i++) {
+            const u = i / steps;
+            const a = tail + span * u;
+            // 兩端尖銳收斂、中前段飽滿的刀弧厚度
+            const profile = Math.sin(u * Math.PI) * Math.pow(u, 0.35);
+            const th = maxThick * thickScale * profile;
+            const rO = radius + rOffset + th * 0.55;
+            const rI = Math.max(2, radius + rOffset - th * 0.95);
+            outerPts.push([Math.cos(a) * rO, Math.sin(a) * rO * 0.62 * flipY]);
+            innerPts.push([Math.cos(a) * rI, Math.sin(a) * rI * 0.62 * flipY]);
+          }
+          ctx.beginPath();
+          ctx.moveTo(outerPts[0][0], outerPts[0][1]);
+          for (let i = 1; i < outerPts.length; i++) ctx.lineTo(outerPts[i][0], outerPts[i][1]);
+          for (let i = innerPts.length - 1; i >= 0; i--) ctx.lineTo(innerPts[i][0], innerPts[i][1]);
+          ctx.closePath();
+          ctx.fill();
+        };
+
+        ctx.save();
+        ctx.translate(f.x, f.y);
+        ctx.rotate(angle);
+        ctx.globalAlpha = fade * 0.96;
+        // 殘影外暈
+        ctx.fillStyle = 'rgba(18, 95, 52, 0.55)';
+        buildBlade(1.45, -3);
+        // 翠綠刀弧主體
+        ctx.fillStyle = '#4cff95';
+        buildBlade(1.05, 0);
+        // 黃銅金銳邊
+        ctx.fillStyle = '#ffe066';
+        buildBlade(0.62, 2);
+        // 純白鋒芯
+        ctx.fillStyle = '#ffffff';
+        buildBlade(0.32, 3.5);
+        ctx.restore();
+      };
+
+      const p1 = Math.min(1, prog / 0.68);
+      const p2 = Math.min(1, Math.max(0, (prog - 0.10) / 0.72));
+      drawCrescentSlash(-0.55, -1.75, 1.35, isKill ? 74 : 58, isKill ? 24 : 18, p1, 1);
+      drawCrescentSlash( 0.62, -1.65, 1.45, isKill ? 70 : 54, isKill ? 21 : 16, p2, -1);
+
+      // 4. 中心十字星芒閃光（命中瞬間爆亮）
+      if (prog < 0.55) {
+        const starK = 1 - prog / 0.55;
+        const rBig = (isKill ? 44 : 32) * (0.45 + prog * 1.15);
+        const rSm = rBig * 0.22;
+        ctx.save();
+        ctx.translate(f.x, f.y);
+        ctx.rotate(prog * 0.8);
+        ctx.globalAlpha = starK;
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        for (let i = 0; i < 8; i++) {
+          const r = (i % 2 === 0) ? rBig : rSm;
+          const a = (i * Math.PI) / 4;
+          if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+          else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // 5. 高速火花曳光（線狀飛散粒子）
+      const streakCnt = isKill ? 22 : 14;
+      for (let i = 0; i < streakCnt; i++) {
+        const seed = Math.sin(i * 12.9898 + 78.233) * 43758.5453;
+        const rnd = seed - Math.floor(seed);
+        const ang = (Math.PI * 2 * i) / streakCnt + (rnd - 0.5) * 0.35;
+        const spd = (isKill ? 88 : 62) * (0.55 + rnd * 0.75);
+        const ease = 1 - Math.pow(1 - prog, 2.2);
+        const dist = 6 + spd * ease;
+        const len = Math.max(2, (16 + rnd * 14) * (1 - prog * 0.78));
+        const grav = prog * prog * 28;
+        const x2 = f.x + Math.cos(ang) * dist;
+        const y2 = f.y + Math.sin(ang) * dist + grav;
+        const x1 = x2 - Math.cos(ang) * len;
+        const y1 = y2 - Math.sin(ang) * len;
+        ctx.globalAlpha = Math.max(0, (1 - prog) * 0.95);
+        ctx.strokeStyle = (i % 3 === 0) ? '#ffffff' : (i % 2 === 0) ? '#4cff95' : '#ffe066';
+        ctx.lineWidth = (i % 3 === 0) ? 2.6 : 1.8;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+      }
+
+      // 6. 翠金結晶碎屑 ＋ 上升餘燼粒子
+      const shardCnt = isKill ? 18 : 11;
+      for (let i = 0; i < shardCnt; i++) {
+        const seed = Math.sin(i * 41.31 + 19.7) * 19412.31;
+        const rnd = seed - Math.floor(seed);
+        const ang = (Math.PI * 2 * i) / shardCnt + 0.25 + (rnd - 0.5) * 0.5;
+        const r = (isKill ? 96 : 68) * (0.4 + rnd * 0.85) * (1 - Math.pow(1 - prog, 2.6));
+        const sx = f.x + Math.cos(ang) * r;
+        const sy = f.y + Math.sin(ang) * r - prog * 18 * (i % 2 === 0 ? 1 : -0.4);
+        const sz = (i % 3 === 0 ? 5.5 : 3.5) * (1 - prog * 0.65);
+        ctx.save();
+        ctx.translate(sx, sy);
+        ctx.rotate(prog * (4 + rnd * 5) * (i % 2 === 0 ? 1 : -1));
+        ctx.globalAlpha = fadeOut;
+        ctx.fillStyle = (i % 3 === 0) ? '#ffffff' : (i % 2 === 0) ? '#4cff95' : '#ffe066';
+        ctx.beginPath();
+        ctx.moveTo(0, -sz);
+        ctx.lineTo(sz * 0.65, 0);
+        ctx.lineTo(0, sz);
+        ctx.lineTo(-sz * 0.65, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
       ctx.restore();
     } else if (f.type === 'slash' || f.type === 'enemySlash') {
       // Enhanced double-crescent slash arc + shockwave + 10 dynamic sparks
@@ -2966,15 +3434,72 @@ function renderBattleScene() {
     }
   });
 
-  // Floating combat numbers (drawn crisp on canvas for instant feedback)
+  // Pixel Elemental Particles Layer
+  if (Array.isArray(BT.particles) && BT.particles.length) {
+    BT.particles = BT.particles.filter(p => p.life > 0);
+    BT.particles.forEach(p => {
+      if (!isFrozen) {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += p.gravity;
+        p.vx *= 0.96;
+        p.life--;
+      }
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, Math.min(1, p.life / 18));
+      ctx.fillStyle = p.color;
+      ctx.fillRect(Math.round(p.x), Math.round(p.y), p.size, p.size);
+      ctx.restore();
+    });
+  }
+
+  // High-contrast radial speed lines on Crits / KO Finishers (center stays completely clear!)
+  if (BT.speedLineTick > 0) {
+    BT.speedLineTick--;
+    ctx.save();
+    ctx.globalAlpha = Math.min(0.65, BT.speedLineTick / 12);
+    ctx.strokeStyle = BT.speedLineTick % 2 === 0 ? '#fff6cc' : '#ff9e4d';
+    ctx.lineWidth = 2.5;
+    const cx = 320, cy = 180;
+    for (let i = 0; i < 20; i++) {
+      const ang = (Math.PI * 2 * i) / 20 + ((BT.speedLineTick * 0.13) % 0.4);
+      const r1 = 175 + (i % 3) * 24;
+      const r2 = 410;
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(ang) * r1, cy + Math.sin(ang) * r1);
+      ctx.lineTo(cx + Math.cos(ang) * r2, cy + Math.sin(ang) * r2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // Floating combat numbers (steady vertical drift, subtle settle-in, crisp outline for easy reading)
   BT.floats = BT.floats.filter(f => f.life > 0);
   BT.floats.forEach(f => {
-    f.y -= 0.7; f.life--;
-    ctx.font = 'bold 16px sans-serif';
-    ctx.fillStyle = '#1b1426';
-    ctx.fillText(f.text, f.x + 1, f.y + 1);
+    if (!isFrozen) {
+      f.x += (f.vx || 0);
+      f.y += (f.vy !== undefined ? f.vy : -0.45);
+      f.vy = (f.vy !== undefined ? f.vy : -0.45) * 0.975;
+      f.life--;
+    }
+    const maxL = f.maxLife || 62;
+    const age = maxL - f.life;
+    const baseSc = f.scale || 1.0;
+    const pop = age < 6 ? (1 + (1 - age / 6) * 0.14) : 1.0;
+    const fontPx = Math.round(15 * baseSc * pop);
+    const alpha = age < 4 ? Math.min(1, 0.6 + age * 0.1) : (f.life < 16 ? Math.max(0, f.life / 16) : 1);
+    const rx = Math.round(f.x);
+    const ry = Math.round(f.y);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.font = `800 ${fontPx}px sans-serif`;
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#140e0a';
+    ctx.strokeText(f.text, rx, ry);
     ctx.fillStyle = f.color;
-    ctx.fillText(f.text, f.x, f.y);
+    ctx.fillText(f.text, rx, ry);
+    ctx.restore();
   });
   ctx.restore();
 }

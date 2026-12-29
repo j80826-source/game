@@ -12,6 +12,7 @@ function closeModal() {
     window._sgModalAnimTimer = null;
   }
   if (typeof stopHsModalRefresh === 'function') stopHsModalRefresh();
+  if ($('modalCard')) $('modalCard').removeAttribute('data-venue');
   $('modalBackdrop').classList.remove('open');
   setTimeout(() => {
     if (typeof maybeTriggerFairyWorldIntro === 'function') maybeTriggerFairyWorldIntro(false);
@@ -1511,7 +1512,7 @@ function buildBagStatusPanelHtml() {
 }
 
 /* Backpack Modal (Usable anytime in Dungeon or World: Potions, Weapons, Armors, 3 Accessory Slots) */
-function openBagModal(activeTab = 'items', preserveScroll = false) {
+function openBagModal(activeTab = 'hub', preserveScroll = false) {
   const prevCardScroll = (preserveScroll && $('modalCard')) ? $('modalCard').scrollTop : 0;
   const prevBodyScroll = (preserveScroll && $('bagContent')) ? $('bagContent').scrollTop : 0;
   const wep = getWeapon();
@@ -1526,29 +1527,70 @@ function openBagModal(activeTab = 'items', preserveScroll = false) {
   const _hdrMainAtk = Math.round(((_hdrIsRanged ? getPlayerRanged() : getPlayerMelee()) + (wep.atk || 0)) * (1 + _hdrAtkPct / 100));
   const _hdrTotalDef = Math.round(getPlayerDef() * (1 + _hdrDefPct / 100));
   const _hdrCritPct = Math.min(100, Math.round(((getClass().critBase || 0) * 100 + (wep.effect === 'crit' ? 12 : 0) + getAccBonus('critBonus') + ((_hdrMeal && _hdrMeal.buff && _hdrMeal.buff.critAdd) ? _hdrMeal.buff.critAdd * 100 : 0)) * 10) / 10);
+  const _bagIcon = (k, s = 34) => (typeof window.uiIconHtml === 'function') ? window.uiIconHtml(k, s) : '';
+  const _tabTitles = {
+    status: '角色狀態一覽',
+    items: '藥水與隨身道具',
+    weapons: `武器裝備（${G.weapons.length}）`,
+    armors: `防具裝備（${G.armors.length}）`,
+    acc: `裝飾品 3 格（${G.accessories.length}）`
+  };
+  const _potTotal = (G.items.hpPot || 0) + (G.items.mpPot || 0) + (G.items.hiHpPot || 0) + (G.items.hiMpPot || 0);
 
   openModal(`
     <div class="modal-header">
-      <h2>🎒 冒險者背包（地下城隨時可用藥與換裝）</h2>
+      <h2 style="display:flex;align-items:center;gap:8px;">${_bagIcon('bag', 24)} 冒險者背包</h2>
       <button class="close-btn" id="mClose">✕</button>
     </div>
     <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px;" class="card-item">
       <canvas id="bagHeroPrev" width="64" height="96" style="width:52px;height:78px;image-rendering:pixelated;background:#161226;border:1px solid var(--border);border-radius:8px;flex-shrink:0;"></canvas>
       <div style="font-size:12px;line-height:1.5;flex:1;">
         <div><strong>${G.account.username}</strong>（${getClass().name} Lv.${G.level}）｜HP <strong style="color:#ff8a93">${G.hp}/${mhp}</strong>｜MP <strong style="color:#7cc0ff">${G.mp}/${mmp}</strong></div>
-        <div>⚔️ 武器：<strong>${wep.name}</strong>（攻+${wep.atk}｜${elemById(wep.element).icon}${elemById(wep.element).name}）</div>
-        <div>🛡️ 防具：<strong>${arm.name}</strong>（防+${arm.def}）｜總攻 <strong style="color:#ffe6a3;">${_hdrMainAtk}</strong>｜總防 <strong style="color:#9cf0c4;">${_hdrTotalDef}</strong>｜爆擊 <strong style="color:#ffdf6b;">${_hdrCritPct}%</strong></div>
+        <div>武器：<strong>${wep.name}</strong>（攻+${wep.atk}｜${elemById(wep.element).icon}${elemById(wep.element).name}）</div>
+        <div>防具：<strong>${arm.name}</strong>（防+${arm.def}）｜總攻 <strong style="color:#ffe6a3;">${_hdrMainAtk}</strong>｜總防 <strong style="color:#9cf0c4;">${_hdrTotalDef}</strong>｜爆擊 <strong style="color:#ffdf6b;">${_hdrCritPct}%</strong></div>
       </div>
     </div>
-    <div style="display:flex;gap:5px;margin-bottom:10px;flex-wrap:wrap;">
-      <button class="skill-tab ${activeTab==='status'?'active':''}" id="bTabStatus">📊 角色狀態</button>
-      <button class="skill-tab ${activeTab==='items'?'active':''}" id="bTabItems">🧪 藥水道具</button>
-      <button class="skill-tab ${activeTab==='weapons'?'active':''}" id="bTabWep">⚔️ 武器 (${G.weapons.length})</button>
-      <button class="skill-tab ${activeTab==='armors'?'active':''}" id="bTabArm">🛡️ 防具 (${G.armors.length})</button>
-      <button class="skill-tab ${activeTab==='acc'?'active':''}" id="bTabAcc">💍 裝飾品 3格 (${G.accessories.length})</button>
-      ${typeof openMealBagModal === 'function' ? '<button class="skill-tab" id="bTabMeals" style="border-color:#f5be48;color:#ffe9a8;">🍱 料理／戰前餐</button>' : ''}
-    </div>
-    <div id="bagContent" style="max-height:${activeTab==='status'?'min(46vh,360px)':'250px'};overflow-y:auto;"></div>
+    ${activeTab === 'hub' ? `
+      <div class="npc-hub-grid" style="margin-top:6px;">
+        <button class="npc-hub-card tone-blue" id="bTabStatus">
+          ${_bagIcon('account', 34)}
+          <span class="npc-hub-title">角色狀態</span>
+          <span class="npc-hub-sub">攻防・爆擊・回血回魔總覽</span>
+        </button>
+        <button class="npc-hub-card tone-green" id="bTabItems">
+          ${_bagIcon('alchemy', 34)}
+          <span class="npc-hub-title">藥水道具</span>
+          <span class="npc-hub-sub">藥水 ×${_potTotal}・口袋魔法・鑰匙</span>
+        </button>
+        <button class="npc-hub-card tone-red" id="bTabWep">
+          ${_bagIcon('anvil', 34)}
+          <span class="npc-hub-title">武器 (${G.weapons.length})</span>
+          <span class="npc-hub-sub">切換・鎖定・整理武器</span>
+        </button>
+        <button class="npc-hub-card tone-blue" id="bTabArm">
+          ${_bagIcon('shield', 34)}
+          <span class="npc-hub-title">防具 (${G.armors.length})</span>
+          <span class="npc-hub-sub">切換・鎖定・整理防具</span>
+        </button>
+        <button class="npc-hub-card tone-void" id="bTabAcc">
+          ${_bagIcon('calamity', 34)}
+          <span class="npc-hub-title">裝飾品 (${G.accessories.length})</span>
+          <span class="npc-hub-sub">裝備 3 格飾品與套裝效果</span>
+        </button>
+        ${typeof openMealBagModal === 'function' ? `
+        <button class="npc-hub-card tone-gold" id="bTabMeals">
+          ${_bagIcon('restaurant', 34)}
+          <span class="npc-hub-title">料理／戰前餐</span>
+          <span class="npc-hub-sub">${_hdrMeal ? `生效中：${_hdrMeal.name}` : '食用料理與檢視增益'}</span>
+        </button>` : ''}
+      </div>
+    ` : `
+      <div class="npc-sub-bar">
+        <button class="btn" id="bTabBack">← 返回背包</button>
+        <div class="npc-sub-title">${_tabTitles[activeTab] || '背包內容'}</div>
+      </div>
+      <div id="bagContent" style="max-height:${activeTab==='status'?'min(50vh,400px)':'min(46vh,360px)'};overflow-y:auto;"></div>
+    `}
   `);
   if ($('bTabMeals')) $('bTabMeals').onclick = () => { AudioSys.sfxClick(); openMealBagModal(); };
 
@@ -1560,11 +1602,15 @@ function openBagModal(activeTab = 'items', preserveScroll = false) {
   drawBagPrev();
 
   $('mClose').onclick = closeModal;
-  $('bTabStatus').onclick = () => openBagModal('status');
-  $('bTabItems').onclick = () => openBagModal('items');
-  $('bTabWep').onclick = () => openBagModal('weapons');
-  $('bTabArm').onclick = () => openBagModal('armors');
-  $('bTabAcc').onclick = () => openBagModal('acc');
+  if (activeTab === 'hub') {
+    $('bTabStatus').onclick = () => { AudioSys.sfxClick(); openBagModal('status'); };
+    $('bTabItems').onclick = () => { AudioSys.sfxClick(); openBagModal('items'); };
+    $('bTabWep').onclick = () => { AudioSys.sfxClick(); openBagModal('weapons'); };
+    $('bTabArm').onclick = () => { AudioSys.sfxClick(); openBagModal('armors'); };
+    $('bTabAcc').onclick = () => { AudioSys.sfxClick(); openBagModal('acc'); };
+    return;
+  }
+  $('bTabBack').onclick = () => { AudioSys.sfxClick(); openBagModal('hub'); };
 
   const body = $('bagContent');
   if (activeTab === 'status') {
@@ -3385,40 +3431,4 @@ function updateTopHud() {
   hudAvatarCtx.clearRect(0, 0, 32, 32);
   drawHeroSprite(hudAvatarCtx, 0, 0, 1, G.gender, G.classId, 0, null, null, 'down', true);
 }
-
-/* ============================================================
-   14. MAIN LOOP & INITIALIZATION
-   ============================================================ */
-function loop() {
-  animTick++;
-  drawGuideFairy(animTick);
-  if (MODE === 'world') renderWorldMap();
-  else if (MODE === 'town' && typeof renderTown === 'function') renderTown();
-  else if (MODE === 'homestead' && typeof renderHomestead === 'function') renderHomestead();
-  else if (MODE === 'home' && typeof renderHome === 'function') renderHome();
-  else if (MODE === 'dungeon') { updateDungeon(); renderDungeon(); }
-  else if (MODE === 'battle') renderBattleScene();
-  if (BATTLE_TRANSITION.active) renderBattleTransition();
-  requestAnimationFrame(loop);
-}
-
-window.onload = () => {
-  initJoystick();
-  if ($('btnQuickTravel')) $('btnQuickTravel').onclick = () => { AudioSys.sfxClick(); openQuickTravelModal(); };
-  if ($('btnWmInteract')) $('btnWmInteract').onclick = (e) => { e.stopPropagation(); triggerWorldInteract(); };
-  if ($('btnWmRun')) $('btnWmRun').onclick = (e) => { e.stopPropagation(); toggleWorldRun(); };
-  const activeUser = safeGetLS(ACTIVE_KEY);
-  const all = loadAllLocalAccounts();
-  if (activeUser && all[activeUser] && !all[activeUser]._isGuestPlaceholder) {
-    G = migrateSave(all[activeUser]);
-    delete G._isGuestPlaceholder;
-    setMode('world');
-    if (G.daily.lastClaimDate !== todayStr()) openDailyModal();
-  } else {
-    G = createDefaultSave();
-    G._isGuestPlaceholder = true;
-    setMode('world');
-    openAccountModal(true);
-  }
-  requestAnimationFrame(loop);
-};
+// （主迴圈 loop() 與啟動初始化已統一移至 06b_fairy_hud_events.js，避免重複定義與雙倍執行）

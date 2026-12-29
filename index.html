@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>異世界自然科冒險 RPG — 國中學習遊戲 v1.0</title>
 <link rel="preload" as="image" href="./assets/town/town_bg.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&family=Noto+Serif+TC:wght@700;900&display=swap" media="print" onload="this.media='all'">
 <style>
   :root {
     --bg: #140d09;
@@ -1742,35 +1744,39 @@ body[data-mode="battle"] #battleCmdPanel {
           </div>
           <div class="menu-grid-3x2">
             <button id="btnDaily" class="menu-grid-btn accent" type="button">
-              <svg width="20" height="20" viewBox="0 0 16 16" style="flex-shrink:0"><rect x="2" y="3" width="12" height="11" rx="2" fill="#f2b749"/><rect x="3" y="6" width="10" height="7" fill="#fff4cc"/><rect x="4" y="1" width="2" height="3" fill="#ffe680"/><rect x="10" y="1" width="2" height="3" fill="#ffe680"/><rect x="6" y="8" width="4" height="3" fill="#e65560"/></svg>
+              <span data-uii="daily" data-uii-size="28"></span>
               <span>每日簽到</span>
             </button>
             <button id="btnBag" class="menu-grid-btn" type="button">
-              <svg width="20" height="20" viewBox="0 0 16 16" style="flex-shrink:0"><rect x="3" y="5" width="10" height="9" rx="2" fill="#9c6234"/><rect x="5" y="2" width="6" height="3" rx="1" fill="#6e411f"/><rect x="4" y="8" width="8" height="2" fill="#f2c94c"/><rect x="7" y="7" width="2" height="4" fill="#ffe899"/></svg>
+              <span data-uii="bag" data-uii-size="28"></span>
               <span>冒險背包</span>
             </button>
             <button id="btnShop" class="menu-grid-btn" type="button">
-              <svg width="20" height="20" viewBox="0 0 16 16" style="flex-shrink:0"><polygon points="1,6 15,6 13,2 3,2" fill="#e65560"/><rect x="2" y="6" width="12" height="8" fill="#f7ebd2"/><rect x="6" y="9" width="4" height="5" fill="#7d4e2d"/><rect x="3" y="7" width="2" height="2" fill="#5dade2"/><rect x="11" y="7" width="2" height="2" fill="#5dade2"/></svg>
+              <span data-uii="alchemy" data-uii-size="28"></span>
               <span>裝備商店</span>
             </button>
             <button id="btnChar" class="menu-grid-btn" type="button">
-              <svg width="20" height="20" viewBox="0 0 16 16" style="flex-shrink:0"><polygon points="8,1 14,4 13,11 8,15 3,11 2,4" fill="#5dade2"/><polygon points="8,3 12,5 11,10 8,13 5,10 4,5" fill="#d6ecff"/><rect x="7" y="5" width="2" height="6" fill="#f2b749"/><rect x="5" y="7" width="6" height="2" fill="#f2b749"/></svg>
+              <span data-uii="job" data-uii-size="28"></span>
               <span>角色轉職</span>
             </button>
             <button id="btnComp" class="menu-grid-btn" type="button">
-              <svg width="20" height="20" viewBox="0 0 16 16" style="flex-shrink:0"><circle cx="8" cy="10" r="4" fill="#58d68d"/><circle cx="4" cy="6" r="2" fill="#58d68d"/><circle cx="8" cy="4" r="2" fill="#58d68d"/><circle cx="12" cy="6" r="2" fill="#58d68d"/></svg>
+              <span data-uii="comp" data-uii-size="28"></span>
               <span>隨從夥伴</span>
             </button>
             <button id="btnAccount" class="menu-grid-btn" type="button">
-              <svg width="20" height="20" viewBox="0 0 16 16" style="flex-shrink:0"><path d="M4 12h8a3 3 0 0 0 .5-5.95A4.5 4.5 0 0 0 4.2 5.2 3.2 3.2 0 0 0 4 12z" fill="#7cc0ff"/><rect x="7" y="7" width="2" height="4" fill="#1b2640"/></svg>
+              <span data-uii="account" data-uii-size="28"></span>
               <span>帳號存檔</span>
             </button>
-            <button id="btnHealSkill" class="menu-grid-btn" type="button" style="grid-column: 1 / -1;">
-              <svg width="20" height="20" viewBox="0 0 16 16" style="flex-shrink:0"><rect x="2" y="2" width="12" height="12" rx="3" fill="#2b7a5b"/><rect x="7" y="4" width="2" height="8" fill="#a7f3d0"/><rect x="4" y="7" width="8" height="2" fill="#a7f3d0"/></svg>
-              <span>回復技能（主選單施放）</span>
+            <button id="btnQuestLog" class="menu-grid-btn" type="button">
+              <span data-uii="quest" data-uii-size="28"></span>
+              <span>承接任務</span>
             </button>
-            <button id="btnLogout" class="menu-grid-btn" type="button" style="grid-column: 1 / -1; background: linear-gradient(180deg, rgba(168,44,62,0.34), rgba(108,24,38,0.42)); border-color: rgba(242,107,122,0.5); color: #ffd4d8;">
-              <svg width="20" height="20" viewBox="0 0 16 16" style="flex-shrink:0"><path d="M2 2h7v3H7V4H4v8h3v-1h2v3H2V2z" fill="#ff9aa2"/><path d="M10 5l4 3-4 3V9H6V7h4V5z" fill="#ffd4d8"/></svg>
+            <button id="btnHealSkill" class="menu-grid-btn row-btn" type="button" style="grid-column: 1 / -1;">
+              <span data-uii="heal" data-uii-size="24"></span>
+              <span>回復技能</span>
+            </button>
+            <button id="btnLogout" class="menu-grid-btn row-btn" type="button" style="grid-column: 1 / -1; background: linear-gradient(180deg, rgba(168,44,62,0.34), rgba(108,24,38,0.42)); border-color: rgba(242,107,122,0.5); color: #ffd4d8;">
+              <span data-uii="logout" data-uii-size="24"></span>
               <span>登出帳號</span>
             </button>
           </div>
@@ -1783,7 +1789,7 @@ body[data-mode="battle"] #battleCmdPanel {
   <main id="stageWrap">
     <div id="stage">
       <div id="stageScreen">
-        <img id="worldMapImg" src="./assets/maps/world_map.jpeg" alt="異世界大地圖">
+        <img id="worldMapImg" data-src="./assets/maps/world_map.jpeg" alt="異世界大地圖" loading="lazy">
         <canvas id="gameCanvas" width="960" height="540"></canvas>
         <div id="mapLabelsLayer"></div>
         <div class="map-title-box">
@@ -1947,7 +1953,7 @@ body[data-mode="battle"] #battleCmdPanel {
         <!-- Turn-Based Battle UI -->
         <div id="battleUI">
           <div class="battle-top">
-            <div class="combatant-card interactive">
+            <div id="btPlayerCard" class="combatant-card interactive">
               <div class="combatant-title">
                 <span id="btPlayerName">冒險者</span>
                 <span id="btPlayerBuffs" style="font-size:10px;color:#8be8cb;"></span>

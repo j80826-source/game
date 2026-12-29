@@ -2519,29 +2519,6 @@ function drawCompanionBattleBackSprite(c, x, y, scale, compOrId, tick = 0) {
   c.imageSmoothingEnabled = prevSmooth;
 }
 
-function drawCompanionBattleBackSprite(c, x, y, scale, compOrId, tick = 0) {
-  const comp = getCompObj(compOrId);
-  if (!comp) return;
-  x = Math.round(x); y = Math.round(y);
-  const drawW = Math.round(64 * scale);
-  const drawH = Math.round(64 * scale);
-  const phase = Math.floor(tick / 12) % 6;
-  const key = `${comp.id}_back45_${phase}`;
-  if (!_compBt64Cache.has(key)) {
-    const off = window.NDSCompanionEngine.createBattleCanvas(
-      { species: comp.species, element: comp.element, rarity: comp.rarityKey, spriteKey: comp.spriteKey, isUr: comp.rarity === 'UR' },
-      { pose: 'back_45', frameTick: phase * 12 }
-    );
-    _compBt64Cache.set(key, off);
-  }
-  const cvs = _compBt64Cache.get(key);
-
-  const prevSmooth = c.imageSmoothingEnabled;
-  c.imageSmoothingEnabled = false;
-  c.drawImage(cvs, 0, 0, 64, 64, x, y, drawW, drawH);
-  c.imageSmoothingEnabled = prevSmooth;
-}
-
 function drawChestSprite(c, x, y, scale, opened = false, rare = false, advanced = false) {
   // Lush Zelda: The Minish Cap-style Ornate 3D-Beveled Treasure Chest (Normal / Advanced Sapphire / Boss Crimson)
   x = Math.round(x); y = Math.round(y);

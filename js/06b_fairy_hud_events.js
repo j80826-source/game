@@ -138,7 +138,8 @@ function openFairyHelpModal(topic = 'world') {
       '・<strong>💫 混亂</strong>：持續 3 回合，每回合 50% 機率自傷並導致攻擊失敗。<br>' +
       '<strong>【暴擊與先手】</strong><br>' +
       '・暴擊觸發時造成 <strong>1.5× 傷害</strong>（可由職業、技能與飾品詞條提高暴擊率）。<br>' +
-      '・<strong>盜賊</strong>天生擁有 20% 暴擊率，且進入任何戰鬥<strong>必定先手攻擊</strong>！'
+      '・<strong>盜賊</strong>天生擁有 20% 暴擊率，且進入任何戰鬥<strong>必定先手攻擊</strong>！' +
+      '<div style="margin-top:8px;"><button type="button" class="dg-btn" id="btnReplayBattleTut" style="background:#263c52;border-color:#6cd4fa;color:#e8fbff;">🧚‍♀️ 重播戰鬥畫面聚光燈教學</button></div>'
     },
     { id:'job',     label:'🌟 職業與轉職', body:'・初始選擇性別與職業後即固定，不可隨時更換。<br>・角色練至 <strong>Lv.30</strong> 時會獲得<strong>唯一一次轉職機會</strong>，可轉職為高爆擊近戰「盜賊」、高防回復「牧師」或無視防禦「砲師」，請謹慎決定！' },
     { id:'equip',   label:'💍 裝備與商店', body:'・商店僅限在<strong>大地圖</strong>或<strong>地下城 1F</strong>（蜜莉亞攤位）使用，可花金幣或對應稀有度結晶碎片兌換裝備。<br>・Lv.30 後商店會解鎖高級紅藍藥水（回復 80%）與攻防強化藥劑（+30% 三回合，不可疊加）。<br>・裝飾品僅由地下城寶箱隨機掉落，在背包「先點飾品、再點飾品格」即可穿戴。' },
@@ -170,6 +171,19 @@ function openFairyHelpModal(topic = 'world') {
       if (typeof maybeTriggerFairyWorldIntro === 'function') maybeTriggerFairyWorldIntro(true);
     };
   }
+  if ($('btnReplayBattleTut')) {
+    $('btnReplayBattleTut').onclick = () => {
+      AudioSys.sfxClick();
+      closeModal();
+      if (typeof MODE !== 'undefined' && MODE === 'battle' && typeof maybeTriggerBattleTutorial === 'function') {
+        maybeTriggerBattleTutorial(true);
+      } else if (typeof G !== 'undefined' && G && G.story) {
+        G.story.seenBattleIntro = false;
+        if (typeof persist === 'function') persist();
+        showToast('🧚‍♀️ 已重置！下次進入戰鬥時，露娜會再次為你介紹戰鬥畫面。');
+      }
+    };
+  }
   document.querySelectorAll('.fairy-q-btn').forEach(b => b.onclick = () => { AudioSys.sfxClick(); openFairyHelpModal(b.dataset.id); });
   $('fairySemSel').onchange = () => {
     G.quizSem = $('fairySemSel').value;
@@ -196,6 +210,10 @@ $('btnMainMenu').onclick = (e) => {
   AudioSys.sfxClick();
   const isOpen = $('mainMenuDropdown').classList.toggle('open');
   if ($('menuBackdrop')) $('menuBackdrop').classList.toggle('open', isOpen);
+  if (isOpen && $('btnQuestLog') && G && G.quests && G.quests.active && typeof SIDE_QUESTS !== 'undefined') {
+    const hasReady = Object.entries(G.quests.active).some(([qId, prog]) => SIDE_QUESTS[qId] && prog >= SIDE_QUESTS[qId].target);
+    $('btnQuestLog').classList.toggle('alert', hasReady);
+  }
 };
 if ($('menuBackdrop')) $('menuBackdrop').onclick = closeMenu;
 $('btnCloseMenu').onclick = (e) => {
@@ -209,13 +227,104 @@ document.addEventListener('click', (e) => {
 
 // Button bindings
 $('btnDaily').onclick = () => { closeMenu(); AudioSys.sfxClick(); openDailyModal(); };
-$('btnBag').onclick = () => { closeMenu(); AudioSys.sfxClick(); openBagModal('items'); };
-$('btnDgBag').onclick = () => { AudioSys.sfxClick(); openBagModal('items'); };
+$('btnBag').onclick = () => { closeMenu(); AudioSys.sfxClick(); openBagModal('hub'); };
+$('btnDgBag').onclick = () => { AudioSys.sfxClick(); openBagModal('hub'); };
 // $('btnShop').onclick = () => { closeMenu(); AudioSys.sfxClick(); openShopModal(); };$('btnShop').onclick = () => { closeMenu(); AudioSys.sfxClick(); openShopModal('hub'); };
 $('btnChar').onclick = () => { closeMenu(); AudioSys.sfxClick(); openCharModal(); };
 $('btnComp').onclick = () => { closeMenu(); AudioSys.sfxClick(); openCompModal(); };
 $('btnHealSkill').onclick = () => { closeMenu(); AudioSys.sfxClick(); openHealSkillModal(); };
 $('btnAccount').onclick = () => { closeMenu(); AudioSys.sfxClick(); openAccountModal(false); };
+if ($('btnQuestLog')) $('btnQuestLog').onclick = () => { closeMenu(); AudioSys.sfxClick(); openQuestLogModal('active'); };
+
+function openQuestLogModal(tab = 'active') {
+  if (!G) return;
+  if (typeof ensureQuestState === 'function') ensureQuestState();
+  const qDb = (typeof SIDE_QUESTS !== 'undefined') ? SIDE_QUESTS : {};
+  const npcs = (typeof TOWN_NPCS !== 'undefined') ? TOWN_NPCS : [];
+  const giverName = (giverId) => {
+    const n = npcs.find(x => x.id === giverId);
+    return n ? `${n.role}・${n.name}` : '冒險者公會';
+  };
+  const activeEntries = Object.entries((G.quests && G.quests.active) || {})
+    .map(([id, prog]) => ({ q: qDb[id], id, prog: Number(prog || 0) }))
+    .filter(x => !!x.q);
+  const completedIds = (G.quests && Array.isArray(G.quests.completed)) ? G.quests.completed : [];
+  const completedList = completedIds.map(id => qDb[id]).filter(Boolean);
+
+  const mainActive = activeEntries.filter(x => x.q.isMain);
+  const sideActive = activeEntries.filter(x => !x.q.isMain);
+  const readyCount = activeEntries.filter(x => x.prog >= x.q.target).length;
+
+  const renderCard = (q, prog, isDone = false) => {
+    const ready = !isDone && prog >= q.target;
+    const pct = isDone ? 100 : Math.min(100, Math.round((prog / Math.max(1, q.target)) * 100));
+    const accHtml = (q.reward && q.reward.accessory) ? (() => {
+      const a = q.reward.accessory;
+      const rCol = (typeof rarityByName === 'function') ? rarityByName(a.rarity).color : '#ffe08a';
+      const aff = (a.affixes || []).map(f => `${f.label}+${f.val}${f.unit || ''}`).join('｜');
+      return `<div style="font-size:10.5px;color:${rCol};margin-top:2px;">飾品獎勵：<strong>${a.name}（${a.rarity}）</strong>｜${aff}</div>`;
+    })() : '';
+    const statusBadge = isDone
+      ? `<span class="badge" style="background:#1c4738;color:#9cf0c4;border-color:#58d68d;">已完成</span>`
+      : ready
+        ? `<span class="badge" style="background:#2a6e54;color:#e6fff2;border-color:#7ef2c8;">可回城領獎</span>`
+        : `<span class="badge" style="color:#ffe6a3;">進度 ${prog} / ${q.target}</span>`;
+    return `
+      <div class="card-item ${q.isMain || ready ? 'selected' : ''}" style="padding:9px 10px;margin-bottom:6px;border-color:${isDone ? '#4d6b5e' : ready ? '#7ef2c8' : q.isMain ? '#e0b04a' : '#6b4d1c'};">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+          <div style="min-width:0;">
+            <strong style="color:${q.isMain ? '#ffe066' : 'var(--text)'};font-size:12.5px;">${q.isMain ? '【主線】' : ''}${q.title}</strong>
+            <div style="font-size:10.5px;color:#d9b87a;margin-top:2px;">委託人：${giverName(q.giver)}</div>
+          </div>
+          <div style="flex-shrink:0;">${statusBadge}</div>
+        </div>
+        <div style="font-size:11.5px;color:var(--muted);margin:5px 0;">${q.desc}</div>
+        ${!isDone ? `<div class="bar-track" style="height:7px;margin-bottom:5px;"><div class="bar-fill" style="background:${ready ? '#58d68d' : q.isMain ? '#e0b04a' : '#4aa3e8'};width:${pct}%;"></div></div>` : ''}
+        <div style="font-size:10.5px;color:#a8e6cf;">獎勵：金幣 ${q.reward ? q.reward.gold : 0}｜經驗 ${q.reward ? q.reward.exp : 0} EXP</div>
+        ${accHtml}
+      </div>`;
+  };
+
+  let bodyHtml = '';
+  if (tab === 'active') {
+    if (!activeEntries.length) {
+      bodyHtml = `<div class="card-item" style="text-align:center;padding:18px 12px;color:var(--muted);">
+        目前沒有承接中的任務。<br>
+        <span style="font-size:11px;">請前往城鎮找「冒險者公會・艾莉」或「蒸氣打鐵舖・布隆」接取主線與支線委託！</span>
+      </div>`;
+    } else {
+      if (mainActive.length) {
+        bodyHtml += `<div style="font-size:12px;font-weight:800;color:#ffe066;margin:4px 0 6px;">主線任務（${mainActive.length}）</div>`;
+        bodyHtml += mainActive.map(x => renderCard(x.q, x.prog, false)).join('');
+      }
+      if (sideActive.length) {
+        bodyHtml += `<div style="font-size:12px;font-weight:800;color:#f0cf86;margin:${mainActive.length ? '10px' : '4px'} 0 6px;">支線委託（${sideActive.length}）</div>`;
+        bodyHtml += sideActive.map(x => renderCard(x.q, x.prog, false)).join('');
+      }
+    }
+  } else {
+    bodyHtml = completedList.length
+      ? completedList.map(q => renderCard(q, q.target, true)).join('')
+      : `<div class="card-item" style="text-align:center;padding:18px 12px;color:var(--muted);">尚未完成任何任務。</div>`;
+  }
+
+  openModal(`
+    <div class="modal-header">
+      <h2>承接任務一覽（進行中 ${activeEntries.length}${readyCount ? `・可領獎 ${readyCount}` : ''}）</h2>
+      <button class="close-btn" id="mClose">✕</button>
+    </div>
+    <div style="display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap;">
+      <button type="button" class="skill-tab ${tab === 'active' ? 'active' : ''}" id="qTabActive">進行中 (${activeEntries.length})</button>
+      <button type="button" class="skill-tab ${tab === 'done' ? 'active' : ''}" id="qTabDone">已完成 (${completedList.length})</button>
+    </div>
+    <div style="max-height:min(52vh,380px);overflow-y:auto;padding-right:2px;">
+      ${bodyHtml}
+    </div>
+  `);
+  $('mClose').onclick = closeModal;
+  if ($('qTabActive')) $('qTabActive').onclick = () => { AudioSys.sfxClick(); openQuestLogModal('active'); };
+  if ($('qTabDone')) $('qTabDone').onclick = () => { AudioSys.sfxClick(); openQuestLogModal('done'); };
+}
 function logoutAccount() {
   if (typeof DG !== 'undefined' && DG && DG.dungeon && typeof saveDungeonProgress === 'function') {
     try { saveDungeonProgress(); } catch {}
@@ -333,10 +442,12 @@ function loop() {
   requestAnimationFrame(loop);
 }
 
-window.onload = () => {
-  // 效能最佳化：題庫改為背景非同步載入，不再阻塞首屏渲染與登入流程
+function _bootGameApp() {
+  if (_bootGameApp._done) return;
+  _bootGameApp._done = true;
+  // 效能最佳化：題庫改為背景非同步載入（不阻塞首屏渲染與登入畫面）
   if (typeof loadExternalQuestionBanks === 'function') {
-    loadExternalQuestionBanks().catch(() => {});
+    setTimeout(() => { loadExternalQuestionBanks().catch(() => {}); }, 60);
   }
   initJoystick();
   if ($('btnQuickTravel')) $('btnQuickTravel').onclick = () => { AudioSys.sfxClick(); openQuickTravelModal(); };
@@ -397,4 +508,11 @@ window.onload = () => {
     }
   }
   requestAnimationFrame(loop);
-};
+}
+
+// 效能關鍵：改用 DOMContentLoaded（不再苦等所有外部圖片載完的 window.onload），啟動時間壓進 1 秒內！
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', _bootGameApp);
+} else {
+  _bootGameApp();
+}

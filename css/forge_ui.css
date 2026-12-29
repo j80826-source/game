@@ -336,3 +336,260 @@ input[type="range"] { accent-color: #e0b04a; }
   body[data-mode="battle"] #gameCanvas { background: #0a0908 !important; }
   .modal-card { border-radius: 0 !important; }
 }
+
+/* ---------------------------------------------------------------
+   G. 清楚易讀的蒸氣龐克字體層級 + 數字等寬對齊
+   --------------------------------------------------------------- */
+body {
+  font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", -apple-system, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.modal-header h2, .menu-panel-head, .npc-venue-title, .npc-hub-title, .shop-cat-title {
+  font-family: "Noto Serif TC", "Noto Sans TC", "Microsoft JhengHei", serif;
+  letter-spacing: 0.8px;
+}
+
+/* ---------------------------------------------------------------
+   H. 五大 NPC 商店專屬蒸氣龐克配色主題 (data-venue)
+   --------------------------------------------------------------- */
+.modal-card[data-venue="alchemy"] {
+  background: var(--rivets), var(--bv-l), linear-gradient(180deg, #1c2e2a 0%, #101917 100%);
+  border-color: #4ea893;
+}
+.modal-card[data-venue="restaurant"] {
+  background: var(--rivets), var(--bv-l), linear-gradient(180deg, #362519 0%, #1c130d 100%);
+  border-color: #d9954a;
+}
+.modal-card[data-venue="blacksmith"] {
+  background: var(--rivets), var(--bv-l), linear-gradient(180deg, #30201d 0%, #17100f 100%);
+  border-color: #c96449;
+}
+.modal-card[data-venue="guild"] {
+  background: var(--rivets), var(--bv-l), linear-gradient(180deg, #2d261b 0%, #16120c 100%);
+  border-color: #e0b04a;
+}
+.modal-card[data-venue="minigame"] {
+  background: var(--rivets), var(--bv-l), linear-gradient(180deg, #272033 0%, #130f1a 100%);
+  border-color: #b486d9;
+}
+
+/* ---------------------------------------------------------------
+   I. NPC 大按鈕分層中心（Hub-First Big Cards）
+   --------------------------------------------------------------- */
+.npc-hub-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 8px;
+}
+.npc-hub-grid.single {
+  grid-template-columns: 1fr;
+}
+.npc-hub-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 6px;
+  min-height: 112px;
+  padding: 14px 10px;
+  cursor: pointer;
+  font-family: inherit;
+  color: var(--text);
+  clip-path: var(--chamfer-s);
+  border: 2px solid #8a6528;
+  background: var(--bv-s), linear-gradient(180deg, #382e24 0%, #221c16 100%);
+  box-shadow: inset 0 2px 0 rgba(255, 228, 175, 0.16), inset 0 -3px 0 rgba(0, 0, 0, 0.55);
+  transition: none !important;
+}
+.npc-hub-card.wide {
+  grid-column: 1 / -1;
+  min-height: 82px;
+  flex-direction: row;
+  justify-content: flex-start;
+  text-align: left;
+  padding: 12px 16px;
+  gap: 14px;
+}
+.npc-hub-card:hover {
+  border-color: #f0cf86;
+  background: var(--bv-s-hi), linear-gradient(180deg, #4b3c2c 0%, #2e251c 100%);
+}
+.npc-hub-card:active {
+  transform: translateY(2px);
+}
+.npc-hub-card.tone-green { background: var(--bv-s), linear-gradient(180deg, #275647 0%, #16332a 100%); border-color: #6fd1b4; }
+.npc-hub-card.tone-red   { background: var(--bv-s), linear-gradient(180deg, #6b2b24 0%, #3b1612 100%); border-color: #e07a63; }
+.npc-hub-card.tone-blue  { background: var(--bv-s), linear-gradient(180deg, #244666 0%, #15293d 100%); border-color: #78b8f0; }
+.npc-hub-card.tone-gold  { background: var(--bv-s-hi), linear-gradient(180deg, #6b4c1c 0%, #3d2a0f 100%); border-color: #f0cf86; }
+.npc-hub-card.tone-void  { background: var(--bv-s), linear-gradient(180deg, #472457 0%, #261230 100%); border-color: #d68aff; }
+.npc-hub-title {
+  font-size: 16px;
+  font-weight: 800;
+  color: #fff3d6;
+  line-height: 1.25;
+  text-shadow: 0 2px 0 #000;
+}
+.npc-hub-sub {
+  font-size: 11.5px;
+  color: #d6c8ad;
+  line-height: 1.38;
+}
+.npc-sub-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+  padding-bottom: 6px;
+  border-bottom: 2px dashed rgba(201, 153, 63, 0.35);
+}
+.npc-sub-title {
+  font-family: "Noto Serif TC", "Noto Sans TC", serif;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--brass-hi);
+}
+.menu-grid-btn {
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 6px;
+  min-height: 68px;
+}
+.menu-grid-btn.row-btn {
+  flex-direction: row;
+  min-height: 48px;
+  gap: 8px;
+}
+.menu-grid-btn span {
+  font-size: 12.5px;
+  letter-spacing: 0.5px;
+}
+@media (max-width: 520px) {
+  .npc-hub-card { min-height: 86px; padding: 10px 8px; }
+  .npc-hub-title { font-size: 14.5px; }
+}
+
+/* ---------------------------------------------------------------
+   J. 純淨八邊形按鍵系統（無四角殘線・八邊等寬 2px 外框）
+   原理：外層以 clip-path 裁切作為邊框色，::before 內縮 2px 填入底色，
+   內切角 = 外切角 - 0.85px，八條邊線厚度完全一致且絕無多餘斜線。
+   --------------------------------------------------------------- */
+.btn, .hud-btn, .dg-btn, .menu-grid-btn, .battle-big-btn, .skill-tab, .close-btn,
+.dungeon-chip, .quiz-opt-btn, .shop-cat-btn, .skill-btn,
+.qb-unit-btn, .qb-back-btn, .qb-other-btn, .qb-stage-btn, .story-dlg-skip,
+.npc-hub-card {
+  position: relative;
+}
+.btn, .hud-btn, .dg-btn, .menu-grid-btn, .battle-big-btn, .skill-tab, .close-btn,
+.dungeon-chip, .quiz-opt-btn, .shop-cat-btn, .skill-btn,
+.qb-unit-btn, .qb-back-btn, .qb-other-btn, .qb-stage-btn, .story-dlg-skip,
+.npc-hub-card,
+#btnDgInteract, #btnDgRun, #btnTownRun, #btnHsRun, #btnWmRun {
+  --oct: 6px;
+  --oct-in: calc(var(--oct) - 0.85px);
+  --oct-rim: #8a6528;
+  --oct-fill: linear-gradient(180deg, #41372c 0%, #2a231c 100%);
+  --oct-sheen: inset 0 2px 0 rgba(255, 226, 160, 0.16), inset 0 -3px 0 rgba(0, 0, 0, 0.45);
+  isolation: isolate;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  background: var(--oct-rim) !important;
+  clip-path: polygon(
+    var(--oct) 0, calc(100% - var(--oct)) 0,
+    100% var(--oct), 100% calc(100% - var(--oct)),
+    calc(100% - var(--oct)) 100%, var(--oct) 100%,
+    0 calc(100% - var(--oct)), 0 var(--oct)
+  ) !important;
+}
+.btn::before, .hud-btn::before, .dg-btn::before, .menu-grid-btn::before,
+.battle-big-btn::before, .skill-tab::before, .close-btn::before,
+.dungeon-chip::before, .quiz-opt-btn::before, .shop-cat-btn::before,
+.skill-btn::before, .qb-unit-btn::before, .qb-back-btn::before,
+.qb-other-btn::before, .qb-stage-btn::before, .story-dlg-skip::before,
+.npc-hub-card::before,
+#btnDgInteract::before, #btnDgRun::before, #btnTownRun::before, #btnHsRun::before, #btnWmRun::before {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--oct-fill);
+  box-shadow: var(--oct-sheen);
+  clip-path: polygon(
+    var(--oct-in) 0, calc(100% - var(--oct-in)) 0,
+    100% var(--oct-in), 100% calc(100% - var(--oct-in)),
+    calc(100% - var(--oct-in)) 100%, var(--oct-in) 100%,
+    0 calc(100% - var(--oct-in)), 0 var(--oct-in)
+  );
+}
+
+/* 大卡片八邊形（較顯著切角，比例與徽章一致，並微縮高度讓 6 張完整呈現在視窗內） */
+.npc-hub-card {
+  --oct: 14px;
+  min-height: 92px;
+  padding: 10px 10px;
+  gap: 4px;
+  --oct-rim: #8a6528;
+  --oct-fill: linear-gradient(180deg, #382e24 0%, #221c16 100%);
+}
+.npc-hub-card.wide {
+  min-height: 70px;
+  padding: 10px 18px;
+}
+.npc-hub-card.tone-green { --oct-rim: #6fd1b4; --oct-fill: linear-gradient(180deg, #275647 0%, #16332a 100%); }
+.npc-hub-card.tone-red   { --oct-rim: #e07a63; --oct-fill: linear-gradient(180deg, #6b2b24 0%, #3b1612 100%); }
+.npc-hub-card.tone-blue  { --oct-rim: #78b8f0; --oct-fill: linear-gradient(180deg, #244666 0%, #15293d 100%); }
+.npc-hub-card.tone-gold  { --oct-rim: #f0cf86; --oct-fill: linear-gradient(180deg, #6b4c1c 0%, #3d2a0f 100%); }
+.npc-hub-card.tone-void  { --oct-rim: #d68aff; --oct-fill: linear-gradient(180deg, #472457 0%, #261230 100%); }
+
+/* 各功能按鍵色票對應 --oct-rim / --oct-fill */
+.btn-primary, .hud-btn.accent, .menu-grid-btn.accent, .skill-tab.active, .qb-unit-btn.selected,
+#btnDgInteract, #btnDgRun.running, .dg-btn.running {
+  --oct-rim: #f6dc9a;
+  --oct-fill: linear-gradient(180deg, #e0b04a 0%, #a8761f 100%);
+  --oct-sheen: inset 0 2px 0 rgba(255, 245, 200, 0.35), inset 0 -3px 0 rgba(0, 0, 0, 0.32);
+}
+.btn-green { --oct-rim: #8fe0c6; --oct-fill: linear-gradient(180deg, #3f9a84 0%, #226356 100%); }
+.btn-danger { --oct-rim: #f09a8c; --oct-fill: linear-gradient(180deg, #c04a3b 0%, #7a241c 100%); }
+.battle-big-btn.atk, .shop-cat-btn.cat-weapon, #btnDgInteract.locked {
+  --oct-rim: #d9705f;
+  --oct-fill: linear-gradient(180deg, #7a2f26 0%, #4a1913 100%);
+}
+.battle-big-btn.skl, .shop-cat-btn.cat-armor {
+  --oct-rim: #6fb0e6;
+  --oct-fill: linear-gradient(180deg, #31506e 0%, #1c3047 100%);
+}
+.battle-big-btn.itm, .shop-cat-btn.cat-item {
+  --oct-rim: #6fd1b4;
+  --oct-fill: linear-gradient(180deg, #2f6a5b 0%, #194036 100%);
+}
+.shop-cat-btn.cat-comp {
+  --oct-rim: #7cc6e6;
+  --oct-fill: linear-gradient(180deg, #2f5f78 0%, #1a3646 100%);
+}
+.quiz-opt-btn.correct { --oct-rim: #8fe0c6; --oct-fill: linear-gradient(180deg, #2f7a66, #1b4a3d); }
+.quiz-opt-btn.wrong   { --oct-rim: #f09a8c; --oct-fill: linear-gradient(180deg, #8a3027, #52170f); }
+.close-btn { --oct: 7px; }
+
+/* Hover / Active：只亮邊與微提亮底色，不出現矩形外框或殘線 */
+.btn:hover:not(:disabled), .hud-btn:hover, .dg-btn:hover, .menu-grid-btn:hover,
+.battle-big-btn:hover:not(:disabled), .skill-tab:hover, .close-btn:hover,
+.dungeon-chip:hover, .quiz-opt-btn:hover:not(:disabled), .shop-cat-btn:hover,
+.skill-btn:hover:not(:disabled), .qb-unit-btn:hover, .qb-back-btn:hover, .qb-other-btn:hover,
+.npc-hub-card:hover {
+  --oct-rim: #f0cf86;
+  filter: brightness(1.1);
+}
+.btn:active:not(:disabled), .hud-btn:active, .dg-btn:active, .menu-grid-btn:active,
+.battle-big-btn:active:not(:disabled), .skill-tab:active, .close-btn:active,
+.dungeon-chip:active, .quiz-opt-btn:active:not(:disabled), .shop-cat-btn:active,
+.skill-btn:active:not(:disabled), .qb-unit-btn:active, .qb-stage-btn:active,
+.npc-hub-card:active {
+  --oct-sheen: inset 0 3px 0 rgba(0, 0, 0, 0.52), inset 0 -1px 0 rgba(255, 226, 160, 0.12);
+}
+.btn:disabled, .battle-big-btn:disabled, .quiz-opt-btn:disabled, .skill-btn:disabled {
+  filter: saturate(0.45) brightness(0.75);
+}

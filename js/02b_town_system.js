@@ -411,8 +411,8 @@ function getTownNpcOverworldImage(npc) {
   return rec;
 }
 
-// 進入遊戲時背景預載 NPC 原生像素圖（僅數 KB）與頭像
-TOWN_NPCS.forEach(npc => { getTownNpcOverworldImage(npc); getTownNpcImage(npc); });
+// 進入遊戲時僅背景預載輕量 NPC 原生像素行走圖（僅數 KB）；512×512 對話頭像改為開啟對話時懶載入
+TOWN_NPCS.forEach(npc => { getTownNpcOverworldImage(npc); });
 
 function getNpcPortraitHtml(npc) {
   const rec = getTownNpcImage(npc);
@@ -1006,9 +1006,11 @@ function exitTownToWorld(skipGuide = false) {
   if (typeof setMode === 'function') setMode('world');
 }
 
-function showTownModal(html) {
+function showTownModal(html, venue = '') {
   const bd = $('modalBackdrop'), card = $('modalCard');
   if (!bd || !card) return;
+  if (venue) card.setAttribute('data-venue', venue);
+  else card.removeAttribute('data-venue');
   card.innerHTML = html;
   bd.classList.add('open');
 }
@@ -1016,8 +1018,14 @@ function showTownModal(html) {
 function closeTownModal() {
   clearInterval(townMinigameTimer);
   townMinigameTimer = null;
+  const card = $('modalCard');
+  if (card) card.removeAttribute('data-venue');
   if (typeof closeModal === 'function') closeModal();
   else if ($('modalBackdrop')) $('modalBackdrop').classList.remove('open');
+}
+
+function _npcIcon(key, size = 34) {
+  return (typeof uiIconHtml === 'function') ? uiIconHtml(key, size) : '';
 }
 
 function renderNpcHeader(npc, extraRight = '') {
@@ -1071,45 +1079,90 @@ function getRestaurantMenuItems() {
     .map(r => ({ ...r, price: RESTAURANT_MEAL_PRICES[r.id] || 200 }));
 }
 
-function openRestaurantModal(npc) {
+function openRestaurantModal(npc, view = 'hub') {
   const chefNpc = npc || TOWN_NPCS.find(n => n.id === 'npc_chef');
-  const menu = getRestaurantMenuItems();
   const activeMeal = (typeof getActiveMealBuff === 'function') ? getActiveMealBuff() : null;
+
+  if (view === 'hub') {
+    const mealStatus = activeMeal
+      ? `生效中：${activeMeal.name}（剩 ${activeMeal.battlesLeft} 場）`
+      : '目前無生效中的戰前餐';
+    showTownModal(`
+      ${renderNpcHeader(chefNpc, `<br>目前金幣：<strong>${G.gold || 0}</strong>｜<span style="color:#ffcca3;">僅限內用，不可外帶</span>`)}
+      <div class="npc-hub-grid">
+        <button type="button" class="npc-hub-card tone-gold" onclick="openRestaurantModal(null, 'menu')">
+          ${_npcIcon('restaurant', 42)}
+          <div class="npc-hub-title">內用戰前餐</div>
+          <div class="npc-hub-sub">瀏覽 7 道現做招牌料理，享用後立即套用戰前增益</div>
+        </button>
+        <button type="button" class="npc-hub-card tone-green" onclick="openRestaurantModal(null, 'status')">
+          ${_npcIcon('heal', 42)}
+          <div class="npc-hub-title">目前料理效果</div>
+          <div class="npc-hub-sub">${mealStatus}</div>
+        </button>
+      </div>
+    `, 'restaurant');
+    return;
+  }
+
+  if (view === 'status') {
+    const body = activeMeal
+      ? `<div class="card-item selected" style="padding:12px;border-color:#7ef2c8;background:#1a362b !important;">
+           <div style="font-size:15px;font-weight:800;color:#e6fff2;">${activeMeal.icon || ''} ${activeMeal.name}</div>
+           <div style="font-size:12px;color:#b8f0cf;margin-top:4px;">剩餘場數：<strong>${activeMeal.battlesLeft}</strong> 場戰鬥</div>
+           <div style="font-size:11.5px;color:#ffe6a3;margin-top:6px;">${(typeof RECIPE_BY_ID !== 'undefined' && RECIPE_BY_ID[activeMeal.id]) ? RECIPE_BY_ID[activeMeal.id].effectText : '效果生效中'}</div>
+         </div>`
+      : `<div class="card-item" style="text-align:center;padding:18px;color:var(--muted);">目前沒有生效中的戰前餐。<br><span style="font-size:11px;">點餐享用後會立即啟動增益效果！</span></div>`;
+    showTownModal(`
+      ${renderNpcHeader(chefNpc)}
+      <div class="npc-sub-bar">
+        <button type="button" class="dg-btn" onclick="openRestaurantModal(null, 'hub')">← 返回黃銅小館</button>
+        <span class="npc-sub-title">目前料理效果</span>
+      </div>
+      ${body}
+    `, 'restaurant');
+    return;
+  }
+
+  const menu = getRestaurantMenuItems();
   const activeHtml = activeMeal
-    ? `<div style="padding:6px 9px;border-radius:8px;background:rgba(42,102,68,0.45);border:1px solid #7ef2c8;font-size:11.5px;color:#d8ffe4;margin-bottom:8px;">
-        🍽️ 目前生效中的戰前餐：<strong>${activeMeal.icon || ''} ${activeMeal.name}</strong>（剩餘 ${activeMeal.battlesLeft} 場戰鬥）<br>
-        <span style="font-size:10.5px;color:#ffe6a3;">※ 點用新餐點會直接覆蓋目前效果</span>
+    ? `<div style="padding:6px 9px;background:rgba(42,102,68,0.45);border:1px solid #7ef2c8;font-size:11.5px;color:#d8ffe4;margin-bottom:8px;">
+        目前生效中：<strong>${activeMeal.icon || ''} ${activeMeal.name}</strong>（剩餘 ${activeMeal.battlesLeft} 場）｜點新餐點將覆蓋效果
       </div>`
-    : `<div style="padding:6px 9px;border-radius:8px;background:rgba(36,24,16,0.68);border:1px solid #6b4b24;font-size:11.5px;color:#d9cca8;margin-bottom:8px;">
-        🍽️ <strong>內用限定（不可外帶）</strong>：點餐後效果立即套用至接下來數場戰鬥。
+    : `<div style="padding:6px 9px;background:rgba(36,24,16,0.68);border:1px solid #6b4b24;font-size:11.5px;color:#d9cca8;margin-bottom:8px;">
+        <strong>內用限定（不可外帶）</strong>：點餐後效果立即套用至接下來數場戰鬥。
       </div>`;
 
   const cardsHtml = menu.map(item => {
     const canBuy = (G.gold || 0) >= item.price;
     const iconHtml = (typeof renderFoodIcon === 'function') ? renderFoodIcon(item.id, 38, false) : `<span style="font-size:26px;">${item.icon}</span>`;
     const rarColor = item.rarity === '傳說' ? '#ffe066' : item.rarity === '稀有' ? '#7cc0ff' : item.rarity === '精良' ? '#7ef2c8' : '#d6c5ae';
-    return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:9px;background:rgba(28,18,12,0.82);border:1px solid #7a5832;font-size:11.5px;">
+    return `<div class="card-item" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-color:#7a5832;font-size:11.5px;">
       <div style="display:flex;align-items:center;gap:8px;min-width:0;">
-        <div style="width:42px;height:42px;border-radius:8px;background:#21140d;border:1px solid ${rarColor};display:flex;align-items:center;justify-content:center;flex-shrink:0;">${iconHtml}</div>
+        <div style="width:42px;height:42px;background:#21140d;border:1px solid ${rarColor};display:flex;align-items:center;justify-content:center;flex-shrink:0;">${iconHtml}</div>
         <div style="min-width:0;">
           <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
             <strong style="color:#fff4cc;font-size:12.5px;">${item.name}</strong>
-            <span style="font-size:10px;padding:0 5px;border-radius:999px;border:1px solid ${rarColor};color:${rarColor};">${item.rarity}</span>
+            <span class="badge" style="font-size:10px;border-color:${rarColor};color:${rarColor};">${item.rarity}</span>
           </div>
           <div style="color:#b8f0cf;font-size:10.5px;margin-top:2px;">${item.effectText}</div>
         </div>
       </div>
-      <button type="button" class="dg-btn" style="flex-shrink:0;padding:5px 9px;font-size:11px;${canBuy ? 'background:#8a5620;border-color:#ffd885;color:#fff6d6;' : 'opacity:0.5;'}" ${canBuy ? '' : 'disabled'} onclick="dineInRestaurantMeal('${item.id}')">💰 ${item.price}<br>內用</button>
+      <button type="button" class="dg-btn" style="flex-shrink:0;padding:6px 10px;font-size:11px;${canBuy ? 'background:#8a5620;border-color:#ffd885;color:#fff6d6;' : 'opacity:0.5;'}" ${canBuy ? '' : 'disabled'} onclick="dineInRestaurantMeal('${item.id}')">${item.price} 金<br>內用</button>
     </div>`;
   }).join('');
 
   showTownModal(`
-    ${renderNpcHeader(chefNpc, `<br>目前金幣：<strong>💰 ${G.gold || 0}</strong>｜<span style="color:#ffcca3;">本店僅限內用，不可外帶</span>`)}
+    ${renderNpcHeader(chefNpc, `<br>目前金幣：<strong>${G.gold || 0}</strong>`)}
+    <div class="npc-sub-bar">
+      <button type="button" class="dg-btn" onclick="openRestaurantModal(null, 'hub')">← 返回黃銅小館</button>
+      <span class="npc-sub-title">內用戰前餐菜單</span>
+    </div>
     ${activeHtml}
-    <div style="display:flex;flex-direction:column;gap:6px;max-height:300px;overflow-y:auto;padding-right:2px;">
+    <div style="display:flex;flex-direction:column;gap:6px;max-height:310px;overflow-y:auto;padding-right:2px;">
       ${cardsHtml || '<div style="color:#9e9285;font-size:12px;">今日餐點準備中……</div>'}
     </div>
-  `);
+  `, 'restaurant');
 }
 
 function dineInRestaurantMeal(recipeId) {
@@ -1144,20 +1197,20 @@ function openPotionShopModal(npc, category = 'hub') {
   const alchNpc = npc || TOWN_NPCS.find(n => n.id === 'npc_alchemist');
   if (category === 'hub') {
     showTownModal(`
-      ${renderNpcHeader(alchNpc, `<br>目前金幣：<strong>💰 ${G.gold || 0}</strong>`)}
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:6px;">
-        <button type="button" class="shop-cat-btn cat-item" onclick="openPotionShopModal(null, 'potions')" style="min-height:112px;">
-          <div style="font-size:28px;">🧪</div>
-          <div class="shop-cat-title">藥水與強化</div>
-          <div class="shop-cat-sub">回復／魔力藥水・高級藥水・攻防強化道具</div>
+      ${renderNpcHeader(alchNpc, `<br>目前金幣：<strong>${G.gold || 0}</strong>`)}
+      <div class="npc-hub-grid">
+        <button type="button" class="npc-hub-card tone-green" onclick="openPotionShopModal(null, 'potions')">
+          ${_npcIcon('alchemy', 42)}
+          <div class="npc-hub-title">藥水與強化</div>
+          <div class="npc-hub-sub">回復／魔力藥水・高級藥水・攻防強化道具</div>
         </button>
-        <button type="button" class="shop-cat-btn cat-weapon" onclick="openPotionShopModal(null, 'magic')" style="min-height:112px;">
-          <div style="font-size:28px;">🪄</div>
-          <div class="shop-cat-title">攻擊魔導具</div>
-          <div class="shop-cat-sub">單體／全體屬性口袋魔法（未來陷阱道具區）</div>
+        <button type="button" class="npc-hub-card tone-red" onclick="openPotionShopModal(null, 'magic')">
+          ${_npcIcon('magic', 42)}
+          <div class="npc-hub-title">攻擊魔導具</div>
+          <div class="npc-hub-sub">單體／全體屬性口袋魔法（未來陷阱道具區）</div>
         </button>
       </div>
-    `);
+    `, 'alchemy');
     return;
   }
 
@@ -1307,35 +1360,116 @@ function renderQuestRowsForNpc(npcId) {
 }
 
 // --- 蒸氣打鐵舖 ---
-function openBlacksmithModal(npc) {
+function openBlacksmithModal(npc, view = 'hub') {
+  const smithNpc = npc || TOWN_NPCS.find(n => n.id === 'npc_smith');
   const wep = (typeof getWeapon === 'function') ? getWeapon() : null;
   const upgCost = (wep && typeof getWeaponUpgradeCost === 'function') ? getWeaponUpgradeCost(wep) * 25 : 150;
   const upgGain = (wep && typeof getWeaponUpgradeGain === 'function') ? getWeaponUpgradeGain(wep) : 3;
-  const shopBtns = (typeof openBlacksmithShopModal === 'function') ? `
-    <button type="button" class="dg-btn" style="background:#6b1d22;border-color:#d47a5e;" onclick="closeTownModal();openBlacksmithShopModal('weapons')">⚔️ 武器購買／抽卡</button>
-    <button type="button" class="dg-btn" style="background:#19345c;border-color:#6b9bd2;" onclick="closeTownModal();openBlacksmithShopModal('armors')">🛡️ 防具購買</button>
-    <button type="button" class="dg-btn" style="background:#3e1b4f;border-color:#e879f9;color:#f5d0fe;" onclick="closeTownModal();openBlacksmithShopModal('calamity')">☠️ 殺手限定鍛造</button>
-    <button type="button" class="dg-btn" style="background:#5c4318;border-color:#ffd885;color:#fff4cc;" onclick="closeTownModal();openBlacksmithShopModal('sell')">💰 裝備售出</button>` : '';
-
   const maxForgeLv = (typeof MAX_FORGE_LV !== 'undefined') ? MAX_FORGE_LV : 5;
   const isWepMaxed = wep && (wep.upgLv || 0) >= maxForgeLv;
   const coreCnt = (typeof getKillerCoreCount === 'function') ? getKillerCoreCount() : ((G.items && G.items.killerCore) || 0);
 
+  if (view === 'hub') {
+    showTownModal(`
+      ${renderNpcHeader(smithNpc, `<br>目前金幣：<strong>${G.gold || 0}</strong>｜暗夜魔核：<strong style="color:#e879f9;">${coreCnt}</strong>`)}
+      <div class="npc-hub-grid">
+        <button type="button" class="npc-hub-card tone-red" onclick="openBlacksmithModal(null, 'upgrade')">
+          ${_npcIcon('anvil', 40)}
+          <div class="npc-hub-title">武器強化</div>
+          <div class="npc-hub-sub">${wep ? `${wep.name} (+${wep.upgLv || 0}/${maxForgeLv})` : '目前未裝備武器'}</div>
+        </button>
+        <button type="button" class="npc-hub-card tone-blue" onclick="openBlacksmithModal(null, 'shop')">
+          ${_npcIcon('shield', 40)}
+          <div class="npc-hub-title">裝備商店</div>
+          <div class="npc-hub-sub">武器購買／抽卡・防具購買</div>
+        </button>
+        <button type="button" class="npc-hub-card tone-void" onclick="openBlacksmithModal(null, 'special')">
+          ${_npcIcon('calamity', 40)}
+          <div class="npc-hub-title">殺手限定與售出</div>
+          <div class="npc-hub-sub">暗夜魔核限定鍛造・多餘裝備變現</div>
+        </button>
+        <button type="button" class="npc-hub-card tone-gold" onclick="openBlacksmithModal(null, 'quests')">
+          ${_npcIcon('quest', 40)}
+          <div class="npc-hub-title">鐵匠委託</div>
+          <div class="npc-hub-sub">討伐魔物領取固定詞條精良以上飾品</div>
+        </button>
+      </div>
+    `, 'blacksmith');
+    return;
+  }
+
+  if (view === 'upgrade') {
+    showTownModal(`
+      ${renderNpcHeader(smithNpc, `<br>目前金幣：<strong>${G.gold || 0}</strong>`)}
+      <div class="npc-sub-bar">
+        <button type="button" class="dg-btn" onclick="openBlacksmithModal(null, 'hub')">← 返回鐵匠舖</button>
+        <span class="npc-sub-title">強化當前武器</span>
+      </div>
+      <div class="card-item selected" style="padding:14px;">
+        <div style="font-size:15px;font-weight:800;color:#ffe6a3;">${wep ? `${wep.name} (+${wep.upgLv || 0}/${maxForgeLv})` : '未裝備武器'}</div>
+        <div style="font-size:12px;color:#d6c8ad;margin:6px 0 12px;">${isWepMaxed ? '此武器已達最高鍛造上限 (+5級)' : `目前攻擊力 ${wep ? wep.atk : 0}｜強化後攻擊力 +${upgGain}（費用 ${upgCost} 金幣）`}</div>
+        ${wep ? `<button type="button" class="btn btn-primary" style="width:100%;padding:12px;font-size:15px;" ${isWepMaxed ? 'disabled' : `onclick="forgeUpgradeCurrentWeapon(${upgCost}, ${upgGain})"`}>${isWepMaxed ? '已達上限 (+5級)' : `立即強化（${upgCost} 金幣）`}</button>` : ''}
+      </div>
+    `, 'blacksmith');
+    return;
+  }
+
+  if (view === 'shop' && typeof openBlacksmithShopModal === 'function') {
+    showTownModal(`
+      ${renderNpcHeader(smithNpc, `<br>目前金幣：<strong>${G.gold || 0}</strong>`)}
+      <div class="npc-sub-bar">
+        <button type="button" class="dg-btn" onclick="openBlacksmithModal(null, 'hub')">← 返回鐵匠舖</button>
+        <span class="npc-sub-title">武器與防具鍛造</span>
+      </div>
+      <div class="npc-hub-grid">
+        <button type="button" class="npc-hub-card tone-red" onclick="closeTownModal();openBlacksmithShopModal('weapons')">
+          ${_npcIcon('anvil', 42)}
+          <div class="npc-hub-title">武器購買／抽卡</div>
+          <div class="npc-hub-sub">選購武器與碎片鍛造抽卡</div>
+        </button>
+        <button type="button" class="npc-hub-card tone-blue" onclick="closeTownModal();openBlacksmithShopModal('armors')">
+          ${_npcIcon('shield', 42)}
+          <div class="npc-hub-title">防具購買</div>
+          <div class="npc-hub-sub">選購各式職業護甲與強化特效</div>
+        </button>
+      </div>
+    `, 'blacksmith');
+    return;
+  }
+
+  if (view === 'special' && typeof openBlacksmithShopModal === 'function') {
+    showTownModal(`
+      ${renderNpcHeader(smithNpc, `<br>目前金幣：<strong>${G.gold || 0}</strong>｜暗夜魔核：<strong style="color:#e879f9;">${coreCnt}</strong>`)}
+      <div class="npc-sub-bar">
+        <button type="button" class="dg-btn" onclick="openBlacksmithModal(null, 'hub')">← 返回鐵匠舖</button>
+        <span class="npc-sub-title">殺手限定鍛造與裝備售出</span>
+      </div>
+      <div class="npc-hub-grid">
+        <button type="button" class="npc-hub-card tone-void" onclick="closeTownModal();openBlacksmithShopModal('calamity')">
+          ${_npcIcon('calamity', 42)}
+          <div class="npc-hub-title">殺手限定鍛造</div>
+          <div class="npc-hub-sub">消耗暗夜魔核打造套裝【殺手剋星】</div>
+        </button>
+        <button type="button" class="npc-hub-card tone-gold" onclick="closeTownModal();openBlacksmithShopModal('sell')">
+          ${_npcIcon('sell', 42)}
+          <div class="npc-hub-title">裝備售出</div>
+          <div class="npc-hub-sub">將未裝備武器、防具、飾品換成金幣</div>
+        </button>
+      </div>
+    `, 'blacksmith');
+    return;
+  }
+
   showTownModal(`
-    ${renderNpcHeader(npc, `<br>目前金幣：<strong>💰 ${G.gold || 0}</strong>｜暗夜魔核：<strong style="color:#e879f9;">☠️ ${coreCnt}</strong>`)}
-    <div style="padding:10px;background:rgba(180,80,40,0.18);border:1px solid #b86a35;border-radius:8px;margin-bottom:10px;">
-      <div style="margin-bottom:6px;">
-        <strong>⚒️ 強化當前武器：</strong>${wep ? `${wep.name} (+${wep.upgLv || 0}/${maxForgeLv})｜ATK ${wep.atk}` : '未裝備武器'}
-        <div style="font-size:11px;color:#ffd8a8;">${isWepMaxed ? '✅ 此武器已達最高鍛造上限 (+5級)' : `每次強化攻擊力 +${upgGain}（最高 +${maxForgeLv}級）`}</div>
-      </div>
-      <div style="display:flex;gap:6px;flex-wrap:wrap;">
-        ${wep ? `<button type="button" class="dg-btn" ${isWepMaxed ? 'disabled' : `onclick="forgeUpgradeCurrentWeapon(${upgCost}, ${upgGain})"`}>${isWepMaxed ? '✅ 已達上限 (+5級)' : `🔥 強化 (💰${upgCost})`}</button>` : ''}
-        ${shopBtns}
-      </div>
+    ${renderNpcHeader(smithNpc)}
+    <div class="npc-sub-bar">
+      <button type="button" class="dg-btn" onclick="openBlacksmithModal(null, 'hub')">← 返回鐵匠舖</button>
+      <span class="npc-sub-title">鐵匠委託任務</span>
     </div>
-    <h4 style="margin:6px 0;color:#ffd885;">📜 鐵匠委託</h4>
-    ${renderQuestRowsForNpc('npc_smith')}
-  `);
+    <div style="max-height:330px;overflow-y:auto;padding-right:2px;">
+      ${renderQuestRowsForNpc('npc_smith')}
+    </div>
+  `, 'blacksmith');
 }
 
 function forgeUpgradeCurrentWeapon(cost, gain) {
@@ -1358,46 +1492,120 @@ function forgeUpgradeCurrentWeapon(cost, gain) {
   if (typeof persist === 'function') persist();
   if (typeof updateTopHud === 'function') updateTopHud();
   if (typeof showToast === 'function') showToast(`⚒️ 鍛造成功！${wep.name} 攻擊力 +${gain}！（+${wep.upgLv}/${maxForgeLv}）`);
-  openBlacksmithModal(TOWN_NPCS.find(n => n.id === 'npc_smith'));
+  openBlacksmithModal(TOWN_NPCS.find(n => n.id === 'npc_smith'), 'upgrade');
 }
 
 // --- 冒險者公會 ---
 const JOB_CHANGER_PRICE = 8000;
 
-function openGuildModal(npc) {
-  const compBtn = (typeof openGuildGachaModal === 'function')
-    ? `<button type="button" class="dg-btn" style="background:#2b6e94;border-color:#82d0f5;" onclick="closeTownModal();openGuildGachaModal()">🌟 星界隨從召喚所</button>`
-    : '';
+function openGuildModal(npc, view = 'hub') {
+  const guildNpc = npc || TOWN_NPCS.find(n => n.id === 'npc_guild');
   const jobCnt = (G.items && G.items.jobChanger) || 0;
-  const charBtn = (typeof openCharModal === 'function')
-    ? `<button type="button" class="dg-btn" style="background:#5c4318;border-color:#ffd885;color:#fff4cc;" onclick="closeTownModal();openCharModal()">🌟 前往轉職</button>`
-    : '';
 
+  if (view === 'hub') {
+    showTownModal(`
+      ${renderNpcHeader(guildNpc)}
+      <div class="npc-hub-grid">
+        <button type="button" class="npc-hub-card tone-gold" onclick="openGuildModal(null, 'main')">
+          ${_npcIcon('quest', 40)}
+          <div class="npc-hub-title">主線任務</div>
+          <div class="npc-hub-sub">【探索地下城】共 8 章劇情與豐厚賞金</div>
+        </button>
+        <button type="button" class="npc-hub-card tone-green" onclick="openGuildModal(null, 'side')">
+          ${_npcIcon('bag', 40)}
+          <div class="npc-hub-title">支線任務板</div>
+          <div class="npc-hub-sub">科學調查・搶答挑戰・寶箱探索委託</div>
+        </button>
+        <button type="button" class="npc-hub-card tone-blue" onclick="closeTownModal();if(typeof openGuildGachaModal==='function')openGuildGachaModal()">
+          ${_npcIcon('summon', 40)}
+          <div class="npc-hub-title">星界隨從召喚</div>
+          <div class="npc-hub-sub">每日免費單抽・答題十連保底 UR</div>
+        </button>
+        <button type="button" class="npc-hub-card tone-red" onclick="openGuildModal(null, 'services')">
+          ${_npcIcon('homestead', 40)}
+          <div class="npc-hub-title">公會設施與兌換</div>
+          <div class="npc-hub-sub">休憩回滿・轉職憑證・家園裝飾・觀測檔案</div>
+        </button>
+        <button type="button" class="npc-hub-card wide tone-gold" onclick="closeTownModal();if(typeof openGuildDirectionDialogue==='function')openGuildDirectionDialogue(()=>exitTownToWorld(true),false)">
+          ${_npcIcon('compass', 38)}
+          <div>
+            <div class="npc-hub-title">出發探險（詢問下個地下城方向並出城）</div>
+            <div class="npc-hub-sub">由艾莉告訴你下一個目標地下城位於出城鎮後的哪個方位</div>
+          </div>
+        </button>
+      </div>
+    `, 'guild');
+    return;
+  }
+
+  if (view === 'main') {
+    showTownModal(`
+      ${renderNpcHeader(guildNpc)}
+      <div class="npc-sub-bar">
+        <button type="button" class="dg-btn" onclick="openGuildModal(null, 'hub')">← 返回公會</button>
+        <span class="npc-sub-title">主線任務【探索地下城】</span>
+      </div>
+      <div style="max-height:330px;overflow-y:auto;padding-right:2px;">
+        ${renderQuestRowsByIds(MAIN_QUEST_IDS, 'npc_guild', true)}
+      </div>
+    `, 'guild');
+    return;
+  }
+
+  if (view === 'side') {
+    showTownModal(`
+      ${renderNpcHeader(guildNpc)}
+      <div class="npc-sub-bar">
+        <button type="button" class="dg-btn" onclick="openGuildModal(null, 'hub')">← 返回公會</button>
+        <span class="npc-sub-title">公會支線任務板</span>
+      </div>
+      <div style="max-height:330px;overflow-y:auto;padding-right:2px;">
+        ${renderQuestRowsForNpc('npc_guild')}
+      </div>
+    `, 'guild');
+    return;
+  }
+
+  // view === 'services'
   showTownModal(`
-    ${renderNpcHeader(npc)}
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
-      <button type="button" class="dg-btn" style="background:#2a6e54;border-color:#7ef2c8;" onclick="townGuildRest()">🛏️ 公會免費休憩（回滿 HP/MP）</button>
-      <button type="button" class="dg-btn" style="background:#7a4f16;border-color:#ffe066;color:#fff7d6;" onclick="closeTownModal();if(typeof openGuildDirectionDialogue==='function')openGuildDirectionDialogue(()=>exitTownToWorld(true),false)">🧭 出發探險（詢問目標方向並出城）</button>
-      <button type="button" class="dg-btn" style="background:#4a3518;border-color:#e5b24c;color:#ffe6a3;" onclick="closeTownModal();if(typeof openGuildDirectionDialogue==='function')openGuildDirectionDialogue(()=>openGuildModal(TOWN_NPCS.find(n=>n.id==='npc_guild')),false)">💬 詢問下個地下城方位</button>
-      ${compBtn}
-      ${typeof openHomesteadGuildModal === 'function' ? `<button type="button" class="dg-btn" style="background:#6e4e18;border-color:#ffd885;color:#fff6d6;" onclick="openHomesteadGuildModal('furniture')">🏡 家園裝飾兌換／圖鑑</button>` : ''}
-      ${typeof openStoryCodexModal === 'function' ? `<button type="button" class="dg-btn" style="background:#3a284f;border-color:#c8a2f0;color:#f3e6ff;" onclick="openStoryCodexModal()">📖 觀測檔案簿</button>` : ''}
+    ${renderNpcHeader(guildNpc)}
+    <div class="npc-sub-bar">
+      <button type="button" class="dg-btn" onclick="openGuildModal(null, 'hub')">← 返回公會</button>
+      <span class="npc-sub-title">公會設施與兌換</span>
     </div>
-    <div style="background:rgba(48,32,20,0.72);border:1px solid #c9933b;border-radius:8px;padding:8px 10px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+    <div class="npc-hub-grid">
+      <button type="button" class="npc-hub-card tone-green" onclick="townGuildRest()">
+        ${_npcIcon('heal', 38)}
+        <div class="npc-hub-title">免費休憩</div>
+        <div class="npc-hub-sub">立即回滿全部 HP 與 MP</div>
+      </button>
+      ${typeof openHomesteadGuildModal === 'function' ? `<button type="button" class="npc-hub-card tone-gold" onclick="openHomesteadGuildModal('furniture')">
+        ${_npcIcon('homestead', 38)}
+        <div class="npc-hub-title">家園裝飾兌換</div>
+        <div class="npc-hub-sub">地下城收集物兌換家具與圖鑑</div>
+      </button>` : ''}
+      ${typeof openStoryCodexModal === 'function' ? `<button type="button" class="npc-hub-card tone-void" onclick="openStoryCodexModal()">
+        ${_npcIcon('quest', 38)}
+        <div class="npc-hub-title">觀測檔案簿</div>
+        <div class="npc-hub-sub">查閱各地下城 1F／8F 調查日誌</div>
+      </button>` : ''}
+      <button type="button" class="npc-hub-card tone-blue" onclick="closeTownModal();if(typeof openGuildDirectionDialogue==='function')openGuildDirectionDialogue(()=>openGuildModal(TOWN_NPCS.find(n=>n.id==='npc_guild'),'hub'),false)">
+        ${_npcIcon('compass', 38)}
+        <div class="npc-hub-title">詢問地下城方位</div>
+        <div class="npc-hub-sub">只聽艾莉指引，暫不出城</div>
+      </button>
+    </div>
+    <div class="card-item" style="margin-top:10px;padding:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
       <div style="font-size:12px;">
-        <strong style="color:#ffe49e;">📜 轉職憑證</strong>（持有 <strong style="color:#7ef2c8;">×${jobCnt}</strong>）<br>
-        <span style="color:#cbb18e;font-size:11px;">使用 1 張可於「角色轉職」隨意更換任何職業（不限次數）</span>
+        <strong style="color:#ffe49e;">轉職憑證</strong>（持有 <strong style="color:#7ef2c8;">×${jobCnt}</strong>）<br>
+        <span style="color:#cbb18e;font-size:11px;">使用 1 張可於「角色轉職」隨意更換職業</span>
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;">
-        <button type="button" class="dg-btn" style="background:#8a621c;border-color:#ffd885;color:#fff6d6;" onclick="townBuyJobChanger()">購買憑證（${JOB_CHANGER_PRICE} 💰）</button>
-        ${charBtn}
+        <button type="button" class="dg-btn" style="background:#8a621c;border-color:#ffd885;color:#fff6d6;" onclick="townBuyJobChanger()">購買憑證（${JOB_CHANGER_PRICE} 金）</button>
+        ${typeof openCharModal === 'function' ? `<button type="button" class="dg-btn" onclick="closeTownModal();openCharModal()">前往轉職</button>` : ''}
       </div>
     </div>
-    <h4 style="margin:6px 0;color:#ffe066;">🧭 公會主線任務【探索地下城】（共 8 章）</h4>
-    ${renderQuestRowsByIds(MAIN_QUEST_IDS, 'npc_guild', true)}
-    <h4 style="margin:10px 0 6px;color:#ffd885;">📋 公會支線任務板</h4>
-    ${renderQuestRowsForNpc('npc_guild')}
-  `);
+  `, 'guild');
 }
 
 function townBuyJobChanger() {
@@ -1440,15 +1648,38 @@ function getFlatQuestionPool() {
   return pool;
 }
 
-function openMinigameIntroModal(npc) {
+function openMinigameIntroModal(npc, view = 'hub') {
+  const mgNpc = npc || TOWN_NPCS.find(n => n.id === 'npc_jester');
+  if (view === 'rules') {
+    showTownModal(`
+      ${renderNpcHeader(mgNpc)}
+      <div class="npc-sub-bar">
+        <button type="button" class="dg-btn" onclick="openMinigameIntroModal(null, 'hub')">← 返回遊樂場</button>
+        <span class="npc-sub-title">60 秒搶答規則</span>
+      </div>
+      <ul style="font-size:12.5px;color:#dfd0b8;padding-left:18px;margin:8px 0 14px;line-height:1.7;">
+        <li>限時 <strong>60 秒</strong>，每答對 1 題獲得 <strong>35 金幣＋15 EXP</strong>。</li>
+        <li>連續答對可觸發 Combo 獎金加成！答錯不扣血但會重置連擊。</li>
+      </ul>
+      <button type="button" class="btn btn-primary" style="width:100%;padding:12px;font-size:15px;" onclick="startQuizRushMinigame()">開始挑戰！</button>
+    `, 'minigame');
+    return;
+  }
   showTownModal(`
-    ${renderNpcHeader(npc)}
-    <ul style="font-size:12px;color:#cbbba0;padding-left:18px;margin:8px 0 14px;line-height:1.6;">
-      <li>限時 <strong>60 秒</strong>，每答對 1 題獲得 <strong>💰 35 金幣＋✨ 15 EXP</strong>。</li>
-      <li>連續答對可觸發 Combo 獎金加成！答錯不扣血但會重置連擊。</li>
-    </ul>
-    <button type="button" class="dg-btn" style="width:100%;padding:10px;font-size:14px;background:#7a3f8c;border-color:#e0a8ff;" onclick="startQuizRushMinigame()">🚀 開始 60 秒極速搶答！</button>
-  `);
+    ${renderNpcHeader(mgNpc)}
+    <div class="npc-hub-grid">
+      <button type="button" class="npc-hub-card tone-void" onclick="startQuizRushMinigame()">
+        ${_npcIcon('gearbox', 42)}
+        <div class="npc-hub-title">開始 60 秒搶答</div>
+        <div class="npc-hub-sub">立即進入極速答題挑戰，連對賞金翻倍</div>
+      </button>
+      <button type="button" class="npc-hub-card tone-gold" onclick="openMinigameIntroModal(null, 'rules')">
+        ${_npcIcon('quest', 42)}
+        <div class="npc-hub-title">規則與獎勵說明</div>
+        <div class="npc-hub-sub">檢視計分方式與連擊獎勵</div>
+      </button>
+    </div>
+  `, 'minigame');
 }
 
 let _mgState = null;

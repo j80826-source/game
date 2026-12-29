@@ -586,10 +586,17 @@ let lootTimer = null;
 function showLootBanner(title, chips) {
   const el = $('lootBanner');
   if (!el || !chips || !chips.length) return;
-  el.innerHTML = `<div class="loot-title">${title}</div><div class="loot-row">${chips.map(c => `<span class="loot-chip" style="${c.border?`border-color:${c.border};`:''}">${c.icon || ''}<span>${c.text}</span></span>`).join('')}</div>`;
+  const bigChips = chips.filter(c => c.big);
+  const subChips = chips.filter(c => !c.big);
+  const renderChip = (c, isBig) => isBig
+    ? `<span class="loot-chip" style="padding:6px 14px;font-size:15px;font-weight:900;background:${c.bg || '#261e12'};border:2px solid ${c.border || '#e0b04a'};color:${c.color || '#fff3c4'};letter-spacing:0.4px;box-shadow:inset 0 1px 0 rgba(255,240,190,0.28),0 2px 0 #000;">${c.icon || ''}<span>${c.text}</span></span>`
+    : `<span class="loot-chip" style="${c.border?`border-color:${c.border};`:''}">${c.icon || ''}<span>${c.text}</span></span>`;
+  el.innerHTML = `<div class="loot-title">${title}</div>`
+    + (bigChips.length ? `<div class="loot-row" style="gap:10px;margin:2px 0;">${bigChips.map(c => renderChip(c, true)).join('')}</div>` : '')
+    + (subChips.length ? `<div class="loot-row">${subChips.map(c => renderChip(c, false)).join('')}</div>` : '');
   el.classList.add('show');
   clearTimeout(lootTimer);
-  lootTimer = setTimeout(() => el.classList.remove('show'), 3200);
+  lootTimer = setTimeout(() => el.classList.remove('show'), 3600);
 }
 
 const WEAPON_EFFECTS = [
@@ -2456,16 +2463,16 @@ const SKILLS = {
 }));
 
 const UR_COMPANION_DEFS = [
-  { id: 'ur_fire_phoenix',   code: '#U01', spriteKey: 'ur_01_fire_phoenix',   species: 'fairy',  element: 'fire',  role: '神話', atk: 34, heal: 0.50, name: '紅蓮發條鳳凰',   name_en: 'Clockwork Crimson Phoenix', desc: '[#U01 火屬性・發條神鳥] 十連滿分限定 UR｜胸鑲黃銅齒輪核心的不滅火鳳幼雛' },
-  { id: 'ur_fire_dragon',    code: '#U02', spriteKey: 'ur_02_fire_dragon',    species: 'lizard', element: 'fire',  role: '爆發', atk: 38, heal: 0,    name: '熔核蒸氣幼龍',   name_en: 'Magma Steam Dragonling',    desc: '[#U02 火屬性・蒸氣古龍] 十連滿分限定 UR｜頭戴護目鏡、背負雙排氣煙囪的赤甲幼龍' },
-  { id: 'ur_water_leviathan',code: '#U03', spriteKey: 'ur_03_water_leviathan',species: 'snake',  element: 'water', role: '回復', atk: 33, heal: 0.50, name: '蒼淵時光小海皇', name_en: 'Chrono Abyss Leviathan',    desc: '[#U03 水屬性・深海龍皇] 十連滿分限定 UR｜佩戴黃銅小皇冠與水泡披風的海皇幼靈' },
-  { id: 'ur_water_whale',    code: '#U04', spriteKey: 'ur_04_water_whale',    species: 'slime',  element: 'water', role: '坦輔', atk: 31, heal: 0.50, name: '星汐發條鯨靈',   name_en: 'Astral Tide Clockwork Whale',desc: '[#U04 水屬性・星海巨鯨] 十連滿分限定 UR｜肚繪金色羅盤、頭噴星塵水花的浮空小鯨' },
-  { id: 'ur_grass_deer',     code: '#U05', spriteKey: 'ur_05_grass_deer',     species: 'dog',    element: 'grass', role: '輔助', atk: 33, heal: 0.50, name: '世界樹翠冠幼鹿', name_en: 'Yggdrasil Blossom Fawn',     desc: '[#U05 草屬性・世界樹靈] 十連滿分限定 UR｜繁花翡翠鹿角與黃銅鈴鐺守護的森林幼鹿' },
-  { id: 'ur_grass_treant',   code: '#U06', spriteKey: 'ur_06_grass_treant',   species: 'golem',  element: 'grass', role: '坦輔', atk: 32, heal: 0.50, name: '翡翠齒輪樹靈機兵',name_en: 'Emerald Gear Treant',        desc: '[#U06 草屬性・古木機兵] 十連滿分限定 UR｜百年橡木與黃銅藤蔓齒輪盾構築的守護者' },
-  { id: 'ur_light_seraph',   code: '#U07', spriteKey: 'ur_07_light_seraph',   species: 'spirit', element: 'light', role: '神話', atk: 35, heal: 0.50, name: '聖輝六翼小熾天', name_en: 'Radiant Seraph Cherub',      desc: '[#U07 光屬性・星環熾天] 十連滿分限定 UR｜頂懸黃銅星環、手捧黃金沙漏的六翼小天使' },
-  { id: 'ur_light_griffin',  code: '#U08', spriteKey: 'ur_08_light_griffin',  species: 'cat',    element: 'light', role: '科技', atk: 37, heal: 0,    name: '天穹星晷獅鷲獸', name_en: 'Celestial Sundial Griffin',  desc: '[#U08 光屬性・星晷聖獸] 十連滿分限定 UR｜披著星象儀齒輪披肩的黃金白羽小獅鷲' },
-  { id: 'ur_dark_observer',  code: '#U09', spriteKey: 'ur_09_dark_observer',  species: 'spirit', element: 'dark',  role: '科技', atk: 37, heal: 0,    name: '虛空懷錶觀測者', name_en: 'Void Pocketwatch Observer',  desc: '[#U09 暗屬性・裂縫觀測] 十連滿分限定 UR｜胸掛逆轉黃銅懷錶的暗紫斗篷星雲小邪靈' },
-  { id: 'ur_dark_reaper',    code: '#U10', spriteKey: 'ur_10_dark_reaper',    species: 'cat',    element: 'dark',  role: '爆發', atk: 39, heal: 0,    name: '永夜月鐮幻影貓', name_en: 'Nightmoon Scythe Phantom Cat',desc: '[#U10 暗屬性・月影雙尾] 十連滿分限定 UR｜戴著齒輪小禮帽、背負紫月小鐮刀的幻影黑貓' }
+  { id: 'ur_fire_phoenix',   code: '#U01', spriteKey: 'ur_01_fire_phoenix',   species: 'fairy',  element: 'fire',  role: '神話', atk: 34, heal: 0.50, name: '紅蓮發條鳳凰',   name_en: 'Clockwork Crimson Phoenix', desc: '[#U01 火屬性・發條神鳥] 十連滿分限定 UR' },
+  { id: 'ur_fire_dragon',    code: '#U02', spriteKey: 'ur_02_fire_dragon',    species: 'lizard', element: 'fire',  role: '爆發', atk: 38, heal: 0,    name: '熔核蒸氣幼龍',   name_en: 'Magma Steam Dragonling',    desc: '[#U02 火屬性・蒸氣古龍] 十連滿分限定 UR' },
+  { id: 'ur_water_leviathan',code: '#U03', spriteKey: 'ur_03_water_leviathan',species: 'snake',  element: 'water', role: '回復', atk: 33, heal: 0.50, name: '蒼淵時光小海皇', name_en: 'Chrono Abyss Leviathan',    desc: '[#U03 水屬性・深海龍皇] 十連滿分限定 UR' },
+  { id: 'ur_water_whale',    code: '#U04', spriteKey: 'ur_04_water_whale',    species: 'slime',  element: 'water', role: '坦輔', atk: 31, heal: 0.50, name: '星汐發條鯨靈',   name_en: 'Astral Tide Clockwork Whale',desc: '[#U04 水屬性・星海巨鯨] 十連滿分限定 UR' },
+  { id: 'ur_grass_deer',     code: '#U05', spriteKey: 'ur_05_grass_deer',     species: 'dog',    element: 'grass', role: '輔助', atk: 33, heal: 0.50, name: '世界樹翠冠幼鹿', name_en: 'Yggdrasil Blossom Fawn',     desc: '[#U05 草屬性・世界樹靈] 十連滿分限定 UR' },
+  { id: 'ur_grass_treant',   code: '#U06', spriteKey: 'ur_06_grass_treant',   species: 'golem',  element: 'grass', role: '坦輔', atk: 32, heal: 0.50, name: '翡翠齒輪樹靈機兵',name_en: 'Emerald Gear Treant',        desc: '[#U06 草屬性・古木機兵] 十連滿分限定 UR' },
+  { id: 'ur_light_seraph',   code: '#U07', spriteKey: 'ur_07_light_seraph',   species: 'spirit', element: 'light', role: '神話', atk: 35, heal: 0.50, name: '聖輝六翼小熾天', name_en: 'Radiant Seraph Cherub',      desc: '[#U07 光屬性・星環熾天] 十連滿分限定 UR' },
+  { id: 'ur_light_griffin',  code: '#U08', spriteKey: 'ur_08_light_griffin',  species: 'cat',    element: 'light', role: '科技', atk: 37, heal: 0,    name: '天穹星晷獅鷲獸', name_en: 'Celestial Sundial Griffin',  desc: '[#U08 光屬性・星晷聖獸] 十連滿分限定 UR' },
+  { id: 'ur_dark_observer',  code: '#U09', spriteKey: 'ur_09_dark_observer',  species: 'spirit', element: 'dark',  role: '科技', atk: 37, heal: 0,    name: '虛空懷錶觀測者', name_en: 'Void Pocketwatch Observer',  desc: '[#U09 暗屬性・裂縫觀測] 十連滿分限定 UR' },
+  { id: 'ur_dark_reaper',    code: '#U10', spriteKey: 'ur_10_dark_reaper',    species: 'cat',    element: 'dark',  role: '爆發', atk: 39, heal: 0,    name: '永夜月鐮幻影貓', name_en: 'Nightmoon Scythe Phantom Cat',desc: '[#U10 暗屬性・月影雙尾] 十連滿分限定 UR' }
 ];
 
 const COMPANION_POOL = (() => {
@@ -3341,7 +3348,7 @@ function createDefaultSave(username = '冒險者', pin = '1234', gender = 'male'
       activeMeal: null
     },
     stats: { quizCorrect: 0, quizTotal: 0, battlesWon: 0 },
-    story: { seenF1: [], seenF8: [], seenEnding: false, pendingEnding: false, enteredD7: false, seenFairyIntro: false, lastGuidedDepartureDgId: 0 },
+    story: { seenF1: [], seenF8: [], seenEnding: false, pendingEnding: false, enteredD7: false, seenFairyIntro: false, seenBattleIntro: false, lastGuidedDepartureDgId: 0 },
     recentQuestions: [],
     dailyQuizLog: { date: '', seen: {}, bag: {} },
     customQuestionBanks: {},
@@ -3408,9 +3415,10 @@ function migrateSave(raw) {
           pendingEnding: !!raw.story.pendingEnding,
           enteredD7: !!raw.story.enteredD7,
           seenFairyIntro: !!raw.story.seenFairyIntro,
+          seenBattleIntro: !!raw.story.seenBattleIntro,
           lastGuidedDepartureDgId: Number(raw.story.lastGuidedDepartureDgId || 0)
         }
-      : { seenF1: [], seenF8: [], seenEnding: false, pendingEnding: false, enteredD7: false, seenFairyIntro: false, lastGuidedDepartureDgId: 0 },
+      : { seenF1: [], seenF8: [], seenEnding: false, pendingEnding: false, enteredD7: false, seenFairyIntro: false, seenBattleIntro: false, lastGuidedDepartureDgId: 0 },
     recentQuestions: Array.isArray(raw.recentQuestions) ? raw.recentQuestions.slice(-200) : [],
     dailyQuizLog: (raw.dailyQuizLog && typeof raw.dailyQuizLog === 'object')
       ? {
