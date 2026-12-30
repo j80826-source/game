@@ -53,7 +53,7 @@
   }
   /* Top HUD Bar (Extra top clearance so Google Sites header bar never overlaps controls) */
   #topHud {
-    width: 100%; max-width: 1120px; min-height: 62px;
+    width: 100%; max-width: none; min-height: 62px; box-sizing: border-box;
     background: linear-gradient(180deg, #3a2518 0%, #21140d 100%);
     border-bottom: 2px solid #b88435;
     display: flex; align-items: center; justify-content: space-between;
@@ -100,9 +100,9 @@
 
   /* Main 16:9 Stage */
   #stageWrap {
-    flex: 1; width: 100%; max-width: 1120px; min-height: 0;
+    flex: 1; width: 100%; max-width: none; min-height: 0; box-sizing: border-box;
     display: flex; align-items: center; justify-content: center;
-    padding: 6px; position: relative;
+    padding: 6px; position: relative; margin: 0 auto;
   }
   #stage {
     position: relative;
@@ -111,6 +111,7 @@
     height: auto;
     max-width: 100%;
     max-height: 100%;
+    margin: 0 auto;
     aspect-ratio: 16 / 9;
     background: #120b07; border: 2px solid #9e6e2b; border-radius: 10px;
     overflow: hidden; box-shadow: 0 12px 36px rgba(0,0,0,0.55);
