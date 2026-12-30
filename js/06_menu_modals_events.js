@@ -2744,20 +2744,249 @@ function buildClassTriangleSvg(cls) {
   </svg>`;
 }
 
+/* ============================================================
+   家長計時器（Parental Timer）— 獨立存於 localStorage，重整或換帳號皆有效
+   ============================================================ */
+const ParentalTimer = {
+  KEY: 'steam_rpg_parental_timer_v1',
+  tickId: null,
+  state: { enabled: false, limitMins: 30, endAt: 0, pin: '', warned5: false, warned1: false },
+
+  load() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(this.KEY) || 'null');
+      if (raw && typeof raw === 'object') {
+        this.state = {
+          enabled: !!raw.enabled,
+          limitMins: Math.max(1, Math.min(240, Math.round(Number(raw.limitMins) || 30))),
+          endAt: Number(raw.endAt) || 0,
+          pin: String(raw.pin || '').trim(),
+          warned5: !!raw.warned5,
+          warned1: !!raw.warned1
+        };
+      }
+    } catch {}
+    return this.state;
+  },
+
+  save() {
+    try { localStorage.setItem(this.KEY, JSON.stringify(this.state)); } catch {}
+  },
+
+  remainingMs() {
+    if (!this.state.enabled || !this.state.endAt) return 0;
+    return Math.max(0, this.state.endAt - Date.now());
+  },
+
+  formatMs(ms) {
+    const totalSec = Math.max(0, Math.ceil(ms / 1000));
+    const h = Math.floor(totalSec / 3600);
+    const m = Math.floor((totalSec % 3600) / 60);
+    const s = totalSec % 60;
+    if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  },
+
+  start(mins, pin = '') {
+    const m = Math.max(1, Math.min(240, Math.round(Number(mins) || 30)));
+    this.state.enabled = true;
+    this.state.limitMins = m;
+    this.state.endAt = Date.now() + m * 60 * 1000;
+    this.state.pin = String(pin || '').trim();
+    this.state.warned5 = m <= 5;
+    this.state.warned1 = m <= 1;
+    this.save();
+    this.hideLock();
+    this.ensureLoop();
+    this.updateUI();
+  },
+
+  extend(extraMins) {
+    const m = Math.max(1, Math.min(240, Math.round(Number(extraMins) || 15)));
+    const base = Math.max(Date.now(), this.state.endAt || 0);
+    this.state.enabled = true;
+    this.state.endAt = base + m * 60 * 1000;
+    const remMin = this.remainingMs() / 60000;
+    if (remMin > 5) this.state.warned5 = false;
+    if (remMin > 1) this.state.warned1 = false;
+    this.save();
+    this.hideLock();
+    this.ensureLoop();
+    this.updateUI();
+  },
+
+  stop() {
+    this.state.enabled = false;
+    this.state.endAt = 0;
+    this.state.warned5 = false;
+    this.state.warned1 = false;
+    this.save();
+    this.hideLock();
+    this.updateUI();
+  },
+
+  verifyPin(input) {
+    if (!this.state.pin) return true;
+    return String(input || '').trim() === this.state.pin;
+  },
+
+  ensurePill() {
+    let pill = document.getElementById('parentalTimerPill');
+    if (!pill) {
+      const right = document.querySelector('#topHud .hud-right');
+      if (!right) return null;
+      pill = document.createElement('div');
+      pill.id = 'parentalTimerPill';
+      pill.className = 'hud-pill';
+      pill.title = '家長計時器剩餘時間（點擊開啟設定）';
+      pill.style.cssText = 'cursor:pointer;display:none;color:#ffe6a3;border-color:#c9993f;';
+      pill.onclick = () => {
+        if (typeof AudioSys !== 'undefined' && AudioSys.sfxClick) AudioSys.sfxClick();
+        if (typeof openAccountModal === 'function') openAccountModal(false, 'timer');
+      };
+      right.insertBefore(pill, right.firstChild);
+    }
+    return pill;
+  },
+
+  updateUI() {
+    const rem = this.remainingMs();
+    const pill = this.ensurePill();
+    if (pill) {
+      if (!this.state.enabled) {
+        pill.style.display = 'none';
+      } else {
+        pill.style.display = 'flex';
+        pill.textContent = `⏱️ ${this.formatMs(rem)}`;
+        if (rem <= 60000) {
+          pill.style.color = '#ff8a93';
+          pill.style.borderColor = '#ff5a67';
+        } else if (rem <= 300000) {
+          pill.style.color = '#ffd27a';
+          pill.style.borderColor = '#e0a93c';
+        } else {
+          pill.style.color = '#d8ffe4';
+          pill.style.borderColor = '#5fb8a0';
+        }
+      }
+    }
+    const modalClock = document.getElementById('ptLiveRemain');
+    if (modalClock) modalClock.textContent = this.state.enabled ? this.formatMs(rem) : '未啟用';
+  },
+
+  showLock() {
+    let ov = document.getElementById('parentalLockOverlay');
+    if (ov) return;
+    // 自動存檔避免孩子進度遺失
+    try { if (typeof persist === 'function' && G && !G._isGuestPlaceholder) persist(true); } catch {}
+    ov = document.createElement('div');
+    ov.id = 'parentalLockOverlay';
+    ov.style.cssText = 'position:fixed;inset:0;z-index:9950;background:rgba(10,8,7,0.92);display:flex;align-items:center;justify-content:center;padding:16px;';
+    const hasPin = !!this.state.pin;
+    ov.innerHTML = `
+      <div style="width:min(440px,92vw);background:linear-gradient(180deg,#2c2620 0%,#171411 100%);border:3px solid #c9993f;box-shadow:0 16px 48px rgba(0,0,0,0.85),inset 0 0 0 2px #0e0c0a;padding:22px 20px;text-align:center;color:#f2e8d5;font-family:'Noto Sans TC','Microsoft JhengHei',sans-serif;">
+        <div style="font-size:44px;line-height:1.1;margin-bottom:8px;">⏱️</div>
+        <h2 style="margin:0 0 8px;color:#ffe6a3;font-family:'Noto Serif TC','Noto Sans TC',serif;font-size:22px;">今天的遊玩時間到囉！</h2>
+        <p style="margin:0 0 14px;font-size:13.5px;line-height:1.65;color:#dfd0b8;">
+          遊戲進度已經自動幫你存檔完成。<br>站起來伸展一下、喝杯水，讓眼睛好好休息吧！
+        </p>
+        <div style="padding:12px;background:rgba(0,0,0,0.32);border:1.5px solid #6b4d1c;margin-bottom:12px;">
+          <div style="font-size:12px;color:#c9993f;font-weight:700;margin-bottom:6px;">
+            ${hasPin ? '🔒 家長驗證區（請輸入家長密碼以延長或解除）' : '家長操作區（目前未設定密碼）'}
+          </div>
+          ${hasPin ? `<input type="password" id="ptLockPin" inputmode="numeric" placeholder="請輸入家長密碼" style="width:100%;box-sizing:border-box;padding:8px 10px;font-size:16px;text-align:center;margin-bottom:8px;background:#14110e;color:#f2e8d5;border:2px solid #7d5a22;">` : ''}
+          <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
+            <button type="button" class="btn btn-green" id="ptLockExt15" style="padding:7px 12px;font-size:13px;">＋15 分鐘</button>
+            <button type="button" class="btn btn-primary" id="ptLockExt30" style="padding:7px 12px;font-size:13px;">＋30 分鐘</button>
+            <button type="button" class="btn btn-danger" id="ptLockStop" style="padding:7px 12px;font-size:13px;">解除計時</button>
+          </div>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(ov);
+    const check = (action) => {
+      const val = document.getElementById('ptLockPin') ? document.getElementById('ptLockPin').value : '';
+      if (!this.verifyPin(val)) {
+        if (typeof AudioSys !== 'undefined' && AudioSys.sfxWrong) AudioSys.sfxWrong();
+        if (typeof showToast === 'function') showToast('❌ 家長密碼錯誤！');
+        return;
+      }
+      if (typeof AudioSys !== 'undefined' && AudioSys.sfxClick) AudioSys.sfxClick();
+      action();
+    };
+    document.getElementById('ptLockExt15').onclick = () => check(() => { this.extend(15); if (typeof showToast === 'function') showToast('⏱️ 已延長 15 分鐘遊玩時間'); });
+    document.getElementById('ptLockExt30').onclick = () => check(() => { this.extend(30); if (typeof showToast === 'function') showToast('⏱️ 已延長 30 分鐘遊玩時間'); });
+    document.getElementById('ptLockStop').onclick  = () => check(() => { this.stop(); if (typeof showToast === 'function') showToast('🔓 已解除家長計時器'); });
+  },
+
+  hideLock() {
+    const ov = document.getElementById('parentalLockOverlay');
+    if (ov) ov.remove();
+  },
+
+  tick() {
+    if (!this.state.enabled) {
+      this.updateUI();
+      return;
+    }
+    const rem = this.remainingMs();
+    this.updateUI();
+    if (rem <= 0) {
+      this.showLock();
+      return;
+    }
+    if (!this.state.warned5 && rem <= 5 * 60 * 1000) {
+      this.state.warned5 = true;
+      this.save();
+      if (typeof showToast === 'function') showToast('⏱️ 提醒：剩餘 5 分鐘遊玩時間，記得找地方存檔喔！');
+    }
+    if (!this.state.warned1 && rem <= 60 * 1000) {
+      this.state.warned1 = true;
+      this.save();
+      if (typeof AudioSys !== 'undefined' && AudioSys.sfxWrong) AudioSys.sfxWrong();
+      if (typeof showToast === 'function') showToast('⏱️ 最後提醒：剩餘 1 分鐘！時間到會自動存檔。');
+    }
+  },
+
+  ensureLoop() {
+    if (this.tickId) return;
+    this.tickId = setInterval(() => this.tick(), 1000);
+  },
+
+  init() {
+    this.load();
+    this.ensureLoop();
+    this.tick();
+  }
+};
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', () => ParentalTimer.init());
+} else {
+  setTimeout(() => ParentalTimer.init(), 0);
+}
+
 /* Account, Cross-Platform Save & Teacher Test Helper Modal */
-function openAccountModal(isFirstRun = false) {
+function openAccountModal(isFirstRun = false, initialTab = 'sync') {
   const code = btoa(unescape(encodeURIComponent(JSON.stringify(G || createDefaultSave()))));
   openModal(`
     <div class="modal-header">
       <h2 id="accModalTitle">☁️ ${isFirstRun ? '冒險者登入' : '跨平台帳號與雲端存檔'}</h2>
       ${isFirstRun ? '' : '<button class="close-btn" id="mClose">✕</button>'}
     </div>
-    ${isFirstRun ? '' : `<div style="display:flex;gap:6px;margin-bottom:10px;">
+    ${isFirstRun ? '' : `<div style="display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap;">
       <button class="btn" id="tabLogin">🔑 切換 / 登入帳號</button>
       <button class="btn btn-primary" id="tabSync">☁️ 雲端同步與存檔碼</button>
+      <button class="btn" id="tabTimer">⏱️ 家長計時器</button>
     </div>`}
     <div id="accBody"></div>
   `);
+  const setAccTabActive = (activeId) => {
+    ['tabLogin', 'tabSync', 'tabTimer'].forEach(id => {
+      const el = $(id);
+      if (!el) return;
+      el.classList.toggle('btn-primary', id === activeId);
+    });
+  };
   if (!isFirstRun) $('mClose').onclick = closeModal;
 
   // STEP 1: Minimal Entry Screen (ONLY Username, PIN, Login & Create New Account!)
@@ -3019,9 +3248,103 @@ function openAccountModal(isFirstRun = false) {
     $('btnTestRes').onclick = () => { if (!window._teacherModeUnlocked) return; G.stamina = 5; G.gold += 3000; G.shards.weapon += 15; G.shards.armor += 15; RARITIES.forEach(r => G.shardsByRarity[r.id] = (G.shardsByRarity[r.id]||0) + 10); G.accessories.push(generateRandomAccessory(G.level, '史詩')); persist(); showToast('🛠️ 已補充體力、金幣與碎片！'); closeModal(); };
   };
 
-  if ($('tabLogin')) $('tabLogin').onclick = () => renderLoginView();
-  if ($('tabSync')) $('tabSync').onclick = renderSyncForm;
-  if (isFirstRun) renderLoginView(); else renderSyncForm();
+  const renderTimerView = () => {
+    setAccTabActive('tabTimer');
+    ParentalTimer.load();
+    const st = ParentalTimer.state;
+    const isOn = !!st.enabled;
+    const hasPin = !!st.pin;
+    if ($('accModalTitle')) $('accModalTitle').textContent = '⏱️ 家長計時器';
+    $('accBody').innerHTML = `
+      <div class="card-item" style="margin-bottom:10px;text-align:center;border-color:${isOn ? '#5fb8a0' : '#6b4d1c'};">
+        <div style="font-size:12px;color:var(--muted);margin-bottom:4px;">目前倒數狀態（重整網頁／切換帳號仍會持續計時）</div>
+        <div id="ptLiveRemain" style="font-size:32px;font-weight:800;color:${isOn ? '#d8ffe4' : '#c9b99c'};letter-spacing:2px;font-variant-numeric:tabular-nums;">
+          ${isOn ? ParentalTimer.formatMs(ParentalTimer.remainingMs()) : '未啟用'}
+        </div>
+        <div style="font-size:11.5px;color:var(--muted);margin-top:4px;">
+          ${hasPin ? '🔒 已設定家長密碼保護' : '提示：可設定 4 位數密碼，防止小孩自行關閉或加時'}
+        </div>
+      </div>
+
+      ${isOn ? `
+        <div class="card-item" style="margin-bottom:10px;">
+          <div style="font-size:12px;font-weight:700;color:var(--accent);margin-bottom:6px;">管理進行中的計時器</div>
+          ${hasPin ? `<div class="form-row" style="margin-bottom:8px;"><label>家長密碼（修改／延長／關閉前請先輸入）</label><input type="password" id="ptVerifyPin" inputmode="numeric" placeholder="請輸入已設定的家長密碼"></div>` : ''}
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-green" id="ptExt15">＋15 分鐘</button>
+            <button type="button" class="btn btn-primary" id="ptExt30">＋30 分鐘</button>
+            <button type="button" class="btn btn-danger" id="ptStop">停止並解除</button>
+          </div>
+        </div>
+      ` : `
+        <div class="card-item" style="margin-bottom:10px;">
+          <div style="font-size:12px;font-weight:700;color:var(--accent);margin-bottom:6px;">快速設定遊玩時間</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
+            ${[15, 30, 45, 60, 90].map(m => `<button type="button" class="btn pt-preset" data-min="${m}">${m} 分鐘</button>`).join('')}
+          </div>
+          <div class="grid-2">
+            <div class="form-row">
+              <label>自訂分鐘數（1～240）</label>
+              <input type="number" id="ptMins" min="1" max="240" value="${st.limitMins || 30}">
+            </div>
+            <div class="form-row">
+              <label>家長密碼（選填，建議 4 位數）</label>
+              <input type="password" id="ptNewPin" inputmode="numeric" placeholder="留空表示不鎖密碼" value="${hasPin ? st.pin : ''}">
+            </div>
+          </div>
+          <button type="button" class="btn btn-primary" id="ptStart" style="width:100%;padding:10px;font-size:15px;margin-top:6px;">▶️ 啟動家長計時器</button>
+        </div>
+      `}
+      <div style="font-size:11.5px;color:var(--muted);line-height:1.55;">
+        ・倒數剩餘 <strong>5 分鐘</strong> 與 <strong>1 分鐘</strong> 時會在畫面提示。<br>
+        ・時間歸零時會<strong>自動存檔</strong>並顯示休息鎖定畫面，輸入家長密碼後可延長或解除。
+      </div>
+    `;
+
+    $('accBody').querySelectorAll('.pt-preset').forEach(btn => {
+      btn.onclick = () => {
+        if ($('ptMins')) $('ptMins').value = btn.dataset.min;
+        AudioSys.sfxClick();
+      };
+    });
+    if ($('ptStart')) {
+      $('ptStart').onclick = () => {
+        const m = Math.max(1, Math.min(240, Math.round(Number($('ptMins') ? $('ptMins').value : 30) || 30)));
+        const p = $('ptNewPin') ? $('ptNewPin').value.trim() : '';
+        ParentalTimer.start(m, p);
+        AudioSys.sfxChest();
+        showToast(`⏱️ 已啟動家長計時器：${m} 分鐘${p ? '（已鎖定家長密碼）' : ''}`);
+        renderTimerView();
+      };
+    }
+    const guardManage = (fn) => {
+      const inp = $('ptVerifyPin') ? $('ptVerifyPin').value : '';
+      if (!ParentalTimer.verifyPin(inp)) {
+        AudioSys.sfxWrong();
+        return showToast('❌ 家長密碼錯誤！');
+      }
+      fn();
+    };
+    if ($('ptExt15')) $('ptExt15').onclick = () => guardManage(() => {
+      ParentalTimer.extend(15); AudioSys.sfxClick();
+      showToast('⏱️ 已延長 15 分鐘'); renderTimerView();
+    });
+    if ($('ptExt30')) $('ptExt30').onclick = () => guardManage(() => {
+      ParentalTimer.extend(30); AudioSys.sfxClick();
+      showToast('⏱️ 已延長 30 分鐘'); renderTimerView();
+    });
+    if ($('ptStop')) $('ptStop').onclick = () => guardManage(() => {
+      ParentalTimer.stop(); AudioSys.sfxClick();
+      showToast('🔓 已停止並解除家長計時器'); renderTimerView();
+    });
+  };
+
+  if ($('tabLogin')) $('tabLogin').onclick = () => { setAccTabActive('tabLogin'); renderLoginView(); };
+  if ($('tabSync'))  $('tabSync').onclick  = () => { setAccTabActive('tabSync'); renderSyncForm(); };
+  if ($('tabTimer')) $('tabTimer').onclick = () => { AudioSys.sfxClick(); renderTimerView(); };
+  if (isFirstRun) renderLoginView();
+  else if (initialTab === 'timer') renderTimerView();
+  else { setAccTabActive('tabSync'); renderSyncForm(); }
 }
 
 /* ============================================================
