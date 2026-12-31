@@ -3029,6 +3029,25 @@ if (document.readyState === 'loading') {
   setTimeout(() => ParentalTimer.init(), 0);
 }
 
+/* 左右手操作配置（預設 right = 右手搖桿 / 左手互動按鈕，獨立存於 localStorage） */
+const HAND_MODE_KEY = 'steam_rpg_hand_mode_v1';
+function getHandMode() {
+  try {
+    const v = localStorage.getItem(HAND_MODE_KEY);
+    return (v === 'left' || v === 'right') ? v : 'right';
+  } catch { return 'right'; }
+}
+function applyHandMode(mode) {
+  const m = (mode === 'left') ? 'left' : 'right';
+  try { localStorage.setItem(HAND_MODE_KEY, m); } catch {}
+  if (document.body) document.body.setAttribute('data-hand', m);
+}
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', () => applyHandMode(getHandMode()));
+} else {
+  applyHandMode(getHandMode());
+}
+
 /* Account, Cross-Platform Save & Teacher Test Helper Modal */
 function openAccountModal(isFirstRun = false, initialTab = 'sync') {
   const code = btoa(unescape(encodeURIComponent(JSON.stringify(G || createDefaultSave()))));
@@ -3041,11 +3060,12 @@ function openAccountModal(isFirstRun = false, initialTab = 'sync') {
       <button class="btn" id="tabLogin">🔑 切換 / 登入帳號</button>
       <button class="btn btn-primary" id="tabSync">☁️ 雲端同步與存檔碼</button>
       <button class="btn" id="tabTimer">⏱️ 家長計時器</button>
+      <button class="btn" id="tabSettings">⚙️ 設定</button>
     </div>`}
     <div id="accBody"></div>
   `);
   const setAccTabActive = (activeId) => {
-    ['tabLogin', 'tabSync', 'tabTimer'].forEach(id => {
+    ['tabLogin', 'tabSync', 'tabTimer', 'tabSettings'].forEach(id => {
       const el = $(id);
       if (!el) return;
       el.classList.toggle('btn-primary', id === activeId);
@@ -3403,11 +3423,91 @@ function openAccountModal(isFirstRun = false, initialTab = 'sync') {
     });
   };
 
-  if ($('tabLogin')) $('tabLogin').onclick = () => { setAccTabActive('tabLogin'); renderLoginView(); };
-  if ($('tabSync'))  $('tabSync').onclick  = () => { setAccTabActive('tabSync'); renderSyncForm(); };
-  if ($('tabTimer')) $('tabTimer').onclick = () => { AudioSys.sfxClick(); renderTimerView(); };
+  const renderSettingsView = () => {
+    setAccTabActive('tabSettings');
+    if ($('accModalTitle')) $('accModalTitle').textContent = '⚙️ 遊戲設定';
+    const curHand = getHandMode();
+    const curVol = (typeof AudioSys !== 'undefined' && typeof AudioSys.bgmVol === 'number') ? Math.round(AudioSys.bgmVol * 100) : 10;
+    const isMuted = (typeof AudioSys !== 'undefined') ? !!AudioSys.muted : true;
+    $('accBody').innerHTML = `
+      <div class="card-item" style="margin-bottom:10px;">
+        <div style="font-size:13px;font-weight:700;color:var(--accent);margin-bottom:8px;">🔊 音量設定</div>
+        <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;margin-bottom:4px;">
+          <span>背景音樂音量</span>
+          <strong id="setVolLbl">${curVol}%</strong>
+        </div>
+        <input id="setVolSlider" type="range" min="0" max="100" step="1" value="${curVol}" style="width:100%;margin-bottom:8px;">
+        <button type="button" class="btn ${isMuted ? 'btn-green' : ''}" id="setBtnMute" style="width:100%;">
+          ${isMuted ? '🔈 目前已靜音（點此開啟聲音）' : '🔊 目前開啟聲音（點此靜音）'}
+        </button>
+      </div>
+      <div class="card-item" style="margin-bottom:10px;">
+        <div style="font-size:13px;font-weight:700;color:var(--accent);margin-bottom:8px;">🎮 左右手操作配置</div>
+        <div class="grid-2">
+          <button type="button" class="btn ${curHand === 'right' ? 'btn-primary' : ''}" id="setHandRight" style="padding:10px;">右手搖桿（預設）<br><span style="font-size:11px;opacity:0.85;">互動鍵在左手邊</span></button>
+          <button type="button" class="btn ${curHand === 'left' ? 'btn-primary' : ''}" id="setHandLeft" style="padding:10px;">左手搖桿<br><span style="font-size:11px;opacity:0.85;">互動鍵在右手邊</span></button>
+        </div>
+      </div>
+      <div class="card-item">
+        <div style="font-size:13px;font-weight:700;color:#ff8a93;margin-bottom:8px;">🚪 帳號登出</div>
+        <div style="font-size:12px;color:var(--muted);margin-bottom:8px;">登出後會自動保存進度並將畫面移回城鎮登入頁。</div>
+        <button type="button" class="btn btn-danger" id="setBtnLogout" style="width:100%;padding:10px;font-size:14px;">登出目前帳號（${G && G.account ? G.account.username : ''}）</button>
+      </div>
+    `;
+    const syncTopSoundIcon = () => {
+      const btnSound = $('btnSound');
+      const pct = (typeof AudioSys !== 'undefined' && typeof AudioSys.bgmVol === 'number') ? Math.round(AudioSys.bgmVol * 100) : 10;
+      if (btnSound && typeof pxIcon === 'function') {
+        btnSound.innerHTML = (AudioSys.muted) ? pxIcon('sound_off') : (pct === 0 ? pxIcon('sound_low') : pxIcon('sound_on'));
+      }
+      if ($('bgmVolSlider')) $('bgmVolSlider').value = String(pct);
+      if ($('bgmVolLabel')) $('bgmVolLabel').textContent = `${pct}%`;
+    };
+    if ($('setVolSlider')) {
+      $('setVolSlider').oninput = () => {
+        const v = Number($('setVolSlider').value) || 0;
+        if ($('setVolLbl')) $('setVolLbl').textContent = `${v}%`;
+        if (typeof AudioSys !== 'undefined' && typeof AudioSys.setBgmVolume === 'function') {
+          AudioSys.setBgmVolume(v / 100);
+        }
+        syncTopSoundIcon();
+      };
+    }
+    if ($('setBtnMute')) {
+      $('setBtnMute').onclick = () => {
+        if (typeof AudioSys !== 'undefined' && typeof AudioSys.setMuted === 'function') {
+          AudioSys.setMuted(!AudioSys.muted);
+        }
+        syncTopSoundIcon();
+        renderSettingsView();
+      };
+    }
+    if ($('setHandRight')) $('setHandRight').onclick = () => {
+      applyHandMode('right');
+      if (typeof AudioSys !== 'undefined' && AudioSys.sfxClick) AudioSys.sfxClick();
+      showToast('🎮 已切換為：右手搖桿／左手互動');
+      renderSettingsView();
+    };
+    if ($('setHandLeft')) $('setHandLeft').onclick = () => {
+      applyHandMode('left');
+      if (typeof AudioSys !== 'undefined' && AudioSys.sfxClick) AudioSys.sfxClick();
+      showToast('🎮 已切換為：左手搖桿／右手互動');
+      renderSettingsView();
+    };
+    if ($('setBtnLogout')) $('setBtnLogout').onclick = () => {
+      if (typeof AudioSys !== 'undefined' && AudioSys.sfxClick) AudioSys.sfxClick();
+      closeModal();
+      if (typeof logoutAccount === 'function') logoutAccount();
+    };
+  };
+
+  if ($('tabLogin'))    $('tabLogin').onclick    = () => { setAccTabActive('tabLogin'); renderLoginView(); };
+  if ($('tabSync'))     $('tabSync').onclick     = () => { setAccTabActive('tabSync'); renderSyncForm(); };
+  if ($('tabTimer'))    $('tabTimer').onclick    = () => { AudioSys.sfxClick(); renderTimerView(); };
+  if ($('tabSettings')) $('tabSettings').onclick = () => { AudioSys.sfxClick(); renderSettingsView(); };
   if (isFirstRun) renderLoginView();
   else if (initialTab === 'timer') renderTimerView();
+  else if (initialTab === 'settings') renderSettingsView();
   else { setAccTabActive('tabSync'); renderSyncForm(); }
 }
 
@@ -3792,16 +3892,7 @@ function updateTopHud() {
   $('hudHpTxt').textContent = `${G.hp}/${mhp}`;
   $('hudMpTxt').textContent = `${G.mp}/${mmp}`;
   const mealPill = $('hudMealPill');
-  if (mealPill) {
-    const mTxt = (typeof getActiveMealHudText === 'function') ? getActiveMealHudText() : '';
-    if (mTxt) {
-      mealPill.style.display = 'inline-flex';
-      mealPill.textContent = mTxt;
-      mealPill.onclick = () => { if (typeof openMealBagModal === 'function') openMealBagModal(); };
-    } else {
-      mealPill.style.display = 'none';
-    }
-  }
+  if (mealPill) mealPill.style.display = 'none';
   $('hudStamina').textContent = `${G.stamina}/${G.maxStamina}`;
   $('hudGold').textContent = G.gold;
   const hasDaily = G.daily.lastClaimDate !== todayStr();
