@@ -2862,6 +2862,7 @@ function showBattleLevelUpModal(info) {
   const bd = $('modalBackdrop');
   const onBackdrop = (ev) => {
     if (Date.now() - (window._lastModalSwapMs || 0) < 120) return;
+    if (!ev.target || !ev.target.isConnected) return;
     if (ev.target === bd) {
       bd.removeEventListener('click', onBackdrop);
       if (BT && BT.levelUpActive) { BT = null; setMode('dungeon'); }

@@ -5,10 +5,6 @@
 function openModal(html) {
   window._lastModalSwapMs = Date.now();
   const card = $('modalCard');
-  if (card && !card._stopPropBound) {
-    card._stopPropBound = true;
-    card.addEventListener('click', (e) => e.stopPropagation());
-  }
   if (card) card.innerHTML = html;
   $('modalBackdrop').classList.add('open');
 }
@@ -278,7 +274,7 @@ function buildQuestionBankPickerHtml(id, selected) {
 if (!window._qbPickerDelegatedBound) {
   window._qbPickerDelegatedBound = true;
   document.addEventListener('click', (e) => {
-    const openBtn = e.target.closest('.qb-stage-btn-trigger');
+    const openBtn = e.target && e.target.closest ? e.target.closest('.qb-stage-btn-trigger') : null;
     if (openBtn) {
       const wrap = openBtn.closest('.qb-picker');
       if (!wrap) return;
