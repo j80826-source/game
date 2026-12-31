@@ -291,12 +291,12 @@ function startBattle(enemyEntity) {
     eMaxHp = Math.round((15 + baseLv * 3.2) * (isLeader ? 1.12 : 1.0) * hpFactor);
   } else if (kindKey === 'robot') {
     eMaxHp = Math.round((265 + baseLv * 16.5) * (isLeader ? 1.2 : 1.0) * hpFactor);
+  } else if (kindKey === 'lizard') {
+    // 蜥蜴人 HP 下修：介於同等級主角普攻約 3 次即可打倒的界內
+    eMaxHp = Math.round((26 + baseLv * 6.5) * (isLeader ? 1.15 : 1.0) * hpFactor);
   } else {
-    // 蜥蜴人等中等怪物
     eMaxHp = Math.round((180 + baseLv * 11.2) * (isLeader ? 1.2 : 1.0) * hpFactor);
   }
-  // 所有蜥蜴人（含頭目／菁英／Boss）血量調整為原本設定的 0.8 倍
-  if (kindKey === 'lizard') eMaxHp = Math.round(eMaxHp * 0.8);
   // 菁英魔物強化：血量 ×1.5
   if (isElite) eMaxHp = Math.round(eMaxHp * 1.5);
 
@@ -325,8 +325,8 @@ function startBattle(enemyEntity) {
       lv: baseLv,
       hp: eMaxHp,
       maxHp: eMaxHp,
-      // 菁英魔物強化：攻擊力 ×1.2；災厄種自帶更高基礎攻擊
-      atk: Math.round((8 + baseLv * 2.35) * atkMult * atkFactor * 0.75 * (isElite ? 1.2 : 1.0)),
+      // 菁英魔物強化：攻擊力 ×1.2；機器人（非 Boss／殺手）基礎攻擊下修
+      atk: Math.round((8 + baseLv * 2.35) * atkMult * atkFactor * 0.75 * (isElite ? 1.2 : 1.0) * ((kindKey === 'robot' && !isBig && !isMid && !isCalamity) ? 0.55 : 1.0)),
       def: Math.round((3 + baseLv * 1.28) * (isBig ? 1.45 : (isMid || isCalamity) ? 1.25 : 1) * defFactor),
       resist, weak,
       defDebuff: 0,
@@ -1045,9 +1045,14 @@ function runEnemyAction() {
   }
 
   // 3.5 Enemy Heal & Self-Buff Skills (Difficulty Upgrade!)
+  // 史萊姆移除所有強化與輔助技能；蜥蜴人移除所有強化技能（Boss 與殺手怪物不受影響）
   if (!BT.eBuffs) BT.eBuffs = { atk: 0, def: 0, healCount: 0 };
+  const _ek = String((BT.entity && BT.entity.kind) || '').toLowerCase();
+  const _isMajorEnemy = !!(BT.entity && (BT.entity.isBigBoss || BT.entity.isMidBoss || BT.entity.isCalamity));
+  const _noHealSkill = !_isMajorEnemy && (_ek === 'slime' || _ek === 'lizard');
+  const _noBuffSkill = !_isMajorEnemy && (_ek === 'slime' || _ek === 'lizard');
   const maxHeals = (BT.entity.isBigBoss || BT.entity.isMidBoss) ? 2 : 1;
-  if (BT.enemy.hp < BT.enemy.maxHp * 0.55 && BT.eBuffs.healCount < maxHeals && Math.random() < 0.34) {
+  if (!_noHealSkill && BT.enemy.hp < BT.enemy.maxHp * 0.55 && BT.eBuffs.healCount < maxHeals && Math.random() < 0.34) {
     BT.eBuffs.healCount++;
     const healPct = (BT.entity.isBigBoss || BT.entity.isMidBoss) ? 0.15 : 0.18;
     const healAmt = Math.max(8, Math.round(BT.enemy.maxHp * healPct));
@@ -1061,7 +1066,7 @@ function runEnemyAction() {
     return;
   }
   const buffChance = (BT.entity.isBigBoss || BT.entity.isMidBoss || BT.enemy.isLeader) ? 0.32 : 0.24;
-  if ((BT.eBuffs.atk === 0 || BT.eBuffs.def === 0) && !BT.enemy.charged && Math.random() < buffChance) {
+  if (!_noBuffSkill && (BT.eBuffs.atk === 0 || BT.eBuffs.def === 0) && !BT.enemy.charged && Math.random() < buffChance) {
     if (BT.eBuffs.atk === 0 && (BT.eBuffs.def > 0 || Math.random() < 0.55)) {
       BT.eBuffs.atk = 3;
       BT.fx.push({ type: 'aura', x: 458, y: 180, color: '#ff5e6c', tick: 0, max: 20 });
@@ -1230,6 +1235,14 @@ function runEnemyAction() {
       BT.enemy.hp = Math.min(BT.enemy.maxHp, BT.enemy.hp + selfHeal);
       addFloatText(`+${selfHeal}`, 455, 155, '#7ef2c8');
       extraNote += `、自身回復 +${selfHeal}`;
+    }
+
+    // 機器人未經強化時，單次攻擊至多對同等級主角造成最大 HP 30% 傷害
+    const _rKind = String((BT.entity && BT.entity.kind) || '').toLowerCase();
+    const _rMajor = !!(BT.entity && (BT.entity.isBigBoss || BT.entity.isMidBoss || BT.entity.isCalamity));
+    if (_rKind === 'robot' && !_rMajor && !(BT.eBuffs && BT.eBuffs.atk > 0)) {
+      const robotCap = Math.max(1, Math.round(maxHpForLv(Math.max(1, BT.enemy.lv || G.level)) * 0.30));
+      totalDmg = Math.min(totalDmg, robotCap);
     }
 
     BT.enemy.charged = false;

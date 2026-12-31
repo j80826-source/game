@@ -618,9 +618,9 @@
     }
     .combatant-card { min-width: 0; max-width: 49%; padding: 5px 7px; font-size: 11px; }
     #fairyTip { display: none; }
-    #joystickZone { width: 92px; height: 92px; left: 10px; bottom: 12px; }
+    #joystickZone { width: 124px; height: 124px; left: 14px; bottom: 24px; }
     .dg-bottom-left { display: none; }
-    #joystickKnob { width: 36px; height: 36px; }
+    #joystickKnob { width: 52px; height: 52px; }
     #minimapCanvas { width: 78px; height: 56px; }
     .modal-card { padding: 12px; max-height: 94%; }
   }
@@ -825,13 +825,13 @@
       }
       .dg-bottom-left { display: none !important; }
 
-      /* 左下角類比搖桿自適應尺寸（不與上方資訊列重疊，跑步鈕置於右側並排） */
+      /* 左下角類比搖桿加大並上移，方便手機／平板拇指操作（跑步鈕置於右側並排） */
       #joystickZone, #townJoystickZone, #hsJoystickZone, #worldJoystickZone {
         position: absolute !important;
-        left: 10px !important;
-        bottom: 6px !important;
-        width: clamp(92px, 15dvh, 118px) !important;
-        height: clamp(92px, 15dvh, 118px) !important;
+        left: 14px !important;
+        bottom: 24px !important;
+        width: clamp(116px, 18.5dvh, 148px) !important;
+        height: clamp(116px, 18.5dvh, 148px) !important;
         z-index: 35 !important;
         touch-action: none !important;
       }
@@ -843,7 +843,7 @@
         position: absolute !important;
         left: calc(100% + 10px) !important;
         top: auto !important;
-        bottom: 10px !important;
+        bottom: 28px !important;
         padding: 6px 12px !important;
         font-size: 12px !important;
         white-space: nowrap !important;
@@ -851,22 +851,22 @@
         touch-action: manipulation !important;
       }
 
-      /* 小地圖移至右下角上方或偏右，避免夾在手指中間 */
+      /* 小地圖同步上移，避免與互動按鈕重疊 */
       #minimapWrap {
         position: absolute !important;
-        right: 8px !important;
+        right: 10px !important;
         left: auto !important;
         transform: none !important;
-        bottom: 72px !important;
+        bottom: 96px !important;
         padding: 2px !important;
       }
       #minimapCanvas { width: 76px !important; height: 52px !important; }
 
-      /* 右下角大型互動按鈕（獨立拇指區） */
+      /* 右下角大型互動按鈕（同步上移至舒適拇指區） */
       #btnDgInteract, #btnTownInteract, #btnHsInteract, #btnWmInteract {
         position: absolute !important;
-        right: 8px !important;
-        bottom: 14px !important;
+        right: 12px !important;
+        bottom: 34px !important;
         padding: 12px 16px !important;
         font-size: 14px !important;
         min-height: 46px !important;

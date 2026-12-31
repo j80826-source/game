@@ -411,8 +411,52 @@ function getTownNpcOverworldImage(npc) {
   return rec;
 }
 
-// 進入遊戲時僅背景預載輕量 NPC 原生像素行走圖（僅數 KB）；512×512 對話頭像改為開啟對話時懶載入
-TOWN_NPCS.forEach(npc => { getTownNpcOverworldImage(npc); });
+// 預先載入 5 位城鎮 NPC 的 512×512 高清去背立繪（透過離屏多階縮圖快取，與隨從同樣清晰穩定不閃爍）
+TOWN_NPCS.forEach(npc => { getTownNpcImage(npc); });
+const _townNpcScaledCache = new Map();
+
+function getScaledTownNpcCanvas(npc, rec) {
+  const targetH = npc.drawSize || 36;
+  const frames = npc.frames || 1;
+  const sx = npc.crop ? npc.crop.sx : 0;
+  const sy = npc.crop ? npc.crop.sy : 0;
+  const fw = npc.crop ? npc.crop.sw : (rec.img.naturalWidth / frames);
+  const fh = npc.crop ? npc.crop.sh : rec.img.naturalHeight;
+  const targetW = Math.max(1, Math.round(targetH * (fw / fh)));
+  const cacheKey = `${npc.id}|${targetW}x${targetH}`;
+  if (_townNpcScaledCache.has(cacheKey)) return _townNpcScaledCache.get(cacheKey);
+
+  // 多階降採樣（512 -> 128 -> 目標尺寸×2），避免直接大幅縮圖造成眼睛缺點與閃爍
+  let curW = Math.max(targetW * 2, Math.round(fw / 2));
+  let curH = Math.max(targetH * 2, Math.round(fh / 2));
+  let src = rec.img;
+  let sx0 = sx, sy0 = sy, sw0 = fw, sh0 = fh;
+
+  while (curW > targetW * 2.5 || curH > targetH * 2.5) {
+    const tmp = document.createElement('canvas');
+    tmp.width = curW;
+    tmp.height = curH;
+    const tc = tmp.getContext('2d');
+    tc.imageSmoothingEnabled = true;
+    tc.imageSmoothingQuality = 'high';
+    tc.drawImage(src, sx0, sy0, sw0, sh0, 0, 0, curW, curH);
+    src = tmp;
+    sx0 = 0; sy0 = 0; sw0 = curW; sh0 = curH;
+    curW = Math.max(targetW * 2, Math.round(curW / 2));
+    curH = Math.max(targetH * 2, Math.round(curH / 2));
+  }
+
+  const out = document.createElement('canvas');
+  out.width = targetW * 2;
+  out.height = targetH * 2;
+  const oc = out.getContext('2d');
+  oc.imageSmoothingEnabled = true;
+  oc.imageSmoothingQuality = 'high';
+  oc.drawImage(src, sx0, sy0, sw0, sh0, 0, 0, out.width, out.height);
+  const res = { canvas: out, w: targetW, h: targetH };
+  _townNpcScaledCache.set(cacheKey, res);
+  return res;
+}
 
 function getNpcPortraitHtml(npc) {
   const rec = getTownNpcImage(npc);
@@ -751,40 +795,32 @@ function drawTownNpc(c, npc, tick) {
   c.ellipse(x, y + 6, 11, 4, 0, 0, Math.PI * 2);
   c.fill();
 
-  const owRec = getTownNpcOverworldImage(npc);
   const rec = getTownNpcImage(npc);
+  const owRec = getTownNpcOverworldImage(npc);
   let labelTopY = y - 38;
 
-  if (owRec && owRec.ready && !owRec.failed && owRec.img.naturalWidth > 0) {
-    // 1:1 原生像素精靈：與主角完全相同的清晰像素網格、零模糊、雙眼絕對不閃爍
-    const targetW = owRec.img.naturalWidth;
-    const targetH = owRec.img.naturalHeight;
-    const dx = Math.round(x - targetW / 2);
-    const dy = Math.round(y + 6 - targetH);
-
-    const prevSmooth = c.imageSmoothingEnabled;
-    c.imageSmoothingEnabled = false;
-    c.drawImage(owRec.img, dx, dy, targetW, targetH);
-    c.imageSmoothingEnabled = prevSmooth;
-    labelTopY = dy - 15;
-  } else if (rec && rec.ready && !rec.failed && rec.img.naturalWidth > 0) {
-    const frames = npc.frames || 1;
-    const sx = npc.crop ? npc.crop.sx : 0;
-    const sy = npc.crop ? npc.crop.sy : 0;
-    const fw = npc.crop ? npc.crop.sw : (rec.img.naturalWidth / frames);
-    const fh = npc.crop ? npc.crop.sh : rec.img.naturalHeight;
-    const targetH = npc.drawSize || 36;
-    const targetW = Math.round(targetH * (fw / fh));
-    const dx = Math.round(x - targetW / 2);
-    const dy = Math.round(y + 6 - targetH);
-
+  if (rec && rec.ready && !rec.failed && rec.img.naturalWidth > 0) {
+    // 優先使用 512×512 高清去背圖＋離屏多階縮圖快取，確保雙眼對稱清晰、零閃爍
+    const scaled = getScaledTownNpcCanvas(npc, rec);
+    const dx = Math.round(x - scaled.w / 2);
+    const dy = Math.round(y + 6 - scaled.h);
     const prevSmooth = c.imageSmoothingEnabled;
     const prevQuality = c.imageSmoothingQuality;
     c.imageSmoothingEnabled = true;
     c.imageSmoothingQuality = 'high';
-    c.drawImage(rec.img, sx, sy, fw, fh, dx, dy, targetW, targetH);
+    c.drawImage(scaled.canvas, dx, dy, scaled.w, scaled.h);
     c.imageSmoothingEnabled = prevSmooth;
     if (prevQuality) c.imageSmoothingQuality = prevQuality;
+    labelTopY = dy - 15;
+  } else if (owRec && owRec.ready && !owRec.failed && owRec.img.naturalWidth > 0) {
+    const targetW = owRec.img.naturalWidth;
+    const targetH = owRec.img.naturalHeight;
+    const dx = Math.round(x - targetW / 2);
+    const dy = Math.round(y + 6 - targetH);
+    const prevSmooth = c.imageSmoothingEnabled;
+    c.imageSmoothingEnabled = false;
+    c.drawImage(owRec.img, dx, dy, targetW, targetH);
+    c.imageSmoothingEnabled = prevSmooth;
     labelTopY = dy - 15;
   } else {
     // 載入中或尚未放圖片時的像素備援

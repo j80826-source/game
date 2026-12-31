@@ -1323,6 +1323,14 @@ const _frlgImgs = { ow: null, bm: null, bf: null, owByClass: {}, bmByClass: {}, 
 })();
 
 // FRLG Class-Matched Overworld Renderer (equipment overlays temporarily removed)
+// 高解析度 FRLG 主角 4 方向精靈表（1024×256，與隨從相同解析度：down / up / left / right）
+const _heroHdOwImgs = {
+  male: new Image(),
+  female: new Image()
+};
+_heroHdOwImgs.male.src = './assets/frlg_hero/hero_male_overworld_4dir.png';
+_heroHdOwImgs.female.src = './assets/frlg_hero/hero_female_overworld_4dir.png';
+
 function drawHeroSprite(c, x, y, scale, gender, classId, frame = 0, weaponOverride = null, armorOverride = null, dir = 'down', bustOnly = false) {
   x = Math.round(x); y = Math.round(y);
   const wf = ((frame % 4) + 4) % 4;
@@ -1342,12 +1350,35 @@ function drawHeroSprite(c, x, y, scale, gender, classId, frame = 0, weaponOverri
     c.fill();
   }
 
+  const col = dir === 'up' ? 1 : dir === 'left' ? 2 : dir === 'right' ? 3 : 0;
+  const hdImg = (gender === 'female') ? _heroHdOwImgs.female : _heroHdOwImgs.male;
+  if (hdImg && hdImg.complete && hdImg.naturalWidth >= 1024) {
+    const cellW = hdImg.naturalWidth / 4;
+    const cellH = hdImg.naturalHeight;
+    const sx = col * cellW;
+    const prevSmooth = c.imageSmoothingEnabled;
+    // 與柴犬／魔像隨從一致：關閉平滑模糊，保留銳利硬邊像素！
+    c.imageSmoothingEnabled = false;
+    if (bustOnly) {
+      // 頭像模式：裁切臉部上半部並置中放大，讓眼睛清晰對稱
+      c.drawImage(hdImg, sx + cellW * 0.14, cellH * 0.06, cellW * 0.72, cellH * 0.62, x, y, 32 * intMul, 32 * intMul);
+    } else {
+      // 視覺高度與城鎮 NPC（36～40px）精準對齊（約 36px 實高）
+      const targetH = Math.round(drawH * 1.02);
+      const targetW = targetH;
+      const hx = Math.round(dx + (drawW - targetW) / 2);
+      const hy = Math.round(dy + drawH - targetH + bobY + intMul);
+      c.drawImage(hdImg, sx, 0, cellW, cellH, hx, hy, targetW, targetH);
+    }
+    c.imageSmoothingEnabled = prevSmooth;
+    return;
+  }
+
   const cid = classId || (typeof G !== 'undefined' && G ? G.classId : 'explorer');
   const img = _frlgImgs.owByClass[cid] || _frlgImgs.ow;
   if (!img || !img.complete || !img.naturalWidth) return;
 
   const row = (gender === 'female') ? 1 : 0;
-  const col = dir === 'up' ? 1 : dir === 'left' ? 2 : dir === 'right' ? 3 : 0;
   const sx = col * 30;
   const sy = row * 40;
 
