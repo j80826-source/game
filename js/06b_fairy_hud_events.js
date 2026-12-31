@@ -222,6 +222,7 @@ $('btnCloseMenu').onclick = (e) => {
   closeMenu();
 };
 document.addEventListener('click', (e) => {
+  if (!e.target || !e.target.isConnected) return;
   if (!$('menuWrap').contains(e.target)) closeMenu();
 });
 

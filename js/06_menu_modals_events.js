@@ -3,7 +3,13 @@
    12. MODALS: DAILY REWARD, CHARACTER/JOB/FORGE, COMPANIONS, QUIZ, ACCOUNT
    ============================================================ */
 function openModal(html) {
-  $('modalCard').innerHTML = html;
+  window._lastModalSwapMs = Date.now();
+  const card = $('modalCard');
+  if (card && !card._stopPropBound) {
+    card._stopPropBound = true;
+    card.addEventListener('click', (e) => e.stopPropagation());
+  }
+  if (card) card.innerHTML = html;
   $('modalBackdrop').classList.add('open');
 }
 function closeModal() {
@@ -2083,7 +2089,7 @@ function openShopModal(tab = 'potions', venue = 'general') {
         <button class="skill-tab ${tab==='weapons'?'active':''}" id="sTabWep">⚔️ 武器購買</button>
         <button class="skill-tab ${tab==='wepGacha'?'active':''}" id="sTabWepGacha">🎲 武器碎片抽卡</button>
         <button class="skill-tab ${tab==='armors'?'active':''}" id="sTabArm">🛡️ 防具購買</button>
-        <button class="skill-tab ${tab==='calamity'?'active':''}" id="sTabCal" style="${tab==='calamity'?'':'border-color:#a855f7;color:#f5d0fe;'}">☠️ 殺手限定</button>
+        ${(typeof hasUnlockedCalamityForge === 'function' && hasUnlockedCalamityForge()) ? `<button class="skill-tab ${tab==='calamity'?'active':''}" id="sTabCal" style="${tab==='calamity'?'':'border-color:#a855f7;color:#f5d0fe;'}">☠️ 殺手限定</button>` : ''}
         <button class="skill-tab ${tab==='sell'?'active':''}" id="sTabSell">💰 裝備售出</button>
       </div>`;
   } else if (venue === 'guild') {
@@ -2440,12 +2446,73 @@ function openShopModal(tab = 'potions', venue = 'general') {
       if (!ms.length) return '';
       return ms.map(m => `<div style="font-size:10px;margin-top:2px;color:${m.active ? '#7ef2c8' : (m.set.color || '#ffe08a')};">${m.set.icon} <strong>${m.set.name}</strong> (${m.count}/2${m.active ? ' 已啟動' : ''})：${m.set.desc}</div>`).join('');
     };
+    const renderCenteredBattleWeapon = (w, boxSize = 46) => {
+      const rar = rarityByName(w.rarity || '普通');
+      const wepKey = (typeof pickFrlgWeaponKey === 'function') ? pickFrlgWeaponKey(w) : (w.spriteKey || null);
+      const uri = (wepKey && typeof FRLG_WEAPON_URIS !== 'undefined' && FRLG_WEAPON_URIS[wepKey]) ? FRLG_WEAPON_URIS[wepKey] : '';
+      if (!uri) return equipIconHtml(w, 'weapon', boxSize);
+      return `<div style="width:${boxSize}px;height:${boxSize}px;display:flex;align-items:center;justify-content:center;background:#1b1612;border:2px solid ${rar.color};box-shadow:inset 0 0 0 1px #0e0c0a;flex-shrink:0;overflow:hidden;">
+        <canvas class="wep-center-cvs" data-wkey="${wepKey}" width="${boxSize}" height="${boxSize}" style="width:${boxSize}px;height:${boxSize}px;image-rendering:pixelated;display:block;"></canvas>
+      </div>`;
+    };
+    const drawCenteredBattleWeapons = (container) => {
+      if (!container) return;
+      if (!window._wepBboxCache) window._wepBboxCache = {};
+      container.querySelectorAll('canvas.wep-center-cvs').forEach(cvs => {
+        const key = cvs.dataset.wkey;
+        const uri = (typeof FRLG_WEAPON_URIS !== 'undefined' && FRLG_WEAPON_URIS[key]) ? FRLG_WEAPON_URIS[key] : '';
+        if (!uri) return;
+        const paint = (img) => {
+          const nw = img.naturalWidth || img.width, nh = img.naturalHeight || img.height;
+          if (!nw || !nh) return;
+          let bb = window._wepBboxCache[key];
+          if (!bb) {
+            const tmp = document.createElement('canvas');
+            tmp.width = nw; tmp.height = nh;
+            const tc = tmp.getContext('2d');
+            tc.drawImage(img, 0, 0);
+            const data = tc.getImageData(0, 0, nw, nh).data;
+            let minX = nw, minY = nh, maxX = -1, maxY = -1;
+            for (let y = 0; y < nh; y++) {
+              for (let x = 0; x < nw; x++) {
+                if (data[(y * nw + x) * 4 + 3] > 16) {
+                  if (x < minX) minX = x;
+                  if (y < minY) minY = y;
+                  if (x > maxX) maxX = x;
+                  if (y > maxY) maxY = y;
+                }
+              }
+            }
+            bb = (maxX >= minX && maxY >= minY)
+              ? { x: minX, y: minY, w: maxX - minX + 1, h: maxY - minY + 1 }
+              : { x: 0, y: 0, w: nw, h: nh };
+            window._wepBboxCache[key] = bb;
+          }
+          const c = cvs.getContext('2d');
+          const cw = cvs.width, ch = cvs.height;
+          c.clearRect(0, 0, cw, ch);
+          c.imageSmoothingEnabled = false;
+          const pad = 4;
+          const avail = Math.min(cw, ch) - pad * 2;
+          const scale = Math.min(avail / bb.w, avail / bb.h);
+          const dw = Math.round(bb.w * scale);
+          const dh = Math.round(bb.h * scale);
+          const dx = Math.round((cw - dw) / 2);
+          const dy = Math.round((ch - dh) / 2);
+          c.drawImage(img, bb.x, bb.y, bb.w, bb.h, dx, dy, dw, dh);
+        };
+        const img = new Image();
+        img.onload = () => paint(img);
+        img.src = uri;
+        if (img.complete && img.naturalWidth) paint(img);
+      });
+    };
     body.innerHTML = `<div class="grid-2">${SHOP_WEAPONS.map(w => {
       const locked = G.level < w.reqLv;
       const rar = rarityByName(w.rarity);
       const haveShards = G.shardsByRarity[rar.id] || 0;
       return `<div class="card-item" style="opacity:${locked?0.5:1};display:flex;gap:8px;align-items:flex-start;">
-        ${equipIconHtml(w, 'weapon', 40)}
+        ${renderCenteredBattleWeapon(w, 48)}
         <div style="flex:1;min-width:0;">
           <div style="font-weight:700;color:${rar.color}">${w.name} <span class="badge">${w.rarity}｜Lv.${w.reqLv}</span></div>
           <div style="font-size:11px;color:var(--muted);margin:3px 0;">攻+${w.atk}${equipCompareArrow(w.atk, curWep.atk)}｜${elemById(w.element).icon}${elemById(w.element).name}｜${effLabel(w.effect)}</div>
@@ -2475,6 +2542,7 @@ function openShopModal(tab = 'potions', venue = 'general') {
       const rid = rarityByName(it.rarity).id;
       if (it && (G.shardsByRarity[rid] || 0) >= it.shardCost) { G.shardsByRarity[rid] -= it.shardCost; grantWep(it); }
     });
+    drawCenteredBattleWeapons(body);
   } else if (tab === 'armors') {
     const curArm = getArmor();
     const renderArmSetBadge = (item) => {

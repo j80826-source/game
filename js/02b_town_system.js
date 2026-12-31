@@ -604,7 +604,7 @@ function acceptSideQuest(qId) {
       closeTownModal();
       openStoryDialogue(pages, () => {
         const guildNpc = TOWN_NPCS.find(n => n.id === 'npc_guild');
-        if (guildNpc && typeof MODE !== 'undefined' && MODE === 'town') openGuildModal(guildNpc);
+        if (guildNpc && typeof MODE !== 'undefined' && MODE === 'town') openGuildModal(guildNpc, 'main');
       });
       return true;
     }
@@ -1009,6 +1009,7 @@ function exitTownToWorld(skipGuide = false) {
 function showTownModal(html, venue = '') {
   const bd = $('modalBackdrop'), card = $('modalCard');
   if (!bd || !card) return;
+  window._lastModalSwapMs = Date.now();
   if (venue) card.setAttribute('data-venue', venue);
   else card.removeAttribute('data-venue');
   card.innerHTML = html;
@@ -1314,13 +1315,14 @@ function renderQuestRowsByIds(qIdList, npcId, isMainBoard = false) {
     const prog = active ? G.quests.active[qId] : 0;
     const mainLocked = q.isMain && !done && !active && !isMainQuestUnlocked(q);
     const lvLocked = !done && !active && !mainLocked && !!q.minLv && ((G.level || 1) < q.minLv);
+    const targetView = isMainBoard ? 'main' : (npcId === 'npc_smith' ? 'quests' : 'side');
     let btnHtml = '';
     if (done) btnHtml = `<span style="font-size:11px;color:#7ef2c8;font-weight:700;">✅ 已完成</span>`;
-    else if (active && prog >= q.target) btnHtml = `<button type="button" class="dg-btn" style="background:#2a6e54;border-color:#7ef2c8;" onclick="claimSideQuest('${qId}');openGuildOrNpcAfterQuest('${npcId}')">🎁 領取獎勵</button>`;
+    else if (active && prog >= q.target) btnHtml = `<button type="button" class="dg-btn" style="background:#2a6e54;border-color:#7ef2c8;" onclick="event.stopPropagation();claimSideQuest('${qId}');openGuildOrNpcAfterQuest('${npcId}','${targetView}')">🎁 領取獎勵</button>`;
     else if (active) btnHtml = `<span style="font-size:11px;color:#ffe066;font-weight:700;">調查中 (${prog}/${q.target})</span>`;
     else if (mainLocked) btnHtml = `<button type="button" class="dg-btn" disabled style="opacity:0.6;">🔒 待解鎖</button>`;
     else if (lvLocked) btnHtml = `<button type="button" class="dg-btn" disabled style="opacity:0.65;">🔒 需 Lv.${q.minLv}</button>`;
-    else btnHtml = `<button type="button" class="dg-btn" style="${isMainBoard ? 'background:#7a4f16;border-color:#ffe066;color:#fff7d6;' : ''}" onclick="if(!acceptSideQuest('${qId}')) openGuildOrNpcAfterQuest('${npcId}')">📜 接取${isMainBoard ? '主線' : ''}</button>`;
+    else btnHtml = `<button type="button" class="dg-btn" style="${isMainBoard ? 'background:#7a4f16;border-color:#ffe066;color:#fff7d6;' : ''}" onclick="event.stopPropagation();if(!acceptSideQuest('${qId}')) openGuildOrNpcAfterQuest('${npcId}','${targetView}')">📜 接取${isMainBoard ? '主線' : ''}</button>`;
 
     const accRewardHtml = q.reward.accessory ? (() => {
       const a = q.reward.accessory;
@@ -1343,11 +1345,11 @@ function renderQuestRowsByIds(qIdList, npcId, isMainBoard = false) {
   }).join('');
 }
 
-function openGuildOrNpcAfterQuest(npcId) {
+function openGuildOrNpcAfterQuest(npcId, view = 'hub') {
   const npc = TOWN_NPCS.find(n => n.id === npcId);
   if (!npc) return;
-  if (npc.buildingId === 'guild') return openGuildModal(npc);
-  if (npc.buildingId === 'blacksmith') return openBlacksmithModal(npc);
+  if (npc.buildingId === 'guild') return openGuildModal(npc, view);
+  if (npc.buildingId === 'blacksmith') return openBlacksmithModal(npc, view === 'side' ? 'quests' : view);
   return openTownNpcModal(npcId);
 }
 
@@ -1360,6 +1362,15 @@ function renderQuestRowsForNpc(npcId) {
 }
 
 // --- 蒸氣打鐵舖 ---
+function hasUnlockedCalamityForge() {
+  if (!G) return false;
+  if (G.stats && (G.stats.calamityKills || 0) > 0) return true;
+  if (G.items && (G.items.killerCore || 0) > 0) return true;
+  if (Array.isArray(G.weapons) && G.weapons.some(w => w && w.calamity)) return true;
+  if (Array.isArray(G.armors) && G.armors.some(a => a && a.calamity)) return true;
+  return false;
+}
+
 function openBlacksmithModal(npc, view = 'hub') {
   const smithNpc = npc || TOWN_NPCS.find(n => n.id === 'npc_smith');
   const wep = (typeof getWeapon === 'function') ? getWeapon() : null;
@@ -1367,11 +1378,13 @@ function openBlacksmithModal(npc, view = 'hub') {
   const upgGain = (wep && typeof getWeaponUpgradeGain === 'function') ? getWeaponUpgradeGain(wep) : 3;
   const maxForgeLv = (typeof MAX_FORGE_LV !== 'undefined') ? MAX_FORGE_LV : 5;
   const isWepMaxed = wep && (wep.upgLv || 0) >= maxForgeLv;
+  const calUnlocked = hasUnlockedCalamityForge();
   const coreCnt = (typeof getKillerCoreCount === 'function') ? getKillerCoreCount() : ((G.items && G.items.killerCore) || 0);
+  const coreInfo = calUnlocked ? `｜暗夜魔核：<strong style="color:#e879f9;">${coreCnt}</strong>` : '';
 
   if (view === 'hub') {
     showTownModal(`
-      ${renderNpcHeader(smithNpc, `<br>目前金幣：<strong>${G.gold || 0}</strong>｜暗夜魔核：<strong style="color:#e879f9;">${coreCnt}</strong>`)}
+      ${renderNpcHeader(smithNpc, `<br>目前金幣：<strong>${G.gold || 0}</strong>${coreInfo}`)}
       <div class="npc-hub-grid">
         <button type="button" class="npc-hub-card tone-red" onclick="openBlacksmithModal(null, 'upgrade')">
           ${_npcIcon('anvil', 40)}
@@ -1383,11 +1396,17 @@ function openBlacksmithModal(npc, view = 'hub') {
           <div class="npc-hub-title">裝備商店</div>
           <div class="npc-hub-sub">武器購買／抽卡・防具購買</div>
         </button>
+        ${calUnlocked ? `
         <button type="button" class="npc-hub-card tone-void" onclick="openBlacksmithModal(null, 'special')">
           ${_npcIcon('calamity', 40)}
           <div class="npc-hub-title">殺手限定與售出</div>
           <div class="npc-hub-sub">暗夜魔核限定鍛造・多餘裝備變現</div>
-        </button>
+        </button>` : `
+        <button type="button" class="npc-hub-card tone-gold" onclick="closeTownModal();if(typeof openBlacksmithShopModal==='function')openBlacksmithShopModal('sell')">
+          ${_npcIcon('sell', 40)}
+          <div class="npc-hub-title">裝備售出</div>
+          <div class="npc-hub-sub">將多餘的武器、防具、飾品換成金幣</div>
+        </button>`}
         <button type="button" class="npc-hub-card tone-gold" onclick="openBlacksmithModal(null, 'quests')">
           ${_npcIcon('quest', 40)}
           <div class="npc-hub-title">鐵匠委託</div>

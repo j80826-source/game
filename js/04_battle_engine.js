@@ -2623,6 +2623,8 @@ function handleBattleWin() {
   let killerCoreGain = 0;
   if (isCalWin) {
     if (!G.items) G.items = {};
+    if (!G.stats) G.stats = { quizCorrect: 0, quizTotal: 0, battlesWon: 0 };
+    G.stats.calamityKills = (G.stats.calamityKills || 0) + 1;
     killerCoreGain = Math.random() < 0.45 ? 2 : 1;
     G.items.killerCore = (G.items.killerCore || 0) + killerCoreGain;
   }
@@ -2846,6 +2848,7 @@ function showBattleLevelUpModal(info) {
   $('mLvUpClose').onclick = exitFromLevelUp;
   const bd = $('modalBackdrop');
   const onBackdrop = (ev) => {
+    if (Date.now() - (window._lastModalSwapMs || 0) < 120) return;
     if (ev.target === bd) {
       bd.removeEventListener('click', onBackdrop);
       if (BT && BT.levelUpActive) { BT = null; setMode('dungeon'); }
