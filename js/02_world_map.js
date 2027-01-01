@@ -1198,9 +1198,11 @@ function updateWorldMap() {
 
   const mag = Math.hypot(vx, vy);
   if (mag > 0.05) {
-    const speed = WM.player.running ? 4.4 : 2.7;
-    const sx = (vx / Math.max(1, mag)) * speed;
-    const sy = (vy / Math.max(1, mag)) * speed;
+    const isRunningNow = INPUT.joyActive ? !!INPUT.joySprint : !!WM.player.running;
+    const dtScale = (typeof window !== 'undefined' && window.FRAME_DT_SCALE) ? window.FRAME_DT_SCALE : 1;
+    const speed = (isRunningNow ? 4.4 : 2.7) * dtScale;
+    const sx = (vx / mag) * speed;
+    const sy = (vy / mag) * speed;
     WM.player.dir = Math.abs(sx) > Math.abs(sy) ? (sx < 0 ? 'left' : 'right') : (sy < 0 ? 'up' : 'down');
 
     let moved = false;
@@ -1209,7 +1211,7 @@ function updateWorldMap() {
     if (!moved) WM.target = null;
 
     WM.player.moving = moved;
-    if (moved && animTick % 8 === 0) WM.player.frame = (WM.player.frame + 1) % 4;
+    if (moved && animTick % (isRunningNow ? 6 : 8) === 0) WM.player.frame = (WM.player.frame + 1) % 4;
     if (moved) {
       WM.trail.unshift({ x: WM.player.x, y: WM.player.y, dir: WM.player.dir });
       if (WM.trail.length > 50) WM.trail.pop();
@@ -2220,7 +2222,8 @@ function drawWorldNorthCrayonRift(c, ox, oy, tick) {
    11. 精簡版快速移動選單（僅保留城鎮與探索中的地下城）
    ============================================================ */
 function openQuickTravelModal() {
-  const savedRun = G && G.savedDungeonRun ? G.savedDungeonRun : null;
+  const rawSavedRun = G && G.savedDungeonRun ? G.savedDungeonRun : null;
+  const savedRun = (rawSavedRun && !rawSavedRun.bossDefeated) ? rawSavedRun : null;
   const activeRunId = savedRun ? Number(savedRun.dungeonId) : null;
   const activeDg = activeRunId ? DUNGEONS.find(d => Number(d.id) === activeRunId) : null;
 

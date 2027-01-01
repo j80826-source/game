@@ -949,42 +949,83 @@ const CLASSES = {
     desc: '均衡型（近戰×1.0、遠程×1.0、防禦×1.0），可使用所有武器（全武器傷害×0.9）。',
     meleeMul: 1.0, rangedMul: 1.0, defMul: 1.0, critBase: 0.05,
     color: '#4ea86d', hat: '#8f6237',
-    skills: ['normal','m_strike','m_smash','m_pierce','m_finisher','m_aoe_mid','m_aoe_high','mag_beam','mag_strong','mag_death','mag_hyper','sup_atk','sup_def','sup_crit','heal_basic']
+    skills: ['normal','m_strike','mag_beam','sup_atk','sup_def','heal_basic','m_smash','mag_strong','sup_crit','m_pierce','pas_def_master','mag_death','m_aoe_mid','pas_heal_master','m_finisher','mag_hyper','pas_regen_hp','m_aoe_high']
   },
   mage: {
     id: 'mage', name: '法師', tier: 1, minLv: 1,
     desc: '遠程控場型（近戰×0.7、遠程×1.3、防禦×1.0），僅限裝備法杖。精通所有異常狀態魔法與無屬性範圍技能，並可使用「小幅回復」。',
     meleeMul: 0.7, rangedMul: 1.3, defMul: 1.0, critBase: 0.05,
     color: '#4e6de8', hat: '#2c3d8f',
-    skills: ['normal','m_strike','m_smash','mag_beam','mag_strong','mag_death','mag_storm','mag_paralyze','mag_poison','mag_confuse','mag_aoe_mid','mag_aoe_high','mag_aoe_paralyze','mag_aoe_poison','mag_aoe_confuse','heal_minor']
+    skills: ['normal','mag_beam','mag_paralyze','mag_poison','mag_confuse','mag_strong','heal_minor','mag_death','mag_aoe_mid','m_strike','m_smash','pas_regen_mp','mag_aoe_paralyze','mag_aoe_poison','mag_aoe_confuse','mag_storm','pas_magic_prodigy','mag_aoe_high']
   },
   warrior: {
     id: 'warrior', name: '戰士', tier: 1, minLv: 1,
     desc: '防禦型（近戰×1.0、遠程×0.7、防禦×1.3），精通所有輔助招式。',
     meleeMul: 1.0, rangedMul: 0.7, defMul: 1.3, critBase: 0.05,
     color: '#d9534f', hat: '#7d8794',
-    skills: ['normal','m_strike','m_smash','m_pierce','m_aoe_mid','m_aoe_high','mag_beam','mag_strong','sup_atk','sup_def','sup_crit','sup_rally','sup_aegis']
+    skills: ['normal','m_strike','sup_def','sup_atk','m_smash','sup_crit','mag_beam','m_pierce','pas_def_master','sup_rally','m_aoe_mid','mag_strong','pas_atk_master','sup_aegis','pas_martial_prodigy','pas_regen_hp','m_aoe_high']
   },
   rogue: {
     id: 'rogue', name: '盜賊', tier: 2, minLv: 30,
     desc: '爆發近戰（近戰×1.3、遠程×0.7、防禦×0.7，爆擊率 20%），必定先手攻擊！精通所有近戰招式。',
     meleeMul: 1.3, rangedMul: 0.7, defMul: 0.7, critBase: 0.20,
     color: '#6b4799', hat: '#2c1e40',
-    skills: ['normal','m_strike','m_smash','m_pierce','m_finisher','m_whirl','m_judgment','m_assassinate','m_aoe_mid','m_aoe_high']
+    skills: ['normal','m_strike','m_smash','m_pierce','m_assassinate','m_whirl','m_aoe_mid','m_finisher','pas_atk_master','m_aoe_high','pas_martial_prodigy','m_judgment']
   },
   cleric: {
     id: 'cleric', name: '牧師', tier: 2, minLv: 30,
     desc: '守護治癒（近戰×0.7、遠程×1.0、防禦×1.3），僅限裝備法杖。精通所有回復與魔法招式。',
     meleeMul: 0.7, rangedMul: 1.0, defMul: 1.3, critBase: 0.05,
     color: '#f0e6c8', hat: '#d9a441',
-    skills: ['normal','mag_beam','mag_strong','mag_death','mag_hyper','mag_storm','mag_nova','mag_aoe_high','mag_aoe_paralyze','mag_aoe_poison','mag_aoe_confuse','heal_basic','heal_mid','heal_mega','heal_meditate']
+    skills: ['normal','mag_beam','mag_strong','heal_basic','heal_meditate','heal_mid','mag_death','pas_def_master','mag_aoe_paralyze','mag_aoe_poison','mag_storm','pas_regen_mp','heal_mega','pas_heal_master','mag_nova','mag_aoe_high']
   },
   gunner: {
     id: 'gunner', name: '砲師', tier: 2, minLv: 30,
     desc: '高火力重砲（近戰×0.7、遠程×1.3、防禦×0.7），僅限裝備槍械類。精通單體各屬性與高火力科技重砲（無視防禦）。',
     meleeMul: 0.7, rangedMul: 1.3, defMul: 0.7, critBase: 0.05,
     color: '#d9822b', hat: '#47525e',
-    skills: ['normal','tech_beam','tech_strong','tech_death','tech_hyper','tech_orbital','tech_fire_blast','tech_water_blast','tech_grass_blast','tech_light_blast','tech_dark_blast']
+    skills: ['normal','tech_beam','tech_strong','tech_death','tech_hyper','tech_fire_blast','tech_water_blast','tech_grass_blast','tech_light_blast','pas_atk_master','tech_dark_blast','pas_magic_prodigy','tech_aoe_fire','tech_aoe_water','tech_aoe_grass','tech_aoe_light','tech_aoe_dark','tech_orbital']
+  }
+};
+
+// 全職業 8 格技能習得等級表（Lv.1～Lv.68，普通攻擊永遠可用且不佔 8 格槽位）
+const MAX_EQUIPPED_SKILLS = 8;
+const SKILL_UNLOCK_SCHEDULE = {
+  explorer: {
+    m_strike: 1, mag_beam: 1, sup_atk: 4, sup_def: 8, heal_basic: 12,
+    m_smash: 16, mag_strong: 20, sup_crit: 24, m_pierce: 28,
+    pas_def_master: 32, mag_death: 36, m_aoe_mid: 40, pas_heal_master: 45,
+    m_finisher: 50, mag_hyper: 55, pas_regen_hp: 60, m_aoe_high: 65
+  },
+  mage: {
+    mag_beam: 1, mag_paralyze: 4, mag_poison: 8, mag_confuse: 12,
+    mag_strong: 16, heal_minor: 20, mag_death: 24, mag_aoe_mid: 28,
+    m_strike: 32, m_smash: 32, pas_regen_mp: 36, mag_aoe_paralyze: 40,
+    mag_aoe_poison: 45, mag_aoe_confuse: 50, mag_storm: 55, pas_magic_prodigy: 60, mag_aoe_high: 66
+  },
+  warrior: {
+    m_strike: 1, sup_def: 4, sup_atk: 8, m_smash: 12, sup_crit: 16,
+    mag_beam: 20, m_pierce: 24, pas_def_master: 28, sup_rally: 32,
+    m_aoe_mid: 36, mag_strong: 40, pas_atk_master: 45, sup_aegis: 50,
+    pas_martial_prodigy: 55, pas_regen_hp: 60, m_aoe_high: 65
+  },
+  rogue: {
+    m_strike: 30, m_smash: 30, m_pierce: 30, m_assassinate: 30,
+    m_whirl: 34, m_aoe_mid: 38, m_finisher: 42, pas_atk_master: 47,
+    m_aoe_high: 52, pas_martial_prodigy: 58, m_judgment: 64
+  },
+  cleric: {
+    mag_beam: 30, mag_strong: 30, heal_basic: 30, heal_meditate: 30,
+    heal_mid: 34, mag_death: 38, pas_def_master: 42, mag_aoe_paralyze: 46,
+    mag_aoe_poison: 46, mag_storm: 50, pas_regen_mp: 54, heal_mega: 58,
+    pas_heal_master: 62, mag_nova: 66, mag_aoe_high: 66
+  },
+  gunner: {
+    tech_beam: 30, tech_strong: 30, tech_death: 30, tech_hyper: 34,
+    tech_fire_blast: 38, tech_water_blast: 38, tech_grass_blast: 43, tech_light_blast: 43,
+    pas_atk_master: 48, tech_dark_blast: 53, pas_magic_prodigy: 58,
+    tech_aoe_fire: 63, tech_aoe_water: 63, tech_aoe_grass: 63, tech_aoe_light: 63, tech_aoe_dark: 63,
+    tech_orbital: 68
   }
 };
 
@@ -1057,8 +1098,48 @@ const SKILLS = {
   heal_minor:  { id:'heal_minor',  cat:'heal',    name:'小幅回復',     power:0,   costType:'mp',   cost:14,  reqLv:1,  effect:'回復30% HP', healPct:0.30 },
   heal_mid:    { id:'heal_mid',    cat:'heal',    name:'中級治癒',     power:0,   costType:'mp',   cost:24,  reqLv:24, effect:'回復45% HP', healPct:0.45 },
   heal_mega:   { id:'heal_mega',   cat:'heal',    name:'聖光大治癒',   power:0,   costType:'mp',   cost:48,  reqLv:38, effect:'全體回復60% HP', healPct:0.60, aoe:true },
-  heal_meditate:{ id:'heal_meditate',cat:'heal',  name:'魔力冥想',     power:0,   costType:'mp',   cost:0,   reqLv:30, effect:'回復30% MP', restoreMp:0.30 }
+  heal_meditate:{ id:'heal_meditate',cat:'heal',  name:'魔力冥想',     power:0,   costType:'mp',   cost:0,   reqLv:30, effect:'回復30% MP', restoreMp:0.30 },
+  // 7 大被動技能（需佔 1 格技能槽，戰鬥中自動生效）
+  pas_atk_master:     { id:'pas_atk_master',     cat:'passive', passive:true, name:'攻擊大師', power:0, costType:'none', cost:0, reqLv:30, effect:'被動：開戰時自動提升攻擊力 3 回合' },
+  pas_def_master:     { id:'pas_def_master',     cat:'passive', passive:true, name:'防禦大師', power:0, costType:'none', cost:0, reqLv:28, effect:'被動：開戰時自動提升防禦力 3 回合' },
+  pas_heal_master:    { id:'pas_heal_master',    cat:'passive', passive:true, name:'回復大師', power:0, costType:'none', cost:0, reqLv:45, effect:'被動：回復類道具與技能效果 ×1.5' },
+  pas_martial_prodigy:{ id:'pas_martial_prodigy',cat:'passive', passive:true, name:'武學奇才', power:0, costType:'none', cost:0, reqLv:55, effect:'被動：物理（HP消耗）攻擊消耗減半' },
+  pas_magic_prodigy:  { id:'pas_magic_prodigy',  cat:'passive', passive:true, name:'魔法奇才', power:0, costType:'none', cost:0, reqLv:58, effect:'被動：魔法／科技（MP消耗）攻擊消耗減半' },
+  pas_regen_hp:       { id:'pas_regen_hp',       cat:'passive', passive:true, name:'再生力',   power:0, costType:'none', cost:0, reqLv:60, effect:'被動：每回合回復最大生命值的 5%' },
+  pas_regen_mp:       { id:'pas_regen_mp',       cat:'passive', passive:true, name:'魔導再生', power:0, costType:'none', cost:0, reqLv:36, effect:'被動：每回合回復最大 MP 的 5%' },
+  // === 藥師限定「技能卡片」（限購 1 次・不可出售・向上進位 Math.ceil） ===
+  // Lv.1~29（1,000 金幣）
+  sc_lucky_stab:    { id:'sc_lucky_stab',    cat:'melee',   isCard:true, cardPrice:1000,  cardMinLv:1,  name:'幸運刺擊', power:18,  costType:'hp', costPct:0.18, cost:4,  reqLv:1,  bonusCrit:0.60, effect:'高消耗低威力近戰，爆擊率 60%' },
+  sc_lucky_shot:    { id:'sc_lucky_shot',    cat:'magic',   isCard:true, cardPrice:1000,  cardMinLv:1,  name:'幸運射擊', power:18,  costType:'mp', cost:35,             reqLv:1,  bonusCrit:0.60, effect:'高消耗低威力遠程，爆擊率 60%' },
+  sc_lucky:         { id:'sc_lucky',         cat:'passive', passive:true, isCard:true, cardPrice:1000,  cardMinLv:1,  name:'幸運',     power:0, costType:'none', cost:0, reqLv:1,  effect:'被動：主角爆擊率 +15%' },
+  sc_scatter_gold:  { id:'sc_scatter_gold',  cat:'passive', passive:true, isCard:true, cardPrice:1000,  cardMinLv:1,  name:'散落金幣', power:0, costType:'none', cost:0, reqLv:1,  effect:'被動：戰鬥報酬金幣 +30%' },
+  // Lv.30+（5,000 金幣）
+  sc_mini_regen:    { id:'sc_mini_regen',    cat:'passive', passive:true, isCard:true, cardPrice:5000,  cardMinLv:30, name:'小再生',     power:0, costType:'none', cost:0, reqLv:30, effect:'被動：每回合回復最大 HP 的 3%' },
+  sc_mini_mp_regen: { id:'sc_mini_mp_regen', cat:'passive', passive:true, isCard:true, cardPrice:5000,  cardMinLv:30, name:'小魔導再生', power:0, costType:'none', cost:0, reqLv:30, effect:'被動：每回合回復最大 MP 的 3%' },
+  sc_elem_fire:     { id:'sc_elem_fire',     cat:'passive', passive:true, isCard:true, cardPrice:5000,  cardMinLv:30, name:'火焰強化',   power:0, costType:'none', cost:0, reqLv:30, elemBoost:'fire',  effect:'被動：主角／隨從火屬性技能威力 ×1.5' },
+  sc_elem_water:    { id:'sc_elem_water',    cat:'passive', passive:true, isCard:true, cardPrice:5000,  cardMinLv:30, name:'激流強化',   power:0, costType:'none', cost:0, reqLv:30, elemBoost:'water', effect:'被動：主角／隨從水屬性技能威力 ×1.5' },
+  sc_elem_grass:    { id:'sc_elem_grass',    cat:'passive', passive:true, isCard:true, cardPrice:5000,  cardMinLv:30, name:'綠葉強化',   power:0, costType:'none', cost:0, reqLv:30, elemBoost:'grass', effect:'被動：主角／隨從草屬性技能威力 ×1.5' },
+  sc_elem_light:    { id:'sc_elem_light',    cat:'passive', passive:true, isCard:true, cardPrice:5000,  cardMinLv:30, name:'聖光強化',   power:0, costType:'none', cost:0, reqLv:30, elemBoost:'light', effect:'被動：主角／隨從光屬性技能威力 ×1.5' },
+  sc_elem_dark:     { id:'sc_elem_dark',     cat:'passive', passive:true, isCard:true, cardPrice:5000,  cardMinLv:30, name:'暗影強化',   power:0, costType:'none', cost:0, reqLv:30, elemBoost:'dark',  effect:'被動：主角／隨從暗屬性技能威力 ×1.5' },
+  sc_wisdom:        { id:'sc_wisdom',        cat:'passive', passive:true, isCard:true, cardPrice:5000,  cardMinLv:30, name:'博學之眼',   power:0, costType:'none', cost:0, reqLv:30, effect:'被動：戰鬥獲得 EXP +25%' },
+  sc_iron_will:     { id:'sc_iron_will',     cat:'passive', passive:true, isCard:true, cardPrice:5000,  cardMinLv:30, name:'堅毅之心',   power:0, costType:'none', cost:0, reqLv:30, effect:'被動：每場戰鬥首次受致命傷時保留 1 HP' },
+  sc_treasure_sense:{ id:'sc_treasure_sense',cat:'passive', passive:true, isCard:true, cardPrice:5000,  cardMinLv:30, name:'尋寶直覺',   power:0, costType:'none', cost:0, reqLv:30, effect:'被動：莊園收集物掉落率 +20%' },
+  // Lv.50+（10,000 金幣）
+  sc_neutron_blast: { id:'sc_neutron_blast', cat:'magic',   isCard:true, cardPrice:10000, cardMinLv:50, name:'中子爆破', power:170, costType:'mp', cost:85,             reqLv:50, ignoreResist:true, effect:'高消耗高威力遠程，無視所有屬性抗性' },
+  sc_neutron_rush:  { id:'sc_neutron_rush',  cat:'melee',   isCard:true, cardPrice:10000, cardMinLv:50, name:'中子突進', power:170, costType:'hp', costPct:0.26, cost:8,  reqLv:50, ignoreResist:true, effect:'高消耗高威力近戰，無視所有屬性抗性' },
+  sc_abyss_gaze:    { id:'sc_abyss_gaze',    cat:'passive', passive:true, isCard:true, cardPrice:10000, cardMinLv:50, name:'深淵凝視', power:0, costType:'none', cost:0, reqLv:50, effect:'被動：每回合結束損失 30% 最大 HP，主角與隨從所有技能傷害 ×2' },
+  sc_abyss_call:    { id:'sc_abyss_call',    cat:'passive', passive:true, isCard:true, cardPrice:10000, cardMinLv:50, name:'深淵呼喚', power:0, costType:'none', cost:0, reqLv:50, effect:'被動：無視殺手怪物的異常與回合限制，但一般戰鬥承受傷害 ×1.5' },
+  sc_soul_siphon:   { id:'sc_soul_siphon',   cat:'passive', passive:true, isCard:true, cardPrice:10000, cardMinLv:50, name:'靈魂汲取', power:0, costType:'none', cost:0, reqLv:50, allowedClasses:['warrior','rogue','explorer'], effect:'被動（僅限近戰職業）：造成傷害回復 10% HP' },
+  sc_chronos_echo:  { id:'sc_chronos_echo',  cat:'passive', passive:true, isCard:true, cardPrice:10000, cardMinLv:50, name:'時光迴響', power:0, costType:'none', cost:0, reqLv:50, allowedClasses:['mage','cleric','gunner'], effect:'被動（僅限遠程職業）：主動攻擊技能 20% 機率額外追擊 50% 威力' },
+  sc_overload:      { id:'sc_overload',      cat:'passive', passive:true, isCard:true, cardPrice:10000, cardMinLv:50, name:'爆擊超載', power:0, costType:'none', cost:0, reqLv:50, effect:'被動：爆擊傷害由 1.5× 提升至 2.0×，但技能消耗 +25%' }
 };
+
+const SKILL_CARD_SHOP_IDS = [
+  'sc_lucky_stab','sc_lucky_shot','sc_lucky','sc_scatter_gold',
+  'sc_mini_regen','sc_mini_mp_regen','sc_elem_fire','sc_elem_water','sc_elem_grass','sc_elem_light','sc_elem_dark',
+  'sc_wisdom','sc_iron_will','sc_treasure_sense',
+  'sc_neutron_blast','sc_neutron_rush','sc_abyss_gaze','sc_abyss_call','sc_soul_siphon','sc_chronos_echo','sc_overload'
+];
 
 /**
  * ============================================================================
@@ -3348,9 +3429,13 @@ function createDefaultSave(username = '冒險者', pin = '1234', gender = 'male'
       activeMeal: null
     },
     stats: { quizCorrect: 0, quizTotal: 0, battlesWon: 0 },
+    learnedSkills: [],
+    equippedSkills: null,
+    expeditions: { unlockedSlots: 1, teams: [] },
     story: { seenF1: [], seenF8: [], seenEnding: false, pendingEnding: false, enteredD7: false, seenFairyIntro: false, seenBattleIntro: false, lastGuidedDepartureDgId: 0 },
     recentQuestions: [],
     dailyQuizLog: { date: '', seen: {}, bag: {} },
+    studyLog: { wrongBook: {}, bySubject: {}, mastered: {}, masteryClaimed: {}, bestStreak: 0, curStreak: 0 },
     customQuestionBanks: {},
     customPlugins: []
   };
@@ -3407,6 +3492,22 @@ function migrateSave(raw) {
       };
     })(),
     stats: { ...base.stats, ...(raw.stats || {}) },
+    learnedSkills: Array.isArray(raw.learnedSkills) ? [...raw.learnedSkills] : [],
+    equippedSkills: Array.isArray(raw.equippedSkills) ? [...raw.equippedSkills] : null,
+    expeditions: (raw.expeditions && typeof raw.expeditions === 'object')
+      ? {
+          unlockedSlots: (raw.expeditions.unlockedSlots >= 2) ? 2 : 1,
+          teams: Array.isArray(raw.expeditions.teams)
+            ? raw.expeditions.teams.map(t => ({
+                id: Number(t.id) || 1,
+                realmId: t.realmId || null,
+                compIds: Array.isArray(t.compIds) ? [...t.compIds] : [],
+                startAt: Number(t.startAt) || 0,
+                endAt: Number(t.endAt) || 0
+              }))
+            : []
+        }
+      : { unlockedSlots: 1, teams: [] },
     story: (raw.story && typeof raw.story === 'object')
       ? {
           seenF1: Array.isArray(raw.story.seenF1) ? [...raw.story.seenF1] : [],
@@ -3427,6 +3528,16 @@ function migrateSave(raw) {
           bag:  (raw.dailyQuizLog.bag && typeof raw.dailyQuizLog.bag === 'object') ? { ...raw.dailyQuizLog.bag } : {}
         }
       : { date: '', seen: {}, bag: {} },
+    studyLog: (raw.studyLog && typeof raw.studyLog === 'object')
+      ? {
+          wrongBook: (raw.studyLog.wrongBook && typeof raw.studyLog.wrongBook === 'object') ? { ...raw.studyLog.wrongBook } : {},
+          bySubject: (raw.studyLog.bySubject && typeof raw.studyLog.bySubject === 'object') ? { ...raw.studyLog.bySubject } : {},
+          mastered: (raw.studyLog.mastered && typeof raw.studyLog.mastered === 'object') ? { ...raw.studyLog.mastered } : {},
+          masteryClaimed: (raw.studyLog.masteryClaimed && typeof raw.studyLog.masteryClaimed === 'object') ? { ...raw.studyLog.masteryClaimed } : {},
+          bestStreak: Number(raw.studyLog.bestStreak) || 0,
+          curStreak: Number(raw.studyLog.curStreak) || 0
+        }
+      : { wrongBook: {}, bySubject: {}, mastered: {}, masteryClaimed: {}, bestStreak: 0, curStreak: 0 },
     customQuestionBanks: (raw.customQuestionBanks && typeof raw.customQuestionBanks === 'object') ? raw.customQuestionBanks : {},
     customPlugins: Array.isArray(raw.customPlugins) ? raw.customPlugins : []
   };
@@ -3567,18 +3678,77 @@ function getArmor() {
   return (G && G.armors && G.armors.find(a => a.id === G.equippedArmorId)) || (G && G.armors && G.armors[0]) || { name:'旅人服', level:1, def:4, style:'leather', defBuff:'none', rarity:'普通' };
 }
 function getClass() { return CLASSES[G.classId] || CLASSES.explorer; }
+function getSkillReqLvForClass(classId, skillId) {
+  const sched = SKILL_UNLOCK_SCHEDULE[classId];
+  if (sched && typeof sched[skillId] === 'number') return sched[skillId];
+  return (SKILLS[skillId] && typeof SKILLS[skillId].reqLv === 'number') ? SKILLS[skillId].reqLv : 1;
+}
+function canClassUseSkillCard(classId, skillId) {
+  const sk = SKILLS[skillId];
+  if (!sk || !Array.isArray(sk.allowedClasses)) return true;
+  return sk.allowedClasses.includes(classId);
+}
+function ensureSkillLoadoutState() {
+  if (!G) return { learned: [], equipped: [] };
+  const cls = getClass();
+  const classSkillIds = (cls && Array.isArray(cls.skills)) ? cls.skills.filter(id => id !== 'normal' && SKILLS[id]) : [];
+  if (!Array.isArray(G.learnedSkills)) G.learnedSkills = [];
+  // 確保所有符合當前職業與等級的技能皆已存入技能庫（永久保存）
+  classSkillIds.forEach(id => {
+    const req = getSkillReqLvForClass(cls.id, id);
+    if ((G.level || 1) >= req && !G.learnedSkills.includes(id)) {
+      G.learnedSkills.push(id);
+    }
+  });
+  const classSkillSet = new Set(classSkillIds);
+  // 初始化或清理已裝備技能槽（上限 8 格，普攻不佔格；只允許目前職業技能或符合條件的技能卡）
+  if (!Array.isArray(G.equippedSkills)) {
+    G.equippedSkills = G.learnedSkills
+      .filter(id => (classSkillSet.has(id) || (SKILLS[id] && SKILLS[id].isCard)) && canClassUseSkillCard(cls.id, id))
+      .slice(0, MAX_EQUIPPED_SKILLS);
+  } else {
+    const validLearned = new Set(G.learnedSkills);
+    G.equippedSkills = G.equippedSkills
+      .filter((id, idx, arr) => id && id !== 'normal' && SKILLS[id] && validLearned.has(id) && (classSkillSet.has(id) || SKILLS[id].isCard) && canClassUseSkillCard(cls.id, id) && arr.indexOf(id) === idx)
+      .slice(0, MAX_EQUIPPED_SKILLS);
+  }
+  return { learned: G.learnedSkills, equipped: G.equippedSkills };
+}
+function getLearnedSkillsForPlayer() {
+  return ensureSkillLoadoutState().learned;
+}
+function getEquippedSkillsForPlayer() {
+  return ensureSkillLoadoutState().equipped;
+}
+function hasEquippedPassive(skillId) {
+  if (!G || !skillId) return false;
+  const eq = ensureSkillLoadoutState().equipped;
+  return eq.includes(skillId);
+}
 function getSkillCost(sk) {
   if (sk.costType === 'hp' && sk.costPct) {
-    let hpCost = Math.floor(maxHpForLv(G.level) * sk.costPct);
+    let hpCost = Math.ceil(maxHpForLv(G.level) * sk.costPct);
     if (sk.cat === 'melee' && typeof hasGearSet === 'function' && hasGearSet('oniShadow')) {
-      hpCost = Math.max(1, Math.floor(hpCost * 0.75));
+      hpCost = Math.max(1, Math.ceil(hpCost * 0.75));
+    }
+    if (sk.cat === 'melee' && hasEquippedPassive('pas_martial_prodigy')) {
+      hpCost = Math.max(1, Math.ceil(hpCost * 0.5));
+    }
+    if (hasEquippedPassive('sc_overload')) {
+      hpCost = Math.max(1, Math.ceil(hpCost * 1.25));
     }
     return hpCost;
   }
   // MP cost is always fixed (10~90 for paid skills, 0 for restoreMp) and never scales with level
   let mpCost = sk.cost || 0;
   if (mpCost > 0 && sk.cat === 'magic' && typeof hasGearSet === 'function' && hasGearSet('astralMage')) {
-    mpCost = Math.max(1, Math.round(mpCost * 0.80));
+    mpCost = Math.max(1, Math.ceil(mpCost * 0.80));
+  }
+  if (mpCost > 0 && (sk.cat === 'magic' || sk.cat === 'tech') && hasEquippedPassive('pas_magic_prodigy')) {
+    mpCost = Math.max(1, Math.ceil(mpCost * 0.5));
+  }
+  if (mpCost > 0 && hasEquippedPassive('sc_overload')) {
+    mpCost = Math.max(1, Math.ceil(mpCost * 1.25));
   }
   return mpCost;
 }
@@ -3724,6 +3894,37 @@ function persist(skipCloud = false) {
   }
 }
 
+function rebuildCombinedQuestionBanks() {
+  if (typeof QUESTION_BANK === 'undefined' || !QUESTION_BANK) return;
+  const defs = [
+    {
+      code: 'jh-sci-all',
+      label: '國中自然總複習（7-1～9-2 全範圍混抽）',
+      sources: ['7-1', '7-2', '8-1', '8-2', '9-1', '9-2']
+    },
+    {
+      code: 'sh-chi-all',
+      label: '高中國文總複習（古文＋國學混抽）',
+      sources: ['h-chi', '9-3']
+    }
+  ];
+  defs.forEach(def => {
+    const merged = [];
+    def.sources.forEach(srcCode => {
+      const b = QUESTION_BANK[srcCode];
+      if (!b || !Array.isArray(b.qs)) return;
+      b.qs.forEach((q, idx) => {
+        if (!q || !q.q) return;
+        merged.push({ ...q, _origSem: srcCode, _origIdx: idx });
+      });
+    });
+    if (merged.length > 0) {
+      QUESTION_BANK[def.code] = { label: def.label, isCombined: true, qs: merged };
+    }
+  });
+}
+rebuildCombinedQuestionBanks();
+
 function gainExp(amount) {
   if (G.level >= 100) return null;
   const oldLv = G.level;
@@ -3750,7 +3951,26 @@ function gainExp(amount) {
   const newMelee = getPlayerMelee();
   const newRanged = getPlayerRanged();
   const newDef = getPlayerDef();
-  const unlockedSkills = Object.values(SKILLS).filter(sk => sk.reqLv > oldLv && sk.reqLv <= newLv);
+  const cls = getClass();
+  const prevLearned = Array.isArray(G.learnedSkills) ? G.learnedSkills.slice() : [];
+  const unlockedSkills = (cls && Array.isArray(cls.skills) ? cls.skills : [])
+    .filter(id => id !== 'normal' && SKILLS[id])
+    .filter(id => {
+      const req = getSkillReqLvForClass(cls.id, id);
+      return req > oldLv && req <= newLv && !prevLearned.includes(id);
+    })
+    .map(id => SKILLS[id]);
+  // 寫入已習得技能庫；若未滿 8 格則自動裝備，已滿 8 格則放入待替換提示
+  ensureSkillLoadoutState();
+  const overflowSkills = [];
+  unlockedSkills.forEach(sk => {
+    if (!G.learnedSkills.includes(sk.id)) G.learnedSkills.push(sk.id);
+    if (G.equippedSkills.length < MAX_EQUIPPED_SKILLS) {
+      if (!G.equippedSkills.includes(sk.id)) G.equippedSkills.push(sk.id);
+    } else {
+      overflowSkills.push(sk);
+    }
+  });
   const unlockedClass = (oldLv < 30 && newLv >= 30);
 
   AudioSys.sfxWin();
@@ -3763,6 +3983,7 @@ function gainExp(amount) {
     oldRanged, newRanged, rangedDiff: newRanged - oldRanged,
     oldDef, newDef, defDiff: newDef - oldDef,
     unlockedSkills,
+    overflowSkills,
     unlockedClass
   };
 }

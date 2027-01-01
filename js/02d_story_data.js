@@ -8,21 +8,30 @@ window.STORY_DATA = {
     1: {
       name: '翠綠試煉洞窟',
       f1: [
-        { speaker: '艾莉', role: '冒險者公會', npcId: 'npc_guild', text: '這裡原本只是新手試煉用的 7 層洞窟，但最近魔物變得異常躁動。測繪隊說最底層好像多了一扇不在圖上的門……小心一點，查完就回來。' }
+        { speaker: '艾莉', role: '冒險者公會', npcId: 'npc_guild', text: '這裡原本只是新手試煉用的 7 層洞窟，但最近魔物變得異常躁動。測繪隊說最底層好像多了一扇不在圖上的門……別太勉強，查完就回來。' }
+      ],
+      midBossDefeat: [
+        { speaker: '導航妖精・露娜', role: '深層異樣感應', portraitType: 'fairy', icon: '🧚‍♀️', eerie: true, text: '呼，幹得好！不過……你有沒有聞到空氣裡有一股金屬發熱的味道？越往深層走，牆面好像開始滲出怪異的氣息了，接下來一定要多留意四周喔！' }
       ],
       f8: [
         { speaker: '觀測日誌', role: '第 8 層・翠綠洞窟', icon: '📜', text: '洞窟盡頭的岩壁被切出一道過於平整的黃銅門框，門後空氣帶著一股刺鼻的臭氧味。' },
         { speaker: '殘頁 #1', role: '署名不明', icon: '📄', text: '「……溫度計的指針突然往反方向轉了一格。這裡原本不該存在。」' }
+      ],
+      clearReport: [
+        { speaker: '接待員・艾莉', role: '第一章・調查回報', npcId: 'npc_guild', icon: '📜', text: '辛苦你平安歸來了！……咦？你說洞窟最底下真的出現了黃銅門框，還有署名不明的觀測殘頁？看來這絕不是普通的地層坍塌……' }
       ]
     },
     2: {
       name: '迷霧叢林遺跡',
       f1: [
-        { speaker: '艾莉', role: '冒險者公會', npcId: 'npc_guild', text: '叢林這幾天整日大霧不散，連鳥類都不敢靠近遺跡。如果有發現和翠綠洞窟類似的黃銅門框，請務必記下它的特徵。' }
+        { speaker: '艾莉', role: '冒險者公會', npcId: 'npc_guild', text: '叢林這幾天整日大霧不散，連鳥類都不敢靠近遺跡。霧氣裡魔物的警覺性很高，多利用屬性弱點壓制牠們。如果有發現和翠綠洞窟類似的黃銅門框，請務必記下它的特徵。' }
       ],
       f8: [
-        { speaker: '觀測日誌', role: '第 8 層・迷霧遺跡', icon: '📜', text: '第 8 層的石壁內側嵌著生鏽的細銅管，表面爬滿了會隨呼吸明滅的發光菌類。' },
+        { speaker: '觀測日誌', role: '第 8 層・迷霧遺跡', icon: '📜', text: '第 8 層的石壁內側嵌著生鏽的細銅管，表面爬滿了會隨呼吸節奏明滅的發光菌類。' },
         { speaker: '殘頁 #2', role: '署名不明', icon: '📄', text: '「魔物不是從外面跑進來的……牠們是被什麼東西，從牆縫裡『擠』出來的。」' }
+      ],
+      clearReport: [
+        { speaker: '接待員・艾莉', role: '第二章・調查回報', npcId: 'npc_guild', icon: '📜', text: '……從牆縫裡被「擠」出來的？這句話到底是什麼意思……我去翻翻公會地下書庫的舊卷宗，總覺得這件事以前發生過。' }
       ]
     },
     3: {
@@ -43,17 +52,27 @@ window.STORY_DATA = {
       f8: [
         { speaker: '觀測日誌', role: '第 8 層・流沙金字塔', icon: '📜', text: '踏入這層的瞬間，外頭呼嘯的沙暴聲突然完全歸零，只剩耳膜裡嗡嗡作響的低頻震動。' },
         { speaker: '發現物', role: '舊版公會封條', icon: '🛡️', text: '角落的沙堆裡埋著一塊刻有舊版公會印記的鏽鐵封條——數十年前，早就有人來過並刻意抹去了這裡的紀錄。' }
+      ],
+      clearReport: [
+        { speaker: '鐵匠・布隆', role: '蒸氣打鐵舖', npcId: 'npc_smith', icon: '⚒️', text: '哈，你找到舊版公會的封條啦？……看來有些老傢伙當年沒把事情交代乾淨。這把武器我多幫你淬一遍火，接下來不會只是單純的調查了。' },
+        { speaker: '接待員・艾莉', role: '第四章・調查回報', npcId: 'npc_guild', icon: '📜', text: '對不起，我原本以為這只是單純的自然異變……既然連公會高層都在隱瞞，現在能信任的，也只有你了。' }
       ]
     },
     5: {
       name: '齒輪蒸氣工坊',
       f1: [
-        { speaker: '艾莉', role: '冒險者公會', npcId: 'npc_guild', text: '這座廢棄工坊曾經供應整個艾瑟利亞的蒸氣動力。布隆以前在這裡當過學徒……他只說，如果有什麼奇怪的聲音，千萬別停下來聽。' }
+        { speaker: '艾莉', role: '冒險者公會', npcId: 'npc_guild', text: '這座廢棄工坊曾經供應整個艾瑟利亞的蒸氣動力。布隆以前在這裡當過學徒……他只說，如果有什麼奇怪的聲音，千萬別停下來聽。' },
+        { speaker: '鐵匠・布隆', role: '行前叮囑回想', npcId: 'npc_smith', icon: '⚒️', text: '……師父臨走前只對我說過一句話：「如果有什麼奇怪的聲音，千萬別停下來聽，更千萬別去第 8 層。」' }
       ],
       f8: [
         { speaker: '觀測日誌', role: '世界調壓樞紐', icon: '⚙️', text: '這裡不是普通倉庫，而是一座名為「世界調壓樞紐」的地下控制室。碎裂的操作台上留著一本緊急停機日誌——' },
         { speaker: '緊急停機日誌', role: '前代大技師', icon: '📕', text: '「我們以為自己找到了永動的蒸氣心臟——只要把那道裂口的脈動導進管線，城市就永遠不會熄燈。……閥門爆裂前，另一側的『某種東西』睜開了一條縫。」' },
         { speaker: '緊急停機日誌', role: '管線匯流圖', icon: '🧭', text: '「所有排壓管線都已失控，匯流座標指向：冰晶冷卻井、火山洩壓爐、虛空終焉神殿。」' }
+      ],
+      clearReport: [
+        { speaker: '接待員・艾莉', role: '第五章・真相揭露', npcId: 'npc_guild', icon: '📜', text: '原來如此……前代大技師企圖抽取裂口的能量來供應整個世界，卻意外打開了另一側的門，公會高層則把整場事故封存了數十年……' },
+        { speaker: '接待員・艾莉', role: '第五章・真相揭露', npcId: 'npc_guild', icon: '📜', text: '對不起，把你捲進這麼危險的事。接下來不管你決定繼續追查源頭，或是停下來休息，我都支持你。' },
+        { speaker: '鐵匠・布隆', role: '蒸氣打鐵舖', npcId: 'npc_smith', icon: '⚒️', text: '……你竟然活著從工坊第 8 層回來了。既然已經知道管線指向北方，那我就陪你把裝備打到最頂！' }
       ]
     },
     6: {
@@ -73,7 +92,8 @@ window.STORY_DATA = {
       ],
       f8: [
         { speaker: '觀測日誌', role: '洩壓爐心', icon: '🌋', text: '熔岩之上懸著一座早已變形的黃銅爐心，粗大管線發出沉重而規律的轟鳴，像是整座大地都在喘氣。' },
-        { speaker: '最終紀錄', role: '前代大技師', icon: '📕', text: '「七個第 8 層都不是獨立房間——它們只是同一個裂縫系統在不同地脈上的洩壓閥。真正的主裂口，就在『虛空終焉神殿』。」' }
+        { speaker: '最終紀錄', role: '前代大技師', icon: '📕', text: '「七個第 8 層都不是獨立房間——它們只是同一個裂縫系統在不同地脈上的洩壓閥。真正的主裂口，就在『虛空終焉神殿』。」' },
+        { speaker: '導航妖精・露娜', role: '決戰前的心聲', portraitType: 'fairy', icon: '🧚‍♀️', text: '……其實剛才我的翅膀一直在發抖。連我這個只懂導航的小妖精都感覺得到，東北方那座高台上，有一股龐大到難以形容的東西正盯著這裡。不管最後一步有多可怕，我都陪你走完！' }
       ]
     },
     8: {
@@ -94,7 +114,8 @@ window.STORY_DATA = {
     { speaker: '艾瑟利亞城鎮', role: '數日後', icon: '☀️', text: '異常風雨終於散去，久違的暖陽重新灑在中央噴水池與西邊的莊園農田上。公會公告欄貼出了結案告示：「八大遺跡異變調查完畢，世界氣候已恢復穩定。」' },
     { speaker: '異常紀錄', role: '黃銅懷錶', icon: '⏱️', staticFlash: true, heartbeat: true, text: '……然而就在你轉身準備回莊園休息時，口袋裡的黃銅懷錶指針，靜靜往反方向跳了一格。' },
     { speaker: '艾莉', role: '冒險者公會（低語）', npcId: 'npc_guild', text: '……抱歉，公告是寫給鎮民看的。你帶回來的數據顯示，主裂口沒有完全合上，只是縮成了一道針孔大的縫。' },
-    { speaker: '艾莉', role: '冒險者公會（低語）', npcId: 'npc_guild', text: '有時候還會有危險的東西從裡面滲出來……之後我們會把那裡封鎖成「世界裂縫」。如果你還願意幫忙的話，報酬和稀有物資，公會一定不會虧待你。' }
+    { speaker: '艾莉', role: '冒險者公會（低語）', npcId: 'npc_guild', text: '有時候還會有危險的東西從裡面滲出來……之後我們會把那裡封鎖成「世界裂縫」。如果你還願意幫忙的話，報酬和稀有物資，公會一定不會虧待你。' },
+    { speaker: '導航妖精・露娜', role: '冒險引路人', portraitType: 'fairy', icon: '🧚‍♀️', text: '看來我們的冒險還沒結束呢！無論是去莊園種田、帶隨從遠征，還是再次踏進深處巡檢裂縫，隨時叫我一聲就好囉♪' }
   ],
 
   // === 3. 城鎮 NPC 隨主線進度變化的專屬對話（預留未來新 NPC 直接新增 key 即可！） ===
@@ -146,62 +167,151 @@ window.STORY_DATA = {
     post: { text: '……呼，外面的天空總算慢慢放晴了呢！不過……以後如果你再去「那個裂縫」，記得還是要來找我拿藥水喔！' }
   },
 
-  // 導航妖精（露娜）初入遊戲世界觀介紹與公會引導
+  // 導航妖精（露娜）初入遊戲世界觀介紹與公會引導（序章）
   fairyWorldIntro: [
     {
       speaker: '導航妖精・露娜',
-      role: '冒險引路人',
+      role: '序章・冒險引路人',
       portraitType: 'fairy',
       icon: '🧚‍♀️',
-      text: '嗨！你醒啦～我是負責協助新進冒險者的導航妖精「露娜」！歡迎來到綠意與蒸氣齒輪共存的邊境重鎮——「艾瑟利亞」。'
+      text: '嗨！你終於醒啦～我是負責協助新進冒險者的導航妖精「露娜」！歡迎來到綠意與蒸氣齒輪共存的邊境重鎮——「艾瑟利亞」。'
     },
     {
       speaker: '導航妖精・露娜',
-      role: '世界異變簡報',
+      role: '序章・世界異變簡報',
       portraitType: 'fairy',
       icon: '🧚‍♀️',
-      text: '這座世界依靠地脈蒸氣與黃銅機關運轉，原本十分和平……但從不久前開始，各地氣候突然出現詭異劇變，野外的魔物大量湧現，連各座地下城最深處都傳出了「原本不存在的房間」的目擊報告。'
+      text: '這座城鎮仰賴地脈蒸氣與黃銅機關運轉，原本既平靜又熱鬧……但從不久前開始，各地的氣候突然出現反常劇變，野外的魔物也變得異常躁動。'
     },
     {
       speaker: '導航妖精・露娜',
-      role: '下一步指引',
+      role: '序章・不存在的第 8 層',
       portraitType: 'fairy',
       icon: '🧚‍♀️',
-      text: '冒險者公會正在緊急召集人手調查真相！先往城鎮左下方走，到藍色屋頂的「📜 冒險者公會」找門口的「接待員・艾莉」接取主線任務【探索地下城】吧！（隨時點右上角的我也能查看各種冒險教學喔♪）'
+      text: '更奇怪的是，測繪隊回報說——周邊八座原本只有 7 層的地下城，最深處竟然全都不約而同多出了「不存在的第 8 層」。'
+    },
+    {
+      speaker: '導航妖精・露娜',
+      role: '序章・下一步指引',
+      portraitType: 'fairy',
+      icon: '🧚‍♀️',
+      text: '冒險者公會正在緊急召集人手調查真相！先往城鎮左下方走，到藍色屋頂的「冒險者公會」找門口的「接待員・艾莉」報到並接下第一份主線委託吧！'
     }
   ],
 
-  // 導航妖精（露娜）第一次進入戰鬥的畫面功能導覽（含聚光燈高亮）
+  // 情境式「適時登場」漸進導覽（初次進入對應情境時觸發一次，零後端用語）
+  guides: {
+    townFacilities: [
+      {
+        speaker: '導航妖精・露娜',
+        role: '城鎮設施導覽',
+        portraitType: 'fairy',
+        icon: '🧚‍♀️',
+        text: '順帶一提，出城前別忘了善用鎮上的好幫手：打鐵舖的布隆能鍛造強化裝備、藥師蜜莉亞提供藥水與技能卡、黃銅小館的蘿莎能做暖呼呼的戰前餐，往西走還能進入專屬莊園種田與照顧隨從喔！'
+      }
+    ],
+    worldMapFirst: [
+      {
+        speaker: '導航妖精・露娜',
+        role: '大地圖導覽 1/2',
+        portraitType: 'fairy',
+        icon: '🧚‍♀️',
+        text: '哇，我們踏出城門了！照著公會告訴你的方位往外探索，就能找到各座地下城的入口。'
+      },
+      {
+        speaker: '導航妖精・露娜',
+        role: '大地圖導覽 2/2',
+        portraitType: 'fairy',
+        icon: '🧚‍♀️',
+        text: '每次挑戰地下城會消耗 1 點體力；如果體力用完了，點下方「補體力」答題就能立刻恢復！已探索過的區域也能透過「快速移動」省下趕路時間喔♪'
+      }
+    ],
+    dungeon1F: [
+      {
+        speaker: '導航妖精・露娜',
+        role: '地下城探索導覽 1/2',
+        portraitType: 'fairy',
+        icon: '🧚‍♀️',
+        text: '進入地下城了！一樓入口旁都有蜜莉亞的補給攤位，出發前記得確認藥水是否帶夠。每條支線死胡同裡都藏著寶箱——答題升級寶箱，能開出珍貴的結晶碎片與飾品喔！'
+      },
+      {
+        speaker: '導航妖精・露娜',
+        role: '地下城探索導覽 2/2',
+        portraitType: 'fairy',
+        icon: '🧚‍♀️',
+        text: '找到灰色的岩石樓梯就能往更深層前進。如果中途想先回城鎮整頓，離開時會自動記住目前所在樓層，下次再回來接續挑戰！（擊敗大首領後離開才會重新從一樓開始）'
+      }
+    ],
+    deepAnomaly: [
+      {
+        speaker: '導航妖精・露娜',
+        role: '深層異變警告',
+        portraitType: 'fairy',
+        icon: '🧚‍♀️',
+        eerie: true,
+        text: '小心！越過中層之後，牆面偶爾會突然伸出詭異的觸手，碰到會損失體力，走過轉角時一定要看準時機！另外，如果背景音樂突然消失並傳來雜訊與心跳聲，代表極度危險的「殺手怪物」正在逼近，沒把握時千萬別硬拚，立刻撤退保命！'
+      }
+    ],
+    skillSlotFull: [
+      {
+        speaker: '導航妖精・露娜',
+        role: '技能配置提點',
+        portraitType: 'fairy',
+        icon: '🧚‍♀️',
+        text: '你的招式越來越豐富囉！主角最多能同時攜帶 8 個主動或被動技能（普通攻擊不佔格子），多出來的招式都會妥善收在技能庫裡，隨時都能打開「背包 → 技能調整」自由替換！'
+      }
+    ],
+    lv30JobChange: [
+      {
+        speaker: '導航妖精・露娜',
+        role: '進階轉職祝賀',
+        portraitType: 'fairy',
+        icon: '🧚‍♀️',
+        text: '恭喜你達成 Lv.30！你已經獲得唯一一次「進階轉職」的資格囉！回到城鎮後打開右上角主選單的「角色與轉職」，就能選擇成為高爆擊的盜賊、擅長守護回復的牧師，或火力強大的砲師！'
+      }
+    ],
+    expeditionUnlock: [
+      {
+        speaker: '導航妖精・露娜',
+        role: '遠征隊擴編通知',
+        portraitType: 'fairy',
+        icon: '🧚‍♀️',
+        text: '太棒了！隨著你在流沙金字塔的調查告一段落，冒險者公會的「隨從遠征隊」已經開放擴編第二支隊伍囉！記得找艾莉看看，讓更多夥伴幫忙帶回稀有素材吧♪'
+      }
+    ]
+  },
+
+  // 導航妖精（露娜）第一次進入戰鬥的畫面功能導覽（含聚光燈高亮・零後端用語）
   battleTutorial: [
     {
       target: null,
-      role: '新手戰鬥教學 1/6',
-      text: '第一次進入戰鬥別緊張！我是導航妖精「露娜」～在開打前，讓我花幾秒鐘帶你認識戰鬥畫面上的每個功能吧！（隨時可按右上角「跳過」）'
+      role: '新手戰鬥導覽 1/6',
+      text: '第一次進入戰鬥別緊張！我是導航妖精「露娜」～在開打前，讓我花幾秒鐘帶你認識戰鬥畫面上的每個區域吧！（隨時可點右上角跳過）'
     },
     {
       target: '#btPlayerCard',
       role: '我方狀態與隨從欄 2/6',
-      text: '左上角顯示你的「HP（生命）」與「MP（魔力）」、目前生效的強化／異常狀態，以及出戰的「隨從夥伴」。記得隨時注意血量，別讓 HP 歸零囉！'
+      text: '左上角顯示你的生命值、魔力值、目前生效的強化或異常狀態，以及並肩作戰的隨從夥伴。記得隨時留意血量，別讓生命歸零囉！'
     },
     {
       target: '#btEnemyCard',
       role: '敵方情報與弱點 3/6',
-      text: '右上角是敵人的等級、類型徽章與「屬性弱點／抗性」。打中弱點不但傷害更高、有機會震懾敵人，還能觸發綠色的「Chance 追擊機會」（答題直接擊殺一般怪，或重創 Boss）！Boss 還有黃銅「Break 護盾」，擊破可讓牠無法行動。'
+      text: '右上角是敵人的等級、類型與「屬性弱點／抗性」。打中弱點不但更痛、有機會震懾敵人，還能開啟綠色的「追擊良機」（答題直接終結一般怪，或重創大首領）！首領還擁有黃銅護盾，擊破就能讓牠暫時無法行動。'
     },
     {
       target: '#battleLogPanel',
       role: '戰鬥過程紀錄 4/6',
-      text: '這裡會即時記下每一回合的傷害、治療、弱點提示、異常狀態與敵人動向。如果不小心看漏了剛才發生什麼事，往這裡回顧就對了！'
+      text: '這裡會即時記下每一回合的傷害、治療、弱點提示、異常狀態與敵人動向。如果剛才沒看清楚發生什麼事，往這裡回顧就對了！'
     },
     {
       target: '#battleCmdPanel',
       role: '戰鬥指令操作區 5/6',
-      text: '下方就是你出招的地方！「攻擊」會用武器發動攻擊；「技能」消耗 MP 施放屬性招式打弱點；「道具」分為「回復類」與「攻擊類（口袋魔法）」兩層選單；「逃跑」可在非 Boss 戰中撤退（遇到危險的殺手怪物也記得快逃吧！）。'
+      text: '下方就是你出招的地方！「攻擊」會揮舞武器進攻；「技能」消耗魔力或體力施放屬性招式打弱點；「道具」分為「回復類」與「攻擊類（口袋魔法）」兩層選單；遇到強敵或殺手怪物時也能選擇「逃跑」暫避鋒芒。'
     },
     {
       target: null,
       role: '準備開戰 6/6',
-      text: '都記住了嗎？接下來就靠你的智慧與勇氣贏得勝利吧！之後隨時點右上角的露娜，都能再次查看或重播這段教學喔♪'
+      text: '都記住了嗎？接下來就靠你的智慧與勇氣贏得勝利吧！之後隨時點右上角的我，都能再次查看冒險指南或重播這段教學喔♪'
     }
   ],
 
@@ -330,12 +440,15 @@ window.STORY_DATA = {
    進度狀態存取
    ============================================================ */
 function ensureStoryState() {
-  if (!G) return { seenF1: [], seenF8: [], seenEnding: false, pendingEnding: false, enteredD7: false, seenFairyIntro: false, seenBattleIntro: false, lastGuidedDepartureDgId: 0 };
+  if (!G) return { seenF1: [], seenF8: [], seenGuides: [], seenReports: [], seenMidBoss: [], seenEnding: false, pendingEnding: false, enteredD7: false, seenFairyIntro: false, seenBattleIntro: false, lastGuidedDepartureDgId: 0 };
   if (!G.story || typeof G.story !== 'object') {
-    G.story = { seenF1: [], seenF8: [], seenEnding: false, pendingEnding: false, enteredD7: false, seenFairyIntro: false, seenBattleIntro: false, lastGuidedDepartureDgId: 0 };
+    G.story = { seenF1: [], seenF8: [], seenGuides: [], seenReports: [], seenMidBoss: [], seenEnding: false, pendingEnding: false, enteredD7: false, seenFairyIntro: false, seenBattleIntro: false, lastGuidedDepartureDgId: 0 };
   }
   if (!Array.isArray(G.story.seenF1)) G.story.seenF1 = [];
   if (!Array.isArray(G.story.seenF8)) G.story.seenF8 = [];
+  if (!Array.isArray(G.story.seenGuides)) G.story.seenGuides = [];
+  if (!Array.isArray(G.story.seenReports)) G.story.seenReports = [];
+  if (!Array.isArray(G.story.seenMidBoss)) G.story.seenMidBoss = [];
   G.story.seenEnding = !!G.story.seenEnding;
   G.story.pendingEnding = !!G.story.pendingEnding;
   G.story.enteredD7 = !!G.story.enteredD7;
@@ -602,27 +715,112 @@ function openDungeonMiliaDialogue(dgId, onDone) {
   }], onDone);
 }
 
+function maybeTriggerContextualGuide(guideKey, onDone = null, force = false) {
+  if (!G || G._isGuestPlaceholder || !G.account || !G.account.username) return false;
+  const guides = (window.STORY_DATA && window.STORY_DATA.guides) || {};
+  const pages = guides[guideKey];
+  if (!Array.isArray(pages) || !pages.length) return false;
+  const st = ensureStoryState();
+  if (!force) {
+    if (st.seenGuides.includes(guideKey)) return false;
+    const bd = document.getElementById('modalBackdrop');
+    if (bd && bd.classList.contains('open')) return false;
+    if (isStoryDialogueOpen()) return false;
+  }
+  if (!st.seenGuides.includes(guideKey)) st.seenGuides.push(guideKey);
+  if (typeof persist === 'function') persist();
+  openStoryDialogue(pages, onDone);
+  return true;
+}
+
+function maybeTriggerDungeonMidBossStory(dgId, onDone = null) {
+  if (!G || !dgId) return false;
+  const numId = Number(dgId);
+  const st = ensureStoryState();
+  const dgData = window.STORY_DATA.dungeons && window.STORY_DATA.dungeons[numId];
+  const pages = (dgData && Array.isArray(dgData.midBossDefeat) && !st.seenMidBoss.includes(numId))
+    ? dgData.midBossDefeat
+    : null;
+  if (pages && pages.length) {
+    st.seenMidBoss.push(numId);
+    if (typeof persist === 'function') persist();
+    openStoryDialogue(pages, () => {
+      if (!maybeTriggerContextualGuide('deepAnomaly', onDone)) {
+        if (typeof onDone === 'function') onDone();
+      }
+    });
+    return true;
+  }
+  return maybeTriggerContextualGuide('deepAnomaly', onDone);
+}
+
+function maybeTriggerMainQuestReportStory(dgId, onDone = null) {
+  if (!G || !dgId) return false;
+  const numId = Number(dgId);
+  const st = ensureStoryState();
+  const dgData = window.STORY_DATA.dungeons && window.STORY_DATA.dungeons[numId];
+  const pages = (dgData && Array.isArray(dgData.clearReport) && !st.seenReports.includes(numId))
+    ? dgData.clearReport
+    : null;
+  const afterReport = () => {
+    if (numId === 4 && !st.seenGuides.includes('expeditionUnlock')) {
+      maybeTriggerContextualGuide('expeditionUnlock', onDone, true);
+      return;
+    }
+    if (typeof onDone === 'function') onDone();
+  };
+  if (pages && pages.length) {
+    st.seenReports.push(numId);
+    if (typeof persist === 'function') persist();
+    openStoryDialogue(pages, afterReport);
+    return true;
+  }
+  if (numId === 4 && !st.seenGuides.includes('expeditionUnlock')) {
+    return maybeTriggerContextualGuide('expeditionUnlock', onDone, true);
+  }
+  return false;
+}
+
 function maybeTriggerDungeonStory(dgId, floorNum) {
   if (!G || !dgId) return;
   const dgData = window.STORY_DATA.dungeons && window.STORY_DATA.dungeons[dgId];
-  if (!dgData) return;
   const st = ensureStoryState();
   const isF1 = floorNum === 1;
+  const isF5 = floorNum === 5;
   const isF8 = floorNum === 8;
-  if (!isF1 && !isF8) return;
-  if (isF1 && st.seenF1.includes(dgId)) return;
-  if (isF8 && st.seenF8.includes(dgId)) return;
 
-  const pages = isF1 ? dgData.f1 : dgData.f8;
-  if (!Array.isArray(pages) || pages.length === 0) return;
+  if (isF5 && !st.seenGuides.includes('deepAnomaly')) {
+    setTimeout(() => {
+      if (typeof MODE !== 'undefined' && MODE !== 'dungeon') return;
+      maybeTriggerContextualGuide('deepAnomaly');
+    }, 260);
+    return;
+  }
 
-  if (isF1) st.seenF1.push(dgId);
-  if (isF8) st.seenF8.push(dgId);
+  if (!dgData || (!isF1 && !isF8)) return;
+  const hasF1Story = isF1 && !st.seenF1.includes(dgId) && Array.isArray(dgData.f1) && dgData.f1.length > 0;
+  const hasF8Story = isF8 && !st.seenF8.includes(dgId) && Array.isArray(dgData.f8) && dgData.f8.length > 0;
+  const needD1Guide = isF1 && !st.seenGuides.includes('dungeon1F');
+
+  if (!hasF1Story && !hasF8Story && !needD1Guide) return;
+
+  if (hasF1Story) st.seenF1.push(dgId);
+  if (hasF8Story) st.seenF8.push(dgId);
   if (typeof persist === 'function') persist();
 
   setTimeout(() => {
     if (typeof MODE !== 'undefined' && MODE !== 'dungeon') return;
-    openStoryDialogue(pages);
+    if (hasF1Story) {
+      openStoryDialogue(dgData.f1, () => {
+        if (needD1Guide && typeof MODE !== 'undefined' && MODE === 'dungeon') {
+          maybeTriggerContextualGuide('dungeon1F', null, true);
+        }
+      });
+    } else if (needD1Guide) {
+      maybeTriggerContextualGuide('dungeon1F');
+    } else if (hasF8Story) {
+      openStoryDialogue(dgData.f8);
+    }
   }, 260);
 }
 
@@ -652,8 +850,12 @@ function openStoryCodexModal() {
     const numId = Number(id);
     const hasF1 = st.seenF1.includes(numId);
     const hasF8 = st.seenF8.includes(numId);
+    const hasRep = st.seenReports.includes(numId) && Array.isArray(dg.clearReport) && dg.clearReport.length > 0;
     const f1Txt = hasF1 ? dg.f1.map(p => p.text).join(' ') : '（尚未調查該地下城 1F）';
     const f8Txt = hasF8 ? dg.f8.map(p => p.text).join('<br>') : '（尚未抵達第 8 層「不存在的房間」）';
+    const repHtml = hasRep
+      ? `<div style="color:#d6f5e3;margin-top:3px;"><strong style="color:#7ef2c8;">回報紀錄：</strong>${dg.clearReport.map(p => `${p.speaker}：「${p.text}」`).join('<br>')}</div>`
+      : '';
     return `<div style="background:rgba(28,18,12,0.82);border:1px solid ${hasF8 ? '#e5b24c' : '#59442d'};border-radius:8px;padding:9px;margin-bottom:7px;font-size:11.5px;line-height:1.55;">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
         <strong style="color:${hasF8 ? '#ffe49e' : '#c4b49a'};">#${id} ${dg.name}</strong>
@@ -661,6 +863,7 @@ function openStoryCodexModal() {
       </div>
       <div style="color:${hasF1 ? '#dfd0b8' : '#7a6f62'};margin-bottom:3px;"><strong style="color:#a8d8ff;">1F 備忘：</strong>${f1Txt}</div>
       <div style="color:${hasF8 ? '#f2dfbd' : '#6e6357'};"><strong style="color:#ffd885;">8F 日誌：</strong>${f8Txt}</div>
+      ${repHtml}
     </div>`;
   }).join('');
 

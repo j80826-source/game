@@ -1363,16 +1363,18 @@ function updateHomesteadActor(isInterior) {
   const blockedFn = isInterior ? isHomeBlocked : isHomesteadBlocked;
   const mag = Math.hypot(vx, vy);
   if (mag > 0.05 && !HS.editMode) {
-    const speed = HS.player.running ? 3.2 : 2.0;
-    const stepX = (vx / Math.max(1, mag)) * speed;
-    const stepY = (vy / Math.max(1, mag)) * speed;
+    const isRunningNow = hsJoy.active ? !!hsJoy.sprinting : !!HS.player.running;
+    const dtScale = (typeof window !== 'undefined' && window.FRAME_DT_SCALE) ? window.FRAME_DT_SCALE : 1;
+    const speed = (isRunningNow ? 3.2 : 2.0) * dtScale;
+    const stepX = (vx / mag) * speed;
+    const stepY = (vy / mag) * speed;
     HS.player.dir = Math.abs(stepX) > Math.abs(stepY) ? (stepX < 0 ? 'left' : 'right') : (stepY < 0 ? 'up' : 'down');
     let moved = false;
     if (!blockedFn(HS.player.x + stepX, HS.player.y)) { HS.player.x += stepX; moved = true; }
     if (!blockedFn(HS.player.x, HS.player.y + stepY)) { HS.player.y += stepY; moved = true; }
     if (!moved) HS.target = null;
     HS.player.moving = moved;
-    if (moved && HS.tick % 8 === 0) HS.player.frame = (HS.player.frame + 1) % 4;
+    if (moved && HS.tick % (isRunningNow ? 6 : 8) === 0) HS.player.frame = (HS.player.frame + 1) % 4;
     if (moved) {
       HS.trail.unshift({ x: HS.player.x, y: HS.player.y, dir: HS.player.dir });
       if (HS.trail.length > 50) HS.trail.pop();
@@ -3401,22 +3403,39 @@ function exchangeHomesteadTheme(kind, id) {
       const knob = zone.querySelector('.vjoy-knob');
       if (base && knob) {
         let activePointerId = null;
+        let cachedCx = 0, cachedCy = 0, cachedMax = 30;
+        let isSprinting = false;
         const resetStick = () => {
-          activePointerId = null; base.classList.remove('dragging');
+          activePointerId = null; isSprinting = false;
+          base.classList.remove('dragging', 'sprinting');
           knob.style.transform = 'translate3d(0,0,0)';
-          hsJoy.active = false; hsJoy.dx = 0; hsJoy.dy = 0;
+          hsJoy.active = false; hsJoy.dx = 0; hsJoy.dy = 0; hsJoy.sprinting = false;
+        };
+        const cacheGeom = () => {
+          const rect = base.getBoundingClientRect();
+          cachedCx = rect.left + rect.width / 2;
+          cachedCy = rect.top + rect.height / 2;
+          cachedMax = Math.max(18, rect.width * 0.34);
         };
         const updateStick = (clientX, clientY) => {
-          const rect = base.getBoundingClientRect();
-          const maxDist = Math.max(18, rect.width * 0.34);
-          let dx = clientX - (rect.left + rect.width / 2);
-          let dy = clientY - (rect.top + rect.height / 2);
+          if (cachedMax <= 0) cacheGeom();
+          let dx = clientX - cachedCx;
+          let dy = clientY - cachedCy;
           const dist = Math.hypot(dx, dy);
-          if (dist > maxDist) { dx = (dx / dist) * maxDist; dy = (dy / dist) * maxDist; }
-          knob.style.transform = `translate3d(${dx.toFixed(1)}px,${dy.toFixed(1)}px,0)`;
-          const nx = dx / maxDist, ny = dy / maxDist;
-          if (Math.hypot(nx, ny) < 0.10) { hsJoy.active = false; hsJoy.dx = 0; hsJoy.dy = 0; }
-          else { hsJoy.active = true; hsJoy.dx = nx; hsJoy.dy = ny; }
+          const clampedDist = Math.min(dist, cachedMax);
+          const drawDx = dist > 0.001 ? (dx / dist) * clampedDist : 0;
+          const drawDy = dist > 0.001 ? (dy / dist) * clampedDist : 0;
+          knob.style.transform = `translate3d(${drawDx.toFixed(1)}px,${drawDy.toFixed(1)}px,0)`;
+          const pullRatio = dist / cachedMax;
+          if (pullRatio < 0.14 || dist < 0.001) {
+            isSprinting = false; base.classList.remove('sprinting');
+            hsJoy.active = false; hsJoy.dx = 0; hsJoy.dy = 0; hsJoy.sprinting = false;
+          } else {
+            if (!isSprinting && pullRatio >= 0.86) isSprinting = true;
+            else if (isSprinting && pullRatio < 0.74) isSprinting = false;
+            base.classList.toggle('sprinting', isSprinting);
+            hsJoy.active = true; hsJoy.dx = dx / dist; hsJoy.dy = dy / dist; hsJoy.sprinting = isSprinting;
+          }
         };
         base.addEventListener('contextmenu', e => { e.preventDefault(); e.stopPropagation(); });
         base.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); }, { passive: false });
@@ -3424,7 +3443,7 @@ function exchangeHomesteadTheme(kind, id) {
         base.addEventListener('pointerdown', e => {
           e.preventDefault(); e.stopPropagation();
           if (activePointerId !== null) return;
-          activePointerId = e.pointerId; base.classList.add('dragging');
+          activePointerId = e.pointerId; cacheGeom(); base.classList.add('dragging');
           try { base.setPointerCapture(e.pointerId); } catch {}
           updateStick(e.clientX, e.clientY);
         });

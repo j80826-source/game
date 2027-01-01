@@ -647,8 +647,14 @@ function acceptSideQuest(qId) {
     if (Array.isArray(pages) && pages.length) {
       closeTownModal();
       openStoryDialogue(pages, () => {
-        const guildNpc = TOWN_NPCS.find(n => n.id === 'npc_guild');
-        if (guildNpc && typeof MODE !== 'undefined' && MODE === 'town') openGuildModal(guildNpc, 'main');
+        const reopenGuild = () => {
+          const guildNpc = TOWN_NPCS.find(n => n.id === 'npc_guild');
+          if (guildNpc && typeof MODE !== 'undefined' && MODE === 'town') openGuildModal(guildNpc, 'main');
+        };
+        if (q.targetDungeonId === 1 && typeof maybeTriggerContextualGuide === 'function' && maybeTriggerContextualGuide('townFacilities', reopenGuild, false)) {
+          return;
+        }
+        reopenGuild();
       });
       return true;
     }
@@ -688,6 +694,17 @@ function claimSideQuest(qId) {
     showToast(`🎉 任務完成！獲得 💰${q.reward.gold} 金幣、✨${q.reward.exp} EXP${accToast}`);
   }
   updateTownHud();
+
+  // 主線任務領獎後觸發章節回報劇情與遠征隊擴編通知
+  if (q.isMain && q.targetDungeonId && typeof maybeTriggerMainQuestReportStory === 'function') {
+    closeTownModal();
+    const played = maybeTriggerMainQuestReportStory(q.targetDungeonId, () => {
+      const guildNpc = TOWN_NPCS.find(n => n.id === 'npc_guild');
+      if (guildNpc && typeof MODE !== 'undefined' && MODE === 'town') openGuildModal(guildNpc, 'main');
+    });
+    if (played) return true;
+  }
+  return false;
 }
 
 /* ============================================================
@@ -736,9 +753,11 @@ function updateTown() {
 
   const mag = Math.hypot(vx, vy);
   if (mag > 0.05) {
-    const speed = TW.player.running ? 3.2 : 1.95;
-    const stepX = (vx / Math.max(1, mag)) * speed;
-    const stepY = (vy / Math.max(1, mag)) * speed;
+    const isRunningNow = townJoy.active ? !!townJoy.sprinting : !!TW.player.running;
+    const dtScale = (typeof window !== 'undefined' && window.FRAME_DT_SCALE) ? window.FRAME_DT_SCALE : 1;
+    const speed = (isRunningNow ? 3.2 : 1.95) * dtScale;
+    const stepX = (vx / mag) * speed;
+    const stepY = (vy / mag) * speed;
     TW.player.dir = Math.abs(stepX) > Math.abs(stepY)
       ? (stepX < 0 ? 'left' : 'right')
       : (stepY < 0 ? 'up' : 'down');
@@ -749,7 +768,7 @@ function updateTown() {
     if (!moved) TW.target = null;
 
     TW.player.moving = moved;
-    if (moved && TW.tick % 8 === 0) TW.player.frame = (TW.player.frame + 1) % 4;
+    if (moved && TW.tick % (isRunningNow ? 6 : 8) === 0) TW.player.frame = (TW.player.frame + 1) % 4;
     if (moved) {
       TW.trail.unshift({ x: TW.player.x, y: TW.player.y, dir: TW.player.dir });
       if (TW.trail.length > 50) TW.trail.pop();
@@ -1246,7 +1265,65 @@ function openPotionShopModal(npc, category = 'hub') {
           <div class="npc-hub-title">攻擊魔導具</div>
           <div class="npc-hub-sub">單體／全體屬性口袋魔法（未來陷阱道具區）</div>
         </button>
+        <button type="button" class="npc-hub-card wide tone-void" onclick="openPotionShopModal(null, 'cards')">
+          ${_npcIcon('quest', 38)}
+          <div>
+            <div class="npc-hub-title">技能卡片（限購 1 次・不可出售）</div>
+            <div class="npc-hub-sub">依等級解鎖 Lv.1／Lv.30／Lv.50 主動與強力被動技能卡</div>
+          </div>
+        </button>
       </div>
+    `, 'alchemy');
+    return;
+  }
+
+  if (category === 'cards') {
+    const lo = (typeof ensureSkillLoadoutState === 'function') ? ensureSkillLoadoutState() : { learned: [], equipped: [] };
+    const cardIds = (typeof SKILL_CARD_SHOP_IDS !== 'undefined') ? SKILL_CARD_SHOP_IDS : [];
+    const tiers = [
+      { minLv: 1,  title: '🔰 入門技能卡（Lv.1～29｜單張 1,000 金幣）' },
+      { minLv: 30, title: '⚔️ 進階技能卡（Lv.30 以上｜單張 5,000 金幣）' },
+      { minLv: 50, title: '🌌 終極技能卡（Lv.50 以上｜單張 10,000 金幣）' }
+    ];
+    const htmlTiers = tiers.map(t => {
+      const items = cardIds.map(id => SKILLS[id]).filter(sk => sk && sk.cardMinLv === t.minLv);
+      const rowsHtml = items.map(sk => {
+        const owned = lo.learned.includes(sk.id);
+        const lvLocked = (G.level || 1) < (sk.cardMinLv || 1);
+        const classOk = (typeof canClassUseSkillCard === 'function') ? canClassUseSkillCard(G.classId, sk.id) : true;
+        const canBuy = !owned && !lvLocked && classOk && (G.gold || 0) >= sk.cardPrice;
+        const tag = sk.passive ? '<span class="badge" style="background:#3a2457;color:#e5c3ff;">被動</span>'
+          : sk.cat === 'melee' ? '<span class="badge" style="background:#5c2020;color:#ffb4b4;">近戰</span>'
+          : '<span class="badge" style="background:#1c3d5c;color:#a8dcff;">遠程</span>';
+        const restrict = Array.isArray(sk.allowedClasses)
+          ? (sk.allowedClasses.includes('mage') ? '<span style="color:#ffbe76;font-size:10px;">（僅限遠程職業）</span>' : '<span style="color:#ffbe76;font-size:10px;">（僅限近戰職業）</span>')
+          : '';
+        return `
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px;background:rgba(255,255,255,0.05);border:1px solid ${owned ? '#5fb8a0' : '#78552a'};border-radius:8px;margin-bottom:6px;opacity:${(!owned && (lvLocked || !classOk)) ? 0.6 : 1};">
+            <div style="flex:1;min-width:140px;">
+              <strong>${sk.name}</strong> ${tag} ${restrict}
+              <div style="font-size:11px;color:#cbbba0;margin-top:2px;">${sk.effect}</div>
+            </div>
+            <div style="flex-shrink:0;">
+              ${owned
+                ? `<span style="font-size:11px;color:#7ef2c8;font-weight:700;">✅ 已習得</span>`
+                : lvLocked
+                  ? `<button type="button" class="dg-btn" disabled>需 Lv.${sk.cardMinLv}</button>`
+                  : !classOk
+                    ? `<button type="button" class="dg-btn" disabled>職業不符</button>`
+                    : `<button type="button" class="dg-btn" ${canBuy ? '' : 'disabled'} onclick="buySkillCard('${sk.id}')">💰 ${sk.cardPrice}</button>`}
+            </div>
+          </div>`;
+      }).join('');
+      return `<div style="margin-top:8px;"><div style="font-size:12px;font-weight:800;color:#ffe6a3;margin-bottom:5px;">${t.title}</div>${rowsHtml}</div>`;
+    }).join('');
+    showTownModal(`
+      ${renderNpcHeader(alchNpc, `<br>目前金幣：<strong>💰 ${G.gold || 0}</strong>（每張技能卡限購 1 次・不可出售）`)}
+      <div class="npc-sub-bar">
+        <button type="button" class="dg-btn" onclick="openPotionShopModal(null, 'hub')">← 返回煉金藥店</button>
+        <span class="npc-sub-title">技能卡片商店</span>
+      </div>
+      <div style="max-height:330px;overflow-y:auto;padding-right:2px;">${htmlTiers}</div>
     `, 'alchemy');
     return;
   }
@@ -1340,6 +1417,33 @@ function buyTownPotion(key, price, label = '', category = 'potions') {
   openPotionShopModal(TOWN_NPCS.find(n => n.id === 'npc_alchemist'), category);
 }
 
+function buySkillCard(skillId) {
+  const sk = (typeof SKILLS !== 'undefined') ? SKILLS[skillId] : null;
+  if (!sk || !sk.isCard) return;
+  const lo = (typeof ensureSkillLoadoutState === 'function') ? ensureSkillLoadoutState() : { learned: [], equipped: [] };
+  if (lo.learned.includes(skillId)) return showToast('這張技能卡已經習得過了（限購 1 次）！');
+  if ((G.level || 1) < (sk.cardMinLv || 1)) return showToast(`🔒 等級不足！需要 Lv.${sk.cardMinLv}`);
+  if (typeof canClassUseSkillCard === 'function' && !canClassUseSkillCard(G.classId, skillId)) {
+    return showToast('🔒 目前職業無法使用這張技能卡！');
+  }
+  if ((G.gold || 0) < sk.cardPrice) {
+    if (typeof AudioSys !== 'undefined' && AudioSys.sfxWrong) AudioSys.sfxWrong();
+    return showToast(`金幣不足！需要 💰${sk.cardPrice}（目前 ${G.gold || 0}）`);
+  }
+  G.gold -= sk.cardPrice;
+  G.learnedSkills.push(skillId);
+  let equipMsg = '（技能欄已滿 8/8，已存入背包「技能調整」）';
+  if (G.equippedSkills.length < (typeof MAX_EQUIPPED_SKILLS !== 'undefined' ? MAX_EQUIPPED_SKILLS : 8)) {
+    G.equippedSkills.push(skillId);
+    equipMsg = '（已自動裝備至技能欄！）';
+  }
+  if (typeof AudioSys !== 'undefined' && AudioSys.sfxChest) AudioSys.sfxChest();
+  if (typeof persist === 'function') persist();
+  if (typeof updateTopHud === 'function') updateTopHud();
+  showToast(`📜 成功習得技能卡「${sk.name}」！${equipMsg}`);
+  openPotionShopModal(TOWN_NPCS.find(n => n.id === 'npc_alchemist'), 'cards');
+}
+
 // --- 主線與支線任務列表渲染 ---
 function renderQuestRowsByIds(qIdList, npcId, isMainBoard = false) {
   ensureQuestState();
@@ -1354,7 +1458,7 @@ function renderQuestRowsByIds(qIdList, npcId, isMainBoard = false) {
     const targetView = isMainBoard ? 'main' : (npcId === 'npc_smith' ? 'quests' : 'side');
     let btnHtml = '';
     if (done) btnHtml = `<span style="font-size:11px;color:#7ef2c8;font-weight:700;">✅ 已完成</span>`;
-    else if (active && prog >= q.target) btnHtml = `<button type="button" class="dg-btn" style="background:#2a6e54;border-color:#7ef2c8;" onclick="event.stopPropagation();claimSideQuest('${qId}');openGuildOrNpcAfterQuest('${npcId}','${targetView}')">🎁 領取獎勵</button>`;
+    else if (active && prog >= q.target) btnHtml = `<button type="button" class="dg-btn" style="background:#2a6e54;border-color:#7ef2c8;" onclick="event.stopPropagation();if(!claimSideQuest('${qId}')) openGuildOrNpcAfterQuest('${npcId}','${targetView}')">🎁 領取獎勵</button>`;
     else if (active) btnHtml = `<span style="font-size:11px;color:#ffe066;font-weight:700;">調查中 (${prog}/${q.target})</span>`;
     else if (mainLocked) btnHtml = `<button type="button" class="dg-btn" disabled style="opacity:0.6;">🔒 待解鎖</button>`;
     else if (lvLocked) btnHtml = `<button type="button" class="dg-btn" disabled style="opacity:0.65;">🔒 需 Lv.${q.minLv}</button>`;
@@ -1649,6 +1753,13 @@ function openGuildModal(npc, view = 'hub') {
         <div class="npc-hub-title">詢問地下城方位</div>
         <div class="npc-hub-sub">只聽艾莉指引，暫不出城</div>
       </button>
+      <button type="button" class="npc-hub-card wide tone-green" onclick="openExpeditionModal()">
+        ${_npcIcon('comp', 38)}
+        <div>
+          <div class="npc-hub-title">隨從遠征隊 ${getExpeditionStatusBadgeHtml()}</div>
+          <div class="npc-hub-sub">派遣最多 5 隻閒置隨從探索未知領域，帶回家具素材・碎片・食材・金幣</div>
+        </div>
+      </button>
     </div>
     <div class="card-item" style="margin-top:10px;padding:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
       <div style="font-size:12px;">
@@ -1863,39 +1974,53 @@ if (btnExit) btnExit.onclick = (e) => { e.stopPropagation(); exitTownToWorld(); 
       const knob = zone.querySelector('.vjoy-knob');
       if (base && knob) {
         let activePointerId = null;
+        let cachedCx = 0, cachedCy = 0, cachedMax = 30;
+        let isSprinting = false;
 
         const resetStick = () => {
           activePointerId = null;
-          base.classList.remove('dragging');
+          isSprinting = false;
+          base.classList.remove('dragging', 'sprinting');
           knob.style.transform = 'translate3d(0, 0, 0)';
           townJoy.active = false;
           townJoy.dx = 0;
           townJoy.dy = 0;
+          townJoy.sprinting = false;
+        };
+
+        const cacheGeom = () => {
+          const rect = base.getBoundingClientRect();
+          cachedCx = rect.left + rect.width / 2;
+          cachedCy = rect.top + rect.height / 2;
+          cachedMax = Math.max(18, rect.width * 0.34);
         };
 
         const updateStick = (clientX, clientY) => {
-          const rect = base.getBoundingClientRect();
-          const cx = rect.left + rect.width / 2;
-          const cy = rect.top + rect.height / 2;
-          const maxDist = Math.max(18, rect.width * 0.34);
-          let dx = clientX - cx;
-          let dy = clientY - cy;
+          if (cachedMax <= 0) cacheGeom();
+          let dx = clientX - cachedCx;
+          let dy = clientY - cachedCy;
           const dist = Math.hypot(dx, dy);
-          if (dist > maxDist) {
-            dx = (dx / dist) * maxDist;
-            dy = (dy / dist) * maxDist;
-          }
-          knob.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`;
-          const normX = dx / maxDist;
-          const normY = dy / maxDist;
-          if (Math.hypot(normX, normY) < 0.10) {
+          const clampedDist = Math.min(dist, cachedMax);
+          const drawDx = dist > 0.001 ? (dx / dist) * clampedDist : 0;
+          const drawDy = dist > 0.001 ? (dy / dist) * clampedDist : 0;
+          knob.style.transform = `translate3d(${drawDx.toFixed(1)}px, ${drawDy.toFixed(1)}px, 0)`;
+
+          const pullRatio = dist / cachedMax;
+          if (pullRatio < 0.14 || dist < 0.001) {
+            isSprinting = false;
+            base.classList.remove('sprinting');
             townJoy.active = false;
             townJoy.dx = 0;
             townJoy.dy = 0;
+            townJoy.sprinting = false;
           } else {
+            if (!isSprinting && pullRatio >= 0.86) isSprinting = true;
+            else if (isSprinting && pullRatio < 0.74) isSprinting = false;
+            base.classList.toggle('sprinting', isSprinting);
             townJoy.active = true;
-            townJoy.dx = normX;
-            townJoy.dy = normY;
+            townJoy.dx = dx / dist;
+            townJoy.dy = dy / dist;
+            townJoy.sprinting = isSprinting;
           }
         };
 
@@ -1908,6 +2033,7 @@ if (btnExit) btnExit.onclick = (e) => { e.stopPropagation(); exitTownToWorld(); 
           e.stopPropagation();
           if (activePointerId !== null) return;
           activePointerId = e.pointerId;
+          cacheGeom();
           base.classList.add('dragging');
           try { base.setPointerCapture(e.pointerId); } catch {}
           updateStick(e.clientX, e.clientY);
@@ -1930,3 +2056,451 @@ if (btnExit) btnExit.onclick = (e) => { e.stopPropagation(); exitTownToWorld(); 
     }
   });
 })();
+
+/* ============================================================
+   隨從遠征隊系統（方案 A：3 未知領域・屬性／稀有度加成・戰鬥加速）
+   - 預設開放 1 隊（1～5 隻閒置隨從）
+   - 第 2 隊需通關第 4 座地下城後，花費 10,000 金幣解鎖
+   - 遠征時間配合莊園作息（3h / 3.5h / 4h），戰鬥勝利可加速
+   ============================================================ */
+const EXPEDITION_TEAM2_COST = 10000;
+const EXPEDITION_MAX_PER_TEAM = 5;
+const EXPEDITION_REALMS = [
+  {
+    id: 'mist_wilds',
+    name: '晨霧荒野',
+    icon: '🌾',
+    durationSec: 10800, // 3 小時
+    recElems: ['water', 'grass'],
+    recLabel: '水／草',
+    goldRange: [120, 300],
+    collectibles: [
+      { id: 'oakWood', min: 1, max: 3, rate: 0.90 },
+      { id: 'linenCloth', min: 1, max: 3, rate: 0.85 }
+    ],
+    ingredients: [
+      { id: 'wheat', min: 2, max: 4, rate: 0.90 },
+      { id: 'sugarcane', min: 1, max: 3, rate: 0.70 },
+      { id: 'herb', min: 1, max: 3, rate: 0.70 },
+      { id: 'egg', min: 1, max: 2, rate: 0.35 },
+      { id: 'milk', min: 1, max: 2, rate: 0.30 }
+    ],
+    shards: [
+      { kind: 'rar', id: 'common', min: 1, max: 3, rate: 0.85 },
+      { kind: 'rar', id: 'fine', min: 1, max: 2, rate: 0.45 },
+      { kind: 'armor', min: 1, max: 2, rate: 0.55 }
+    ],
+    desc: '溫和的霧氣草原，盛產基礎建材、農作物與初階碎片。'
+  },
+  {
+    id: 'rust_ruins',
+    name: '鏽鐵廢墟',
+    icon: '⚒️',
+    durationSec: 12600, // 3.5 小時
+    recElems: ['fire', 'light'],
+    recLabel: '火／光',
+    goldRange: [260, 550],
+    collectibles: [
+      { id: 'oakWood', min: 1, max: 2, rate: 0.65 },
+      { id: 'copperGear', min: 1, max: 2, rate: 0.85 },
+      { id: 'crystalLamp', min: 1, max: 1, rate: 0.32 }
+    ],
+    ingredients: [
+      { id: 'firePepper', min: 1, max: 3, rate: 0.75 },
+      { id: 'frostBerry', min: 1, max: 3, rate: 0.75 },
+      { id: 'honey', min: 1, max: 2, rate: 0.45 }
+    ],
+    shards: [
+      { kind: 'weapon', min: 1, max: 2, rate: 0.75 },
+      { kind: 'armor', min: 1, max: 2, rate: 0.65 },
+      { kind: 'rar', id: 'fine', min: 1, max: 3, rate: 0.80 },
+      { kind: 'rar', id: 'rare', min: 1, max: 2, rate: 0.42 }
+    ],
+    desc: '舊時代蒸氣工場遺跡，富含齒輪、武器碎片與進階香料。'
+  },
+  {
+    id: 'rift_edge',
+    name: '裂隙邊境',
+    icon: '🔮',
+    durationSec: 14400, // 4 小時
+    recElems: ['dark'],
+    recLabel: '暗／全屬性',
+    goldRange: [500, 1000],
+    collectibles: [
+      { id: 'crystalLamp', min: 1, max: 2, rate: 0.75 },
+      { id: 'jadeTile', min: 1, max: 2, rate: 0.60 },
+      { id: 'starRelic', min: 1, max: 1, rate: 0.20 }
+    ],
+    ingredients: [
+      { id: 'starWheat', min: 1, max: 2, rate: 0.65 },
+      { id: 'truffle', min: 1, max: 2, rate: 0.55 },
+      { id: 'starMilk', min: 1, max: 1, rate: 0.38 }
+    ],
+    shards: [
+      { kind: 'weapon', min: 1, max: 3, rate: 0.80 },
+      { kind: 'armor', min: 1, max: 3, rate: 0.70 },
+      { kind: 'rar', id: 'rare', min: 1, max: 3, rate: 0.78 },
+      { kind: 'rar', id: 'epic', min: 1, max: 2, rate: 0.40 },
+      { kind: 'rar', id: 'legend', min: 1, max: 1, rate: 0.14 }
+    ],
+    desc: '高危險的未知裂隙邊緣，有機會帶回傳說遺物、高階食材與大量碎片。'
+  }
+];
+const EXPEDITION_REALM_BY_ID = Object.fromEntries(EXPEDITION_REALMS.map(r => [r.id, r]));
+
+function ensureExpeditionState() {
+  if (!G) return null;
+  if (!G.expeditions || typeof G.expeditions !== 'object') {
+    G.expeditions = { unlockedSlots: 1, teams: [] };
+  }
+  const ex = G.expeditions;
+  ex.unlockedSlots = (ex.unlockedSlots >= 2) ? 2 : 1;
+  if (!Array.isArray(ex.teams)) ex.teams = [];
+  for (let id = 1; id <= 2; id++) {
+    let t = ex.teams.find(x => x && Number(x.id) === id);
+    if (!t) {
+      t = { id, realmId: null, compIds: [], startAt: 0, endAt: 0 };
+      ex.teams.push(t);
+    }
+    if (!Array.isArray(t.compIds)) t.compIds = [];
+    t.endAt = Number(t.endAt) || 0;
+    t.startAt = Number(t.startAt) || 0;
+  }
+  ex.teams.sort((a, b) => a.id - b.id);
+  return ex;
+}
+
+function getExpeditionBusyCompIds() {
+  const ex = ensureExpeditionState();
+  const busy = new Set();
+  if (!ex) return busy;
+  ex.teams.forEach(t => {
+    if (t.realmId && Array.isArray(t.compIds)) t.compIds.forEach(cid => busy.add(cid));
+  });
+  return busy;
+}
+
+function _formatExpRemain(ms) {
+  const totalSec = Math.max(0, Math.ceil(ms / 1000));
+  const h = Math.floor(totalSec / 3600);
+  const m = Math.floor((totalSec % 3600) / 60);
+  const s = totalSec % 60;
+  return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+function getExpeditionStatusBadgeHtml() {
+  const ex = ensureExpeditionState();
+  if (!ex) return '';
+  const now = Date.now();
+  const readyCnt = ex.teams.filter(t => t.id <= ex.unlockedSlots && t.realmId && t.endAt <= now).length;
+  if (readyCnt > 0) return `<span class="badge" style="background:#2a6e54;color:#e8fff5;border-color:#7ef2c8;margin-left:6px;">可領取 ×${readyCnt}</span>`;
+  const activeCnt = ex.teams.filter(t => t.id <= ex.unlockedSlots && t.realmId && t.endAt > now).length;
+  if (activeCnt > 0) return `<span class="badge" style="background:#5c4318;color:#ffe699;border-color:#f0cf86;margin-left:6px;">探索中 ${activeCnt}/${ex.unlockedSlots}</span>`;
+  return '';
+}
+
+function advanceExpeditionGrowth(accelSec) {
+  const ex = ensureExpeditionState();
+  if (!ex || !accelSec) return;
+  const ms = Math.max(0, Number(accelSec) || 0) * 1000;
+  let changed = false;
+  ex.teams.forEach(t => {
+    if (t.realmId && t.endAt > Date.now()) {
+      t.endAt = Math.max(Date.now(), t.endAt - ms);
+      changed = true;
+    }
+  });
+  if (changed && typeof persist === 'function') persist(false);
+}
+
+function _getCompObjById(cid) {
+  if (typeof COMPANION_POOL === 'undefined' || !Array.isArray(COMPANION_POOL)) return null;
+  return COMPANION_POOL.find(c => c && c.id === cid) || null;
+}
+
+function calcExpeditionBonus(realm, compIds) {
+  const count = Math.max(0, compIds.length);
+  const qtyMult = 1 + Math.max(0, count - 1) * 0.20; // 每多 1 隻 +20% 數量與金幣
+  const rarMap = { N: 0.01, R: 0.04, SR: 0.08, SSR: 0.14, UR: 0.22 };
+  let rateBonus = 0;
+  let matchCount = 0;
+  compIds.forEach(cid => {
+    const c = _getCompObjById(cid);
+    if (!c) return;
+    rateBonus += rarMap[c.rarity] || 0.02;
+    if (realm && Array.isArray(realm.recElems) && realm.recElems.includes(c.element)) {
+      rateBonus += 0.15;
+      matchCount++;
+    }
+  });
+  return { qtyMult, rateBonus, matchCount };
+}
+
+function unlockExpeditionTeam2() {
+  const ex = ensureExpeditionState();
+  if (!ex || ex.unlockedSlots >= 2) return;
+  const clearedD4 = Array.isArray(G.clearedDungeons) && G.clearedDungeons.includes(4);
+  if (!clearedD4) {
+    if (typeof AudioSys !== 'undefined' && AudioSys.sfxWrong) AudioSys.sfxWrong();
+    return showToast('🔒 需先攻略完第 4 座地下城「熾熱流沙金字塔」才能開放第 2 隊！');
+  }
+  if ((G.gold || 0) < EXPEDITION_TEAM2_COST) {
+    if (typeof AudioSys !== 'undefined' && AudioSys.sfxWrong) AudioSys.sfxWrong();
+    return showToast(`💰 金幣不足！需要 ${EXPEDITION_TEAM2_COST} 金幣（目前 ${G.gold || 0}）。`);
+  }
+  G.gold -= EXPEDITION_TEAM2_COST;
+  ex.unlockedSlots = 2;
+  if (typeof AudioSys !== 'undefined' && AudioSys.sfxChest) AudioSys.sfxChest();
+  if (typeof persist === 'function') persist();
+  if (typeof updateTopHud === 'function') updateTopHud();
+  if (typeof showToast === 'function') showToast('🎉 已解鎖「隨從遠征隊・第 2 隊」！');
+  openExpeditionModal();
+}
+
+let _expDraftTeamId = 1;
+let _expDraftRealmId = 'mist_wilds';
+let _expDraftCompIds = [];
+
+function openExpeditionModal() {
+  const ex = ensureExpeditionState();
+  const guildNpc = TOWN_NPCS.find(n => n.id === 'npc_guild');
+  const clearedD4 = Array.isArray(G.clearedDungeons) && G.clearedDungeons.includes(4);
+  const now = Date.now();
+
+  const teamCards = ex.teams.map(t => {
+    if (t.id === 2 && ex.unlockedSlots < 2) {
+      return `
+        <div class="card-item" style="padding:12px;border-style:dashed;opacity:${clearedD4 ? 1 : 0.72};margin-bottom:10px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <div>
+              <strong style="color:#d6c8ad;font-size:14px;">🔒 第 2 遠征隊（未解鎖）</strong>
+              <div style="font-size:11.5px;color:#b9a98d;margin-top:3px;">
+                解鎖條件：攻略完第 4 地下城「熾熱流沙金字塔」${clearedD4 ? '<span style="color:#7ef2c8;">（已達成）</span>' : '<span style="color:#ff9aa2;">（尚未達成）</span>'}＋ <strong>${EXPEDITION_TEAM2_COST} 金幣</strong>
+              </div>
+            </div>
+            <button type="button" class="btn btn-primary" ${clearedD4 && (G.gold || 0) >= EXPEDITION_TEAM2_COST ? '' : 'disabled'} onclick="unlockExpeditionTeam2()">💰 ${EXPEDITION_TEAM2_COST} 解鎖</button>
+          </div>
+        </div>`;
+    }
+    if (t.realmId) {
+      const realm = EXPEDITION_REALM_BY_ID[t.realmId] || EXPEDITION_REALMS[0];
+      const rem = Math.max(0, t.endAt - now);
+      const isReady = rem <= 0;
+      const names = t.compIds.map(id => (_getCompObjById(id) || { name: id }).name).join('、');
+      return `
+        <div class="card-item ${isReady ? 'selected' : ''}" style="padding:12px;margin-bottom:10px;border-color:${isReady ? '#7ef2c8' : '#c9993f'};">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <div style="flex:1;min-width:180px;">
+              <strong style="color:${isReady ? '#7ef2c8' : '#ffe6a3'};font-size:14.5px;">${realm.icon} 第 ${t.id} 隊 — ${realm.name}</strong>
+              <div style="font-size:11.5px;color:#d6c8ad;margin-top:3px;">出征成員（${t.compIds.length}/5）：${names || '—'}</div>
+              <div style="font-size:12px;margin-top:4px;color:${isReady ? '#7ef2c8' : '#ffe08a'};font-weight:700;">
+                ${isReady ? '✅ 遠征完成！可以領取戰利品囉' : `⏳ 剩餘時間：${_formatExpRemain(rem)}（每贏 1 場戰鬥加速 5 分鐘）`}
+              </div>
+            </div>
+            ${isReady
+              ? `<button type="button" class="btn btn-green" style="padding:9px 14px;font-weight:800;" onclick="claimExpedition(${t.id})">🎁 領取獎勵</button>`
+              : `<button type="button" class="btn" disabled>探索中…</button>`}
+          </div>
+        </div>`;
+    }
+    return `
+      <div class="card-item" style="padding:12px;margin-bottom:10px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <div>
+            <strong style="color:#ffe6a3;font-size:14.5px;">🧭 第 ${t.id} 隊 — 待命中</strong>
+            <div style="font-size:11.5px;color:#b9a98d;margin-top:3px;">尚未出發，最多可派遣 5 隻閒置隨從前往未知領域</div>
+          </div>
+          <button type="button" class="btn btn-primary" style="padding:9px 14px;" onclick="openExpeditionDispatch(${t.id})">派遣出發</button>
+        </div>
+      </div>`;
+  }).join('');
+
+  showTownModal(`
+    ${renderNpcHeader(guildNpc, `<br>目前金幣：<strong>${G.gold || 0}</strong>｜遠征隊欄位：<strong>${ex.unlockedSlots}/2</strong>`)}
+    <div class="npc-sub-bar">
+      <button type="button" class="dg-btn" onclick="openGuildModal(null, 'services')">← 返回公會設施</button>
+      <span class="npc-sub-title">隨從遠征隊</span>
+    </div>
+    ${teamCards}
+    <div style="font-size:11.5px;color:#cbb18e;line-height:1.6;margin-top:6px;">
+      ・派遣人數越多、稀有度越高，或符合領域<strong>推薦屬性</strong>，獲得的數量與稀有掉落率都會提升。<br>
+      ・遠征時間依真實時間倒數（離線照常前進）；<strong>戰鬥勝利</strong>可加速（一般 +5 分鐘／Boss +10 分鐘）。
+    </div>
+  `, 'guild');
+}
+
+function openExpeditionDispatch(teamId) {
+  _expDraftTeamId = teamId;
+  _expDraftCompIds = _expDraftCompIds.filter(id => {
+    const activeSet = new Set(G.activeCompanions || []);
+    const busySet = getExpeditionBusyCompIds();
+    return G.companions.includes(id) && !activeSet.has(id) && !busySet.has(id);
+  });
+  _renderExpeditionDispatch();
+}
+
+function _renderExpeditionDispatch() {
+  const guildNpc = TOWN_NPCS.find(n => n.id === 'npc_guild');
+  const activeSet = new Set(G.activeCompanions || []);
+  const busySet = getExpeditionBusyCompIds();
+  const idleComps = (G.companions || []).filter(id => !activeSet.has(id) && !busySet.has(id)).map(id => _getCompObjById(id)).filter(Boolean);
+  const realm = EXPEDITION_REALM_BY_ID[_expDraftRealmId] || EXPEDITION_REALMS[0];
+  const bonus = calcExpeditionBonus(realm, _expDraftCompIds);
+
+  const realmBtns = EXPEDITION_REALMS.map(r => {
+    const sel = r.id === realm.id;
+    const hrs = (r.durationSec / 3600).toFixed(r.durationSec % 3600 === 0 ? 0 : 1);
+    return `
+      <button type="button" class="card-item ${sel ? 'selected' : ''}" onclick="_expDraftRealmId='${r.id}';_renderExpeditionDispatch()" style="text-align:left;cursor:pointer;padding:8px;width:100%;font-family:inherit;color:inherit;">
+        <div style="font-weight:800;color:${sel ? '#ffe6a3' : '#e5d8c0'};font-size:13px;">${r.icon} ${r.name}（${hrs} 小時）</div>
+        <div style="font-size:10.5px;color:#9cf0c4;margin-top:2px;">推薦：${r.recLabel}｜金幣 ${r.goldRange[0]}～${r.goldRange[1]}</div>
+        <div style="font-size:10.5px;color:#cbbba0;margin-top:2px;">${r.desc}</div>
+      </button>`;
+  }).join('');
+
+  const compBtns = idleComps.length ? idleComps.map(c => {
+    const picked = _expDraftCompIds.includes(c.id);
+    const matched = realm.recElems.includes(c.element);
+    const e = (typeof elemById === 'function') ? elemById(c.element) : { icon: '', name: '' };
+    return `
+      <button type="button" class="btn ${picked ? 'btn-green' : ''}" onclick="toggleExpComp('${c.id}')" style="text-align:left;padding:6px 8px;font-size:11.5px;justify-content:flex-start;gap:4px;">
+        <strong>${picked ? '✓ ' : ''}${c.name}</strong>
+        <span class="badge" style="font-size:9.5px;">${c.rarity}</span>
+        <span style="font-size:10.5px;color:${matched ? '#7ef2c8' : '#d6c8ad'};">${e.icon}${matched ? ' 推薦' : ''}</span>
+      </button>`;
+  }).join('') : `<div style="font-size:12px;color:#b9a98d;padding:10px;text-align:center;">目前沒有閒置隨從（出戰中的 2 隻與已派出的隨從無法重複派遣）。</div>`;
+
+  showTownModal(`
+    ${renderNpcHeader(guildNpc)}
+    <div class="npc-sub-bar">
+      <button type="button" class="dg-btn" onclick="openExpeditionModal()">← 返回隊伍</button>
+      <span class="npc-sub-title">第 ${_expDraftTeamId} 隊 — 選擇領域與隨從</span>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr;gap:6px;margin-bottom:8px;">${realmBtns}</div>
+    <div class="card-item" style="padding:8px;margin-bottom:8px;font-size:11.5px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;">
+      <span>已選隨從：<strong style="color:#ffe066;">${_expDraftCompIds.length} / ${EXPEDITION_MAX_PER_TEAM}</strong></span>
+      <span>數量加成：<strong style="color:#7ef2c8;">×${bonus.qtyMult.toFixed(2)}</strong>｜掉落加成：<strong style="color:#ffe08a;">+${Math.round(bonus.rateBonus * 100)}%</strong>（推薦屬性 ${bonus.matchCount} 隻）</span>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;max-height:150px;overflow-y:auto;margin-bottom:10px;">${compBtns}</div>
+    <button type="button" class="btn btn-primary" style="width:100%;padding:11px;font-size:15px;" ${_expDraftCompIds.length ? '' : 'disabled'} onclick="launchExpedition()">🚀 派遣出發（${(realm.durationSec / 3600).toFixed(realm.durationSec % 3600 === 0 ? 0 : 1)} 小時）</button>
+  `, 'guild');
+}
+
+function toggleExpComp(cid) {
+  const idx = _expDraftCompIds.indexOf(cid);
+  if (idx >= 0) {
+    _expDraftCompIds.splice(idx, 1);
+  } else {
+    if (_expDraftCompIds.length >= EXPEDITION_MAX_PER_TEAM) {
+      if (typeof AudioSys !== 'undefined' && AudioSys.sfxWrong) AudioSys.sfxWrong();
+      return showToast(`最多只能派遣 ${EXPEDITION_MAX_PER_TEAM} 隻隨從！`);
+    }
+    _expDraftCompIds.push(cid);
+  }
+  if (typeof AudioSys !== 'undefined' && AudioSys.sfxClick) AudioSys.sfxClick();
+  _renderExpeditionDispatch();
+}
+
+function launchExpedition() {
+  const ex = ensureExpeditionState();
+  const team = ex.teams.find(t => t.id === _expDraftTeamId);
+  const realm = EXPEDITION_REALM_BY_ID[_expDraftRealmId];
+  if (!team || !realm || !_expDraftCompIds.length) return;
+  const now = Date.now();
+  team.realmId = realm.id;
+  team.compIds = _expDraftCompIds.slice(0, EXPEDITION_MAX_PER_TEAM);
+  team.startAt = now;
+  team.endAt = now + realm.durationSec * 1000;
+  _expDraftCompIds = [];
+  if (typeof AudioSys !== 'undefined' && AudioSys.sfxChest) AudioSys.sfxChest();
+  if (typeof persist === 'function') persist();
+  if (typeof showToast === 'function') showToast(`🧭 第 ${team.id} 隊已出發前往「${realm.name}」！`);
+  openExpeditionModal();
+}
+
+function claimExpedition(teamId) {
+  const ex = ensureExpeditionState();
+  const team = ex.teams.find(t => t.id === teamId);
+  if (!team || !team.realmId || Date.now() < team.endAt) return;
+  const realm = EXPEDITION_REALM_BY_ID[team.realmId] || EXPEDITION_REALMS[0];
+  const bonus = calcExpeditionBonus(realm, team.compIds);
+  const hs = (typeof ensureHomesteadState === 'function') ? ensureHomesteadState() : null;
+  const lootLines = [];
+
+  // 1. 金幣
+  const rawGold = realm.goldRange[0] + Math.random() * (realm.goldRange[1] - realm.goldRange[0]);
+  const goldGain = Math.max(10, Math.round(rawGold * bonus.qtyMult));
+  G.gold = (G.gold || 0) + goldGain;
+  lootLines.push(`💰 金幣 +${goldGain}`);
+
+  // 2. 家具素材
+  if (hs && hs.collectibles) {
+    realm.collectibles.forEach(entry => {
+      if (Math.random() < Math.min(1, entry.rate + bonus.rateBonus)) {
+        const amt = Math.max(1, Math.round((entry.min + Math.random() * (entry.max - entry.min)) * (0.85 + bonus.qtyMult * 0.25)));
+        hs.collectibles[entry.id] = (hs.collectibles[entry.id] || 0) + amt;
+        const meta = (typeof HOME_COLLECTIBLE_BY_ID !== 'undefined' && HOME_COLLECTIBLE_BY_ID[entry.id]) || { icon: '📦', name: entry.id };
+        lootLines.push(`${meta.icon} ${meta.name} +${amt}`);
+      }
+    });
+  }
+
+  // 3. 廚房食材
+  if (hs && hs.ingredients) {
+    realm.ingredients.forEach(entry => {
+      if (Math.random() < Math.min(1, entry.rate + bonus.rateBonus)) {
+        const amt = Math.max(1, Math.round((entry.min + Math.random() * (entry.max - entry.min)) * (0.85 + bonus.qtyMult * 0.25)));
+        hs.ingredients[entry.id] = (hs.ingredients[entry.id] || 0) + amt;
+        const meta = (typeof INGREDIENT_BY_ID !== 'undefined' && INGREDIENT_BY_ID[entry.id]) || { icon: '🥗', name: entry.id };
+        lootLines.push(`${meta.icon} ${meta.name} +${amt}`);
+      }
+    });
+  }
+
+  // 4. 強化／結晶碎片
+  realm.shards.forEach(entry => {
+    if (Math.random() < Math.min(1, entry.rate + bonus.rateBonus)) {
+      const amt = Math.max(1, Math.round((entry.min + Math.random() * (entry.max - entry.min)) * (0.85 + bonus.qtyMult * 0.25)));
+      if (entry.kind === 'weapon') {
+        G.shards.weapon = (G.shards.weapon || 0) + amt;
+        lootLines.push(`⚔️ 武器碎片 +${amt}`);
+      } else if (entry.kind === 'armor') {
+        G.shards.armor = (G.shards.armor || 0) + amt;
+        lootLines.push(`🛡️ 防具碎片 +${amt}`);
+      } else if (entry.kind === 'rar') {
+        if (!G.shardsByRarity) G.shardsByRarity = {};
+        G.shardsByRarity[entry.id] = (G.shardsByRarity[entry.id] || 0) + amt;
+        const rMeta = (typeof RARITIES !== 'undefined') ? RARITIES.find(r => r.id === entry.id) : null;
+        lootLines.push(`✨ ${rMeta ? rMeta.name : entry.id}碎片 +${amt}`);
+      }
+    }
+  });
+
+  // 5. 隱藏驚喜：裂隙邊境＋已解鎖殺手鍛造時，低機率帶回暗夜魔核 ×1
+  if (realm.id === 'rift_edge' && hasUnlockedCalamityForge() && Math.random() < (0.08 + bonus.rateBonus * 0.15)) {
+    if (!G.items) G.items = {};
+    G.items.killerCore = (G.items.killerCore || 0) + 1;
+    lootLines.push('☠️ 暗夜魔核 +1');
+  }
+
+  team.realmId = null;
+  team.compIds = [];
+  team.startAt = 0;
+  team.endAt = 0;
+  if (typeof AudioSys !== 'undefined' && AudioSys.sfxWin) AudioSys.sfxWin();
+  if (typeof persist === 'function') persist(true);
+  if (typeof updateTopHud === 'function') updateTopHud();
+  showTownModal(`
+    <div class="modal-header">
+      <h2>🎁 遠征隊凱旋歸來！</h2>
+      <button class="close-btn" onclick="openExpeditionModal()">✕</button>
+    </div>
+    <div class="card-item selected" style="padding:12px;margin-bottom:10px;">
+      <div style="font-size:13px;font-weight:700;color:#ffe6a3;margin-bottom:6px;">${realm.icon} ${realm.name} — 獲得戰利品</div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;font-size:12px;">
+        ${lootLines.map(t => `<span class="badge" style="padding:4px 8px;font-size:12px;">${t}</span>`).join('')}
+      </div>
+    </div>
+    <button type="button" class="btn btn-primary" style="width:100%;padding:10px;" onclick="openExpeditionModal()">返回遠征隊</button>
+  `, 'guild');
+}

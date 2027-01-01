@@ -437,6 +437,17 @@ function startBattle(enemyEntity) {
   } else {
     setBattleLog(`⚔️ 遭遇 ${BT.enemy.name}（Lv.${BT.enemy.lv}｜特性：${pat.name}）！`);
   }
+  // 被動技能開戰自動生效（攻擊大師／防禦大師）
+  if (typeof hasEquippedPassive === 'function') {
+    if (hasEquippedPassive('pas_atk_master')) {
+      BT.buffs.atk = Math.max(BT.buffs.atk || 0, 3);
+      setBattleLog('⚔️ 被動【攻擊大師】發動！開戰自動提升攻擊力 3 回合！', 'heal');
+    }
+    if (hasEquippedPassive('pas_def_master')) {
+      BT.buffs.def = Math.max(BT.buffs.def || 0, 3);
+      setBattleLog('🛡️ 被動【防禦大師】發動！開戰自動提升防禦力 3 回合！', 'heal');
+    }
+  }
   // 戰前餐 Buff 開場生效通知與 MP 回復
   const activeMeal = (typeof getActiveMealBuff === 'function') ? getActiveMealBuff() : null;
   if (activeMeal && activeMeal.buff) {
@@ -684,8 +695,11 @@ function applyStatusTo(targetSide, statusType) {
   const fxX = targetSide === 'player' ? 162 : 458;
   const fxY = targetSide === 'player' ? 170 : 148;
 
-  // 戰前餐與料理異常狀態免疫判定
+  // 戰前餐與料理異常狀態免疫判定 ＋ 深淵呼喚（無視殺手怪物異常）
   if (targetSide === 'player') {
+    if (BT.calamity && BT.calamity.active && typeof hasEquippedPassive === 'function' && hasEquippedPassive('sc_abyss_call')) {
+      return '（深淵呼喚免疫異常）';
+    }
     const meal = (typeof getActiveMealBuff === 'function') ? getActiveMealBuff() : null;
     const mb = meal && meal.buff ? meal.buff : null;
     const mealImm = mb && (
@@ -862,8 +876,9 @@ function runEnemyAction() {
       }
       return dmgTaken;
     };
-    // 暗夜詛咒（預設第 10 回合；裝備 2 件套【殺手剋星】延後至第 13 回合）— 無視一切防禦與護盾，直接陣亡、禁止復活並強制送回公會
-    if (cal.turnCount >= doomTurn) {
+    // 暗夜詛咒（預設第 10 回合；裝備 2 件套【殺手剋星】延後至第 13 回合；【深淵呼喚】完全無視回合限制）
+    const _abyssNoDoom = (typeof hasEquippedPassive === 'function' && hasEquippedPassive('sc_abyss_call'));
+    if (!_abyssNoDoom && cal.turnCount >= doomTurn) {
       cal.doomTriggered = true;
       BT.busy = true;
       clearTimeout(BT.autoTimer);
@@ -1270,6 +1285,10 @@ function runEnemyAction() {
       finishEnemyTurnEnd();
       return;
     }
+    // 深淵呼喚：一般戰鬥（非殺手怪物）承受傷害 ×1.5（向上進位）
+    if (!(BT.calamity && BT.calamity.active) && typeof hasEquippedPassive === 'function' && hasEquippedPassive('sc_abyss_call')) {
+      totalDmg = Math.ceil(totalDmg * 1.5);
+    }
     let armNote = '';
     if (arm.defBuff === 'gutsWard' && !BT.gutsUsed && totalDmg >= G.hp && G.hp > 0) {
       BT.gutsUsed = true;
@@ -1278,6 +1297,11 @@ function runEnemyAction() {
       totalDmg = Math.max(0, G.hp - 1);
       addFloatText(`🛡️不屈1HP! 反彈-${gRefl}`, 142, 148, '#ffd859');
       armNote += `（不屈暗甲保 1HP 並反彈 ${gRefl}）`;
+    } else if (!BT.ironWillUsed && typeof hasEquippedPassive === 'function' && hasEquippedPassive('sc_iron_will') && totalDmg >= G.hp && G.hp > 0) {
+      BT.ironWillUsed = true;
+      totalDmg = Math.max(0, G.hp - 1);
+      addFloatText('堅毅之心 1HP!', 142, 148, '#ffe066');
+      armNote += '（堅毅之心保 1HP）';
     }
     G.hp = Math.max(0, G.hp - totalDmg);
     BT.totalDmgTaken = (BT.totalDmgTaken || 0) + totalDmg;
@@ -1339,6 +1363,38 @@ function finishEnemyTurnEnd(forceEnd = false) {
       G.hp = Math.min(maxHpForLv(G.level), G.hp + fHeal);
       addFloatText(`+${fHeal} HP`, 162, 162, '#a8ffbc');
       setBattleLog(`🍞 料理再生效果發動，恢復 ${fHeal} HP！`, 'heal');
+    }
+    if (typeof hasEquippedPassive === 'function') {
+      if (hasEquippedPassive('pas_regen_hp')) {
+        const pHeal = Math.max(1, Math.round(maxHpForLv(G.level) * 0.05));
+        G.hp = Math.min(maxHpForLv(G.level), G.hp + pHeal);
+        addFloatText(`+${pHeal} HP`, 148, 152, '#7ef2c8');
+        setBattleLog(`💚 被動【再生力】回復 ${pHeal} HP（5%）！`, 'heal');
+      }
+      if (hasEquippedPassive('pas_regen_mp')) {
+        const pMp = Math.max(1, Math.ceil(maxMpForLv(G.level) * 0.05));
+        G.mp = Math.min(maxMpForLv(G.level), G.mp + pMp);
+        addFloatText(`+${pMp} MP`, 176, 152, '#7cc0ff');
+        setBattleLog(`💙 被動【魔導再生】回復 ${pMp} MP（5%）！`, 'heal');
+      }
+      if (hasEquippedPassive('sc_mini_regen')) {
+        const mHp = Math.max(1, Math.ceil(maxHpForLv(G.level) * 0.03));
+        G.hp = Math.min(maxHpForLv(G.level), G.hp + mHp);
+        addFloatText(`+${mHp} HP`, 154, 140, '#7ef2c8');
+        setBattleLog(`💚 技能卡【小再生】回復 ${mHp} HP（3%）！`, 'heal');
+      }
+      if (hasEquippedPassive('sc_mini_mp_regen')) {
+        const mMp = Math.max(1, Math.ceil(maxMpForLv(G.level) * 0.03));
+        G.mp = Math.min(maxMpForLv(G.level), G.mp + mMp);
+        addFloatText(`+${mMp} MP`, 172, 140, '#7cc0ff');
+        setBattleLog(`💙 技能卡【小魔導再生】回復 ${mMp} MP（3%）！`, 'heal');
+      }
+      if (hasEquippedPassive('sc_abyss_gaze') && G.hp > 0) {
+        const aLoss = Math.max(1, Math.ceil(maxHpForLv(G.level) * 0.30));
+        G.hp = Math.max(1, G.hp - aLoss);
+        addFloatText(`深淵 -${aLoss}`, 152, 130, '#e879f9');
+        setBattleLog(`👁️ 技能卡【深淵凝視】反噬，損失 ${aLoss} HP（30%）！`, 'enemy');
+      }
     }
     if (BT.buffs.foodMpRegen > 0) {
       const mRec = Math.max(1, Math.round(maxMpForLv(G.level) * 0.06));
@@ -1655,13 +1711,14 @@ function renderBattleUI() {
       renderBattleUI();
     };
     leftGrp.appendChild(backBtn);
-    const titleSpan = document.createElement('span');
-    titleSpan.style.fontSize = '12px'; titleSpan.style.color = 'var(--accent)'; titleSpan.style.fontWeight = '700';
-    titleSpan.textContent = BT.menuView === 'skills' ? `✨ ${getClass().name} 全部可用技能`
-      : BT.menuView === 'items_heal' ? '💚 回復／強化／料理道具'
-      : BT.menuView === 'items_atk' ? '💥 攻擊類道具（口袋魔法）'
-      : '🧪 戰鬥道具 — 請選擇分類';
-    leftGrp.appendChild(titleSpan);
+    if (BT.menuView !== 'skills') {
+      const titleSpan = document.createElement('span');
+      titleSpan.style.fontSize = '12px'; titleSpan.style.color = 'var(--accent)'; titleSpan.style.fontWeight = '700';
+      titleSpan.textContent = BT.menuView === 'items_heal' ? '💚 回復／強化／料理道具'
+        : BT.menuView === 'items_atk' ? '💥 攻擊類道具（口袋魔法）'
+        : '🧪 戰鬥道具 — 請選擇分類';
+      leftGrp.appendChild(titleSpan);
+    }
   } else {
     const hint = document.createElement('span');
     hint.style.fontSize = '12px'; hint.style.color = 'var(--muted)'; hint.style.fontWeight = '700';
@@ -1826,13 +1883,21 @@ function renderBattleUI() {
     return;
   }
 
-  // VIEW 3: All Skills At Once (Clear Category Badges + Power/Effect + Cost!)
+  // VIEW 3: Equipped Active Skills Only (Max 8 slots including passives; normal attack always free!)
   const catNames = { melee:'近戰', magic:'魔法', tech:'科技', support:'輔助', heal:'回復' };
   const catCols  = { melee:'#ff8f99', magic:'#8ac6ff', tech:'#5ce6ff', support:'#ffe066', heal:'#68f2b8' };
-  const allowed = getClass().skills.filter(id => id !== 'normal');
-  const list = allowed.map(id => SKILLS[id]).filter(sk => sk && G.level >= (sk.reqLv || 1));
+  const equippedIds = (typeof getEquippedSkillsForPlayer === 'function')
+    ? getEquippedSkillsForPlayer()
+    : getClass().skills.filter(id => id !== 'normal');
+  const list = equippedIds.map(id => SKILLS[id]).filter(sk => sk && !sk.passive && sk.id !== 'normal');
+  if (!list.length) {
+    const emptyMsg = document.createElement('div');
+    emptyMsg.style.cssText = 'grid-column:1/-1;font-size:12px;color:#cbbba0;text-align:center;padding:8px;';
+    emptyMsg.textContent = '目前未裝備任何主動技能（可於背包「技能調整」設定）。';
+    grid.appendChild(emptyMsg);
+  }
   list.forEach(sk => {
-    const locked = G.level < sk.reqLv;
+    const locked = false;
     const realCost = getSkillCost(sk);
     const noRes = (sk.costType === 'hp' && G.hp <= realCost) || (sk.costType === 'mp' && G.mp < realCost);
     const btn = document.createElement('button');
@@ -1866,30 +1931,31 @@ function useBattleItem(itemId) {
   if (!BT || BT.busy) return;
   BT.busy = true;
   const mhp = maxHpForLv(G.level), mmp = maxMpForLv(G.level);
+  const _healMasterMul = (typeof hasEquippedPassive === 'function' && hasEquippedPassive('pas_heal_master')) ? 1.5 : 1.0;
   if (itemId === 'hpPot' && G.items.hpPot > 0) {
     G.items.hpPot--;
-    const heal = Math.round(mhp * 0.4);
+    const heal = Math.round(mhp * 0.4 * _healMasterMul);
     G.hp = Math.min(mhp, G.hp + heal);
     BT.fx.push({ type:'aura', x:162, y:218, color:'#68f2b8', tick:0, max:24 });
     AudioSys.sfxHeal(); addFloatText(`+${heal} HP`, 162, 178, '#68f2b8');
-    setBattleLog(`❤️ 使用了回復藥水，恢復 ${heal} HP！`);
+    setBattleLog(`❤️ 使用了回復藥水，恢復 ${heal} HP！${_healMasterMul > 1 ? '（回復大師×1.5）' : ''}`);
   } else if (itemId === 'mpPot' && G.items.mpPot > 0) {
     G.items.mpPot--;
-    const rec = Math.round(mmp * 0.4);
+    const rec = Math.round(mmp * 0.4 * _healMasterMul);
     G.mp = Math.min(mmp, G.mp + rec);
     BT.fx.push({ type:'aura', x:162, y:218, color:'#78c5ff', tick:0, max:24 });
     AudioSys.sfxHeal(); addFloatText(`+${rec} MP`, 162, 178, '#78c5ff');
-    setBattleLog(`💙 使用了魔力藥水，恢復 ${rec} MP！`);
+    setBattleLog(`💙 使用了魔力藥水，恢復 ${rec} MP！${_healMasterMul > 1 ? '（回復大師×1.5）' : ''}`);
   } else if (itemId === 'hiHpPot' && G.items.hiHpPot > 0) {
     G.items.hiHpPot--;
-    const heal = Math.round(mhp * 0.8);
+    const heal = Math.round(mhp * 0.8 * _healMasterMul);
     G.hp = Math.min(mhp, G.hp + heal);
     BT.fx.push({ type:'aura', x:162, y:218, color:'#ff85a2', tick:0, max:26 });
     AudioSys.sfxHeal(); addFloatText(`+${heal} HP!`, 162, 178, '#ff85a2');
-    setBattleLog(`💖 使用了高級回復藥水，大幅恢復 ${heal} HP！`);
+    setBattleLog(`💖 使用了高級回復藥水，大幅恢復 ${heal} HP！${_healMasterMul > 1 ? '（回復大師×1.5）' : ''}`);
   } else if (itemId === 'hiMpPot' && G.items.hiMpPot > 0) {
     G.items.hiMpPot--;
-    const rec = Math.round(mmp * 0.8);
+    const rec = Math.round(mmp * 0.8 * _healMasterMul);
     G.mp = Math.min(mmp, G.mp + rec);
     BT.fx.push({ type:'aura', x:162, y:218, color:'#5ce6ff', tick:0, max:26 });
     AudioSys.sfxHeal(); addFloatText(`+${rec} MP!`, 162, 178, '#5ce6ff');
@@ -2105,15 +2171,17 @@ function executePlayerSkill(sk) {
       seraphNote = '｜✨聖光護佑(減傷20%)';
     }
     if (sk.restoreMp) {
-      const rec = Math.round(maxMpForLv(G.level) * sk.restoreMp);
+      const _hmMul = (typeof hasEquippedPassive === 'function' && hasEquippedPassive('pas_heal_master')) ? 1.5 : 1.0;
+      const rec = Math.round(maxMpForLv(G.level) * sk.restoreMp * _hmMul);
       G.mp = Math.min(maxMpForLv(G.level), G.mp + rec);
       addFloatText(`+${rec} MP`, 162, 178, '#78c5ff');
-      setBattleLog(`✨ 施展「${sk.name}」，回復 ${rec} MP！${calCalm}${seraphNote}`);
+      setBattleLog(`✨ 施展「${sk.name}」，回復 ${rec} MP！${_hmMul > 1 ? '（回復大師×1.5）' : ''}${calCalm}${seraphNote}`);
     } else {
-      const heal = Math.round(maxHpForLv(G.level) * sk.healPct);
+      const _hmMul = (typeof hasEquippedPassive === 'function' && hasEquippedPassive('pas_heal_master')) ? 1.5 : 1.0;
+      const heal = Math.round(maxHpForLv(G.level) * sk.healPct * _hmMul);
       G.hp = Math.min(maxHpForLv(G.level), G.hp + heal);
       addFloatText(`+${heal} HP`, 162, 178, '#68f2b8');
-      setBattleLog(`💚 施展「${sk.name}」，回復 ${heal} HP！${calCalm}${seraphNote}`);
+      setBattleLog(`💚 施展「${sk.name}」，回復 ${heal} HP！${_hmMul > 1 ? '（回復大師×1.5）' : ''}${calCalm}${seraphNote}`);
     }
   } else {
     // 收集目標：若為範圍技能 (sk.aoe) 則打全部存活敵人，否則只打當前指定目標
@@ -2167,11 +2235,15 @@ function executePlayerSkill(sk) {
         : (charAtk + wep.atk + (sk.power || 0)) * 1
       ) * baseAtkBuff;
 
-      // 屬性剋制判定（魔法非無屬性，與帶有 fixedElem 的砲師技能皆會觸發）
+      // 屬性剋制判定（魔法非無屬性，與帶有 fixedElem 的砲師技能皆會觸發；中子系列無視抗性）
       let elemTag = '';
       if ((sk.cat === 'magic' && !sk.noElem) || sk.fixedElem) {
         if (useElem === tgt.weak) { raw *= 1.2 * mealWeakMul; elemTag = '弱點'; }
-        else if (useElem === tgt.resist) { raw *= 0.8; elemTag = '抗性'; }
+        else if (!sk.ignoreResist && useElem === tgt.resist) { raw *= 0.8; elemTag = '抗性'; }
+      }
+      // 技能卡：五種屬性強化（×1.5，向上進位）
+      if (typeof hasEquippedPassive === 'function' && useElem && hasEquippedPassive(`sc_elem_${useElem}`)) {
+        raw = Math.ceil(raw * 1.5);
       }
       if (sk.debuffDef) tgt.defDebuff = 3;
 
@@ -2223,9 +2295,28 @@ function executePlayerSkill(sk) {
         if (sc > 0) dmg *= (1 + sc * 0.15);
       }
 
+      const _luckyCardBonus = (typeof hasEquippedPassive === 'function' && hasEquippedPassive('sc_lucky')) ? 0.15 : 0;
       const forcedCrit = (BT.buffs.foodGuaranteeCrit > 0) || voidBurst;
-      const isCrit = forcedCrit || (Math.random() < critRate);
-      if (isCrit) { dmg *= 1.5; anyCrit = true; if (BT.buffs.foodGuaranteeCrit > 0) BT.buffs.foodGuaranteeCrit = 0; }
+      const isCrit = forcedCrit || (Math.random() < Math.min(1, critRate + _luckyCardBonus));
+      const _critMulCard = (typeof hasEquippedPassive === 'function' && hasEquippedPassive('sc_overload')) ? 2.0 : 1.5;
+      if (isCrit) { dmg = Math.ceil(dmg * _critMulCard); anyCrit = true; if (BT.buffs.foodGuaranteeCrit > 0) BT.buffs.foodGuaranteeCrit = 0; }
+      // 技能卡：深淵凝視（所有技能傷害 ×2，向上進位）
+      if (sk.id !== 'normal' && typeof hasEquippedPassive === 'function' && hasEquippedPassive('sc_abyss_gaze')) {
+        dmg = Math.ceil(dmg * 2);
+      }
+      // 技能卡：靈魂汲取（僅限近戰職業，回復造成傷害 10% HP）
+      if (dmg > 0 && typeof hasEquippedPassive === 'function' && hasEquippedPassive('sc_soul_siphon') && canClassUseSkillCard(G.classId, 'sc_soul_siphon')) {
+        const sHeal = Math.max(1, Math.ceil(dmg * 0.10));
+        G.hp = Math.min(maxHpForLv(G.level), G.hp + sHeal);
+        addFloatText(`+${sHeal} HP`, 162, 168, '#ff9aa2');
+      }
+      // 技能卡：時光迴響（僅限遠程職業，主動攻擊技能 20% 機率額外追擊 50% 威力）
+      if (sk.id !== 'normal' && dmg > 0 && tgt.hp - dmg > 0 && typeof hasEquippedPassive === 'function' && hasEquippedPassive('sc_chronos_echo') && canClassUseSkillCard(G.classId, 'sc_chronos_echo') && Math.random() < 0.20) {
+        const echoDmg = Math.max(1, Math.ceil(dmg * 0.50));
+        dmg += echoDmg;
+        addFloatText(`時光迴響 +${echoDmg}!`, 440, 128, '#82d0f5');
+        setBattleLog(`⏳ 【時光迴響】發動！額外追擊 ${echoDmg} 傷害！`, 'heal');
+      }
 
       // 災厄種位格威壓與專屬護盾機制
       let calTag = '';
@@ -2471,7 +2562,11 @@ function runCompanionAndEnemyTurn() {
         ? isAttackTypeCompanion(c)
         : ['近戰', '爆發', '遠程', '均衡', '科技', '傳說'].includes(c.role);
       const ratio = isAtk ? (isUrComp ? 0.65 : 0.5) : (isUrComp ? 0.30 : 0.2);
-      let cDmg = Math.max(1, Math.round(basePlayerAtk * ratio * (BT.buffs.rally > 0 ? 1.35 : 1)));
+      let cDmg = Math.max(1, Math.ceil(basePlayerAtk * ratio * (BT.buffs.rally > 0 ? 1.35 : 1)));
+      if (typeof hasEquippedPassive === 'function') {
+        if (c.element && hasEquippedPassive(`sc_elem_${c.element}`)) cDmg = Math.ceil(cDmg * 1.5);
+        if (hasEquippedPassive('sc_abyss_gaze')) cDmg = Math.ceil(cDmg * 2);
+      }
       let tag = '';
       if (c.role === '科技') { cDmg = Math.round(cDmg * (isUrComp ? 1.25 : 1.2)); tag = '（穿甲）'; }
       else if ((c.role === '爆發' || c.role === '近戰' || c.role === '傳說') && Math.random() < (isUrComp ? 0.35 : 0.25)) {
@@ -2607,8 +2702,10 @@ function handleBattleWin() {
   const mealExpMul = (_winMeal && _winMeal.buff && _winMeal.buff.expPct) ? (1 + _winMeal.buff.expPct / 100) : 1;
   const mealGoldMul = (_winMeal && _winMeal.buff && _winMeal.buff.goldPct) ? (1 + _winMeal.buff.goldPct / 100) : 1;
   const _relicSetMul = (typeof hasGearSet === 'function' && hasGearSet('relicHunter')) ? 1.15 : 1.0;
-  const expGain = Math.round((5 + BT.enemy.lv * 3.6 + BT.enemy.lv * BT.enemy.lv * 0.24) * (isBig ? 3.2 : isMid ? 2.0 : 1.0) * tierExpMul * eliteExpMul * mealExpMul * _relicSetMul * (1 + getAccBonus('expBonus') / 100)) * enemyCount;
-  const goldGain = Math.round((15 + BT.enemy.lv * 5) * (isBig ? 3.5 : isCalWin ? 3.5 : isMid ? 2 : 1.2) * mealGoldMul * _relicSetMul * (1 + getAccBonus('goldBonus') / 100)) * enemyCount;
+  const _scExpMul = (typeof hasEquippedPassive === 'function' && hasEquippedPassive('sc_wisdom')) ? 1.25 : 1.0;
+  const _scGoldMul = (typeof hasEquippedPassive === 'function' && hasEquippedPassive('sc_scatter_gold')) ? 1.30 : 1.0;
+  const expGain = Math.ceil((5 + BT.enemy.lv * 3.6 + BT.enemy.lv * BT.enemy.lv * 0.24) * (isBig ? 3.2 : isMid ? 2.0 : 1.0) * tierExpMul * eliteExpMul * mealExpMul * _relicSetMul * _scExpMul * (1 + getAccBonus('expBonus') / 100)) * enemyCount;
+  const goldGain = Math.ceil((15 + BT.enemy.lv * 5) * (isBig ? 3.5 : isCalWin ? 3.5 : isMid ? 2 : 1.2) * mealGoldMul * _relicSetMul * _scGoldMul * (1 + getAccBonus('goldBonus') / 100)) * enemyCount;
   // 消耗 1 場戰前餐場數
   if (_winMeal && G.homestead && G.homestead.activeMeal) {
     G.homestead.activeMeal.battlesLeft--;
@@ -2637,7 +2734,9 @@ function handleBattleWin() {
       if (guaranteed) hsDrops.push(guaranteed);
     }
     const _cbMeal = (typeof getActiveMealBuff === 'function') ? getActiveMealBuff() : null;
-    if (_cbMeal && _cbMeal.buff && _cbMeal.buff.collectibleBonusPct && Math.random() < (_cbMeal.buff.collectibleBonusPct / 100)) {
+    const _tsBonus = (typeof hasEquippedPassive === 'function' && hasEquippedPassive('sc_treasure_sense')) ? 0.20 : 0;
+    const _extraDropChance = (((_cbMeal && _cbMeal.buff && _cbMeal.buff.collectibleBonusPct) ? (_cbMeal.buff.collectibleBonusPct / 100) : 0) + _tsBonus);
+    if (_extraDropChance > 0 && Math.random() < _extraDropChance) {
       const extra = rollDungeonHomesteadDrop('normalMob');
       if (extra && extra.length) hsDrops = hsDrops.concat(extra);
     }
@@ -2659,10 +2758,14 @@ function handleBattleWin() {
   if (killerCoreGain > 0) {
     hsChips.unshift({ icon: '☠️', text: `暗夜魔核 +${killerCoreGain}`, border: '#e879f9' });
   }
-  // 混合成長制加速：戰鬥勝利推動莊園作物與牧場產出
+  // 混合成長制加速：戰鬥勝利推動莊園作物與牧場產出＋隨從遠征隊加速
   if (typeof advanceHomesteadGrowth === 'function') {
     const accel = isBig ? 450 : (isMid || (BT.entity && BT.entity.isElite)) ? 210 : 90;
     advanceHomesteadGrowth(accel, false);
+  }
+  if (typeof advanceExpeditionGrowth === 'function') {
+    const expAccelSec = (isBig || isMid) ? 600 : 300;
+    advanceExpeditionGrowth(expAccelSec);
   }
   const levelUpInfo = gainExp(expGain);
   if (typeof hasGearSet === 'function' && hasGearSet('forestTraveler')) {
@@ -2726,7 +2829,8 @@ function handleBattleWin() {
     expGain,
     goldGain,
     lootChips: extraLootChips,
-    levelUpInfo
+    levelUpInfo,
+    wasMidBoss: isMid
   });
 }
 
@@ -2751,10 +2855,31 @@ function showBattleWinModal(summary) {
     : '';
   const confirmLabel = summary.levelUpInfo ? '確認並檢視升級 ▸' : '確認並返回地圖';
 
+  const triggerPostBattleStoryAndGuides = (lvInfo) => {
+    setTimeout(() => {
+      if (MODE !== 'dungeon') return;
+      const runGuides = () => {
+        if (lvInfo && lvInfo.unlockedClass && typeof maybeTriggerContextualGuide === 'function') {
+          if (maybeTriggerContextualGuide('lv30JobChange', () => {
+            if (lvInfo.overflowSkills && lvInfo.overflowSkills.length) maybeTriggerContextualGuide('skillSlotFull');
+          })) return;
+        }
+        if (lvInfo && lvInfo.overflowSkills && lvInfo.overflowSkills.length && typeof maybeTriggerContextualGuide === 'function') {
+          maybeTriggerContextualGuide('skillSlotFull');
+        }
+      };
+      if (summary.wasMidBoss && DG && DG.dungeon && typeof maybeTriggerDungeonMidBossStory === 'function') {
+        if (maybeTriggerDungeonMidBossStory(DG.dungeon.id, runGuides)) return;
+      }
+      runGuides();
+    }, 260);
+  };
+
   const onConfirm = () => {
     closeModal();
     if (summary.levelUpInfo && BT) {
       const info = summary.levelUpInfo;
+      info._wasMidBoss = !!summary.wasMidBoss;
       BT.levelUpActive = true;
       BT.levelUpInfo = info;
       BT.fx = BT.fx || [];
@@ -2768,6 +2893,7 @@ function showBattleWinModal(summary) {
     if (BT) {
       BT = null;
       setMode('dungeon');
+      triggerPostBattleStoryAndGuides(null);
     }
   };
 
@@ -2815,11 +2941,29 @@ function showBattleLevelUpModal(info) {
     if (BT) {
       BT = null;
       setMode('dungeon');
+      setTimeout(() => {
+        if (MODE !== 'dungeon') return;
+        const runGuides = () => {
+          if (info && info.unlockedClass && typeof maybeTriggerContextualGuide === 'function') {
+            if (maybeTriggerContextualGuide('lv30JobChange', () => {
+              if (info.overflowSkills && info.overflowSkills.length) maybeTriggerContextualGuide('skillSlotFull');
+            })) return;
+          }
+          if (info && info.overflowSkills && info.overflowSkills.length && typeof maybeTriggerContextualGuide === 'function') {
+            maybeTriggerContextualGuide('skillSlotFull');
+          }
+        };
+        if (info && info._wasMidBoss && DG && DG.dungeon && typeof maybeTriggerDungeonMidBossStory === 'function') {
+          if (maybeTriggerDungeonMidBossStory(DG.dungeon.id, runGuides)) return;
+        }
+        runGuides();
+      }, 260);
     }
   };
   const skillHtml = info.unlockedSkills && info.unlockedSkills.length
     ? `<div style="margin-top:8px;padding:8px 10px;border-radius:8px;background:rgba(86,194,165,0.14);border:1px solid rgba(86,194,165,0.45);font-size:12px;color:#a7f3d0;">
         ✨ <strong>領悟新技能：</strong>${info.unlockedSkills.map(s => `${s.name}（${s.effect}）`).join('、')}
+        ${(info.overflowSkills && info.overflowSkills.length) ? `<div style="margin-top:5px;color:#ffe08a;font-size:11.5px;">⚠️ 技能欄已滿（8/8），<strong>${info.overflowSkills.map(s => s.name).join('、')}</strong> 已存入技能庫！隨時可至背包「技能調整」替換舊技能。</div>` : ''}
        </div>`
     : '';
   const classHtml = info.unlockedClass

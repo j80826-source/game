@@ -90,12 +90,19 @@ function updateFairyGuidance() {
     else if (nextInfo) tip.textContent = `🧭 目標：出城往「${nextInfo.dirShort}」探索 #${nextInfo.dgId} ${nextInfo.name}！`;
     else tip.textContent = '🧚‍♀️ 點我可以隨時複習世界觀與戰鬥教學喔♪';
   } else if (MODE === 'world') {
+    const activeQ = (G.quests && G.quests.active) || {};
+    const claimableMain = [1,2,3,4,5,6,7,8].find(i => activeQ[`mq_explore_${i}`] >= 1);
     const nextInfo = (typeof getNextTargetDungeonInfo === 'function') ? getNextTargetDungeonInfo() : null;
+    const clearedList = Array.isArray(G.clearedDungeons) ? G.clearedDungeons : [];
+    const savedValid = (G.savedDungeonRun && !G.savedDungeonRun.bossDefeated && !clearedList.includes(Number(G.savedDungeonRun.dungeonId)))
+      ? DUNGEONS.find(x => x.id === G.savedDungeonRun.dungeonId) : null;
     if (G.level >= 30 && !G.hasJobChanged) tip.textContent = '🎉 達 30 等了！打開右上選單→角色轉職！';
     else if (G.stamina <= 0) tip.textContent = '⚡ 體力歸零囉！點「答題補體力」繼續冒險！';
-    else if (G.savedDungeonRun) { const sd = DUNGEONS.find(x => x.id === G.savedDungeonRun.dungeonId); tip.textContent = sd ? `💾 探索存檔：#${sd.id} ${sd.name} 第 ${G.savedDungeonRun.floor} 層可接續！` : '✨ 點擊紅點開始冒險！'; }
+    else if (claimableMain) tip.textContent = '🎁 主線任務完成了！快回城鎮「冒險者公會」找艾莉領獎！';
+    else if (nextInfo && nextInfo.questState === 'unaccepted') tip.textContent = `📜 尚未接取主線！快回城鎮公會接取【#${nextInfo.dgId} ${nextInfo.name}】！`;
     else if (nextInfo) tip.textContent = `🧭 主線目標：出城鎮往「${nextInfo.dirShort}」前往 #${nextInfo.dgId} ${nextInfo.name}！`;
-    else tip.textContent = `🗺️ 已通關 ${G.clearedDungeons.length}/8 關！有問題隨時點我解惑♪`;
+    else if (savedValid) tip.textContent = `💾 探索存檔：#${savedValid.id} ${savedValid.name} 第 ${G.savedDungeonRun.floor} 層可接續！`;
+    else tip.textContent = `🗺️ 已通關 ${clearedList.length}/8 關！有問題隨時點我解惑♪`;
   } else if (MODE === 'dungeon' && DG) {
     if (DG.floor === DG.dungeon.floors) tip.textContent = '👑 大 Boss 就在前方！擊敗後開啟稀有武器箱！';
     else if (DG.floor === 4) tip.textContent = '⚔️ 本層有中 Boss 守著岩石樓梯，準備好再前進！';
@@ -106,60 +113,96 @@ function updateFairyGuidance() {
 
 function openFairyHelpModal(topic = 'world') {
   const nextInfo = (typeof getNextTargetDungeonInfo === 'function') ? getNextTargetDungeonInfo() : null;
-  const nextDirBox = nextInfo
-    ? `<div style="margin-top:8px;padding:7px 9px;background:rgba(245,190,72,0.13);border:1px solid #e5b24c;border-radius:7px;font-size:12px;">
-        🧭 <strong>目前主線指引：</strong>【#${nextInfo.dgId} ${nextInfo.name}】（出城鎮後往<strong>「${nextInfo.dirShort}」</strong>・${nextInfo.region}）<br>
-        <span style="font-size:11px;color:#e6d7bd;">${nextInfo.routeText}</span>
+  const activeQ = (G && G.quests && G.quests.active) || {};
+  const claimableMain = [1,2,3,4,5,6,7,8].find(i => activeQ[`mq_explore_${i}`] >= 1);
+  const handMode = (typeof getHandMode === 'function') ? getHandMode() : 'right';
+  const joySideText = handMode === 'left' ? '左側虛擬搖桿' : '右側虛擬搖桿';
+
+  const statusBanner = claimableMain
+    ? `<div style="margin-bottom:10px;padding:8px 10px;background:rgba(88,214,141,0.14);border:1.5px solid #58d68d;font-size:12px;line-height:1.55;">
+        🎁 <strong style="color:#a7f3d0;">主線任務已完成！</strong>請返回城鎮左下方的「冒險者公會」找艾莉回報並領取豐厚獎賞。
        </div>`
-    : `<div style="margin-top:8px;padding:7px 9px;background:rgba(88,214,141,0.13);border:1px solid #58d68d;border-radius:7px;font-size:12px;">🏆 已完成全部 8 座地下城的主線調查！</div>`;
+    : nextInfo
+      ? `<div style="margin-bottom:10px;padding:8px 10px;background:rgba(245,190,72,0.13);border:1.5px solid #e5b24c;font-size:12px;line-height:1.55;">
+          🧭 <strong style="color:#ffe6a3;">目前主線目標：</strong>【#${nextInfo.dgId} ${nextInfo.name}】（出城鎮後往<strong>「${nextInfo.dirShort}」</strong>・${nextInfo.region}）<br>
+          <span style="font-size:11.5px;color:#e6d7bd;">${nextInfo.questState === 'unaccepted' ? '尚未接取對應主線委託，建議先去城鎮公會找艾莉承接再出發喔！' : nextInfo.routeText}</span>
+         </div>`
+      : `<div style="margin-bottom:10px;padding:8px 10px;background:rgba(88,214,141,0.13);border:1.5px solid #58d68d;font-size:12px;">🏆 八大地下城的主線調查已全數完成！現在可自由巡檢各地城、經營莊園與派遣隨從遠征。</div>`;
 
   const topics = [
     {
       id: 'world',
-      label: '🌍 世界觀與公會指引',
+      label: '🌍 世界與目標',
       body:
         '<strong>【蒸氣與綠意之都・艾瑟利亞】</strong><br>' +
-        '・這座世界仰賴地脈蒸氣與黃銅齒輪機關運轉。然而近期各地氣候出現異常劇變，野外魔物大量湧現，各座地下城最深處更出現了舊地圖上不存在的「第 8 層」房間。<br>' +
-        '・請先前往城鎮左下方的<strong>「📜 冒險者公會」</strong>找<strong>接待員・艾莉</strong>接取八章主線任務<strong>【探索地下城】</strong>（可獲豐厚經驗與賞金），準備出發時也可向公會詢問下一個目標地下城在出城後的哪個方位！' +
-        nextDirBox +
-        '<div style="margin-top:8px;"><button type="button" class="dg-btn" id="btnReplayFairyIntro" style="background:#263c52;border-color:#6cd4fa;color:#e8fbff;">🧚‍♀️ 重播露娜的新手世界觀導覽對話</button></div>'
+        '・這座城鎮仰賴地脈蒸氣與黃銅機關運轉，原本和平繁榮。然而近期各地氣候反常劇變，野外魔物湧現，八座地下城的最深處更憑空多出了舊地圖上不存在的「第 8 層」。<br>' +
+        '・先前往城鎮左下方的<strong>「冒險者公會」</strong>找<strong>接待員・艾莉</strong>接取八章主線委託【探索地下城】，並隨時詢問下一個目標在出城後的方位。<br>' +
+        '・出城前也可善用鎮上設施：向<strong>布隆</strong>鍛造武器防具、向<strong>蜜莉亞</strong>採購藥水與技能卡、在<strong>蘿莎</strong>的黃銅小館享用戰前餐，或去<strong>奇奇</strong>的科學遊樂場挑戰搶答賺金幣！' +
+        '<div style="margin-top:9px;"><button type="button" class="dg-btn" id="btnReplayFairyIntro" style="background:#263c52;border-color:#6cd4fa;color:#e8fbff;">🧚‍♀️ 重播露娜的序章世界觀導覽</button></div>'
     },
-    { id:'explore', label:'🗺️ 探索與寶箱', body:'・使用「左側虛擬搖桿」、「方向鍵/WASD」或「直接點擊地板」移動（點擊新位置可立刻轉向）。<br>・每層支線死胡同藏有寶箱：一般寶箱直接拿僅得少量金幣，<strong>答題升級才能獲得結晶碎片與飾品</strong>；藍寶石「高級封印寶箱」需答對難題開啟，<strong>必定獲得武器碎片</strong>！<br>・找到灰階「岩石樓梯」即可前往下一層（愈深層迷宮愈大愈複雜）。' },
-    { id:'battle',  label:'⚔️ 戰鬥機制', body:
-      '<strong>【傷害與防禦】</strong><br>' +
-      '・普通攻擊：<code>(主角攻擊力 + 武器攻擊力) × 0.8</code>；技能攻擊：<code>(主角攻擊力 + 武器攻擊力 + 技能威力) × 1</code>。<br>' +
-      '・砲師科技技能與「口袋魔法」道具皆<strong>無視敵人防禦力</strong>！MP 技能消耗為固定定值（10～90 MP），不會隨等級提高。<br>' +
-      '<strong>【弱點與抗性（新機制）】</strong><br>' +
-      '・水／火／草／光／暗五種屬性互相剋制：命中<strong>弱點傷害 ×1.2</strong>、命中<strong>抗性傷害 ×0.8</strong>。<br>' +
-      '・以<strong>弱點屬性</strong>攻擊敵人（含屬性魔法、砲師屬性重砲、口袋魔法）時，有 <strong>25% 機率觸發「弱點震懾」</strong>，使敵人<strong>無法動彈 1 回合</strong>！<br>' +
-      '<strong>【異常狀態】</strong><br>' +
-      '・<strong>⚡ 麻痺／無法動彈</strong>：跳過 1 回合無法行動（不可疊加）。<br>' +
-      '・<strong>☠️ 中毒</strong>：每回合持續扣除 HP，持續 3 回合（<strong>可疊加</strong>）。<br>' +
-      '・<strong>💫 混亂</strong>：持續 3 回合，每回合 50% 機率自傷並導致攻擊失敗。<br>' +
-      '<strong>【暴擊與先手】</strong><br>' +
-      '・暴擊觸發時造成 <strong>1.5× 傷害</strong>（可由職業、技能與飾品詞條提高暴擊率）。<br>' +
-      '・<strong>盜賊</strong>天生擁有 20% 暴擊率，且進入任何戰鬥<strong>必定先手攻擊</strong>！' +
-      '<div style="margin-top:8px;"><button type="button" class="dg-btn" id="btnReplayBattleTut" style="background:#263c52;border-color:#6cd4fa;color:#e8fbff;">🧚‍♀️ 重播戰鬥畫面聚光燈教學</button></div>'
+    {
+      id: 'explore',
+      label: '🗺️ 探索與莊園',
+      body:
+        '<strong>【移動與迷宮探索】</strong><br>' +
+        `・可使用「${joySideText}」、鍵盤方向鍵／WASD，或直接點擊地面移動（若想左右手互換，可於主選單「帳號存檔 → 設定」隨時切換）。<br>` +
+        '・每層支線死胡同藏有寶箱：答題升級寶箱可獲得珍貴結晶碎片與飾品；藍寶石封印寶箱答對難題必定開出武器碎片！<br>' +
+        '・找到灰色岩石樓梯即可前往下一層。若中途想先回城鎮整頓，系統會自動記住目前樓層供下次接續（擊敗大首領後離開才會重新從 1 樓開始）。<br>' +
+        '・深入 5 樓以上要留意牆面突然伸出的異常觸手；若背景音樂消失並出現雜訊與心跳聲，代表「殺手怪物」正在逼近，沒把握時建議立刻避開或逃跑！<br>' +
+        '<strong>【專屬莊園與隨從遠征】</strong><br>' +
+        '・從城鎮西側可進入莊園種植作物、照料隨從並製作料理；在公會還能派遣閒置的隨從組成「遠征隊」，自動帶回家具、食材與裝備碎片！'
     },
-    { id:'job',     label:'🌟 職業與轉職', body:'・初始選擇性別與職業後即固定，不可隨時更換。<br>・角色練至 <strong>Lv.30</strong> 時會獲得<strong>唯一一次轉職機會</strong>，可轉職為高爆擊近戰「盜賊」、高防回復「牧師」或無視防禦「砲師」，請謹慎決定！' },
-    { id:'equip',   label:'💍 裝備與商店', body:'・商店僅限在<strong>大地圖</strong>或<strong>地下城 1F</strong>（蜜莉亞攤位）使用，可花金幣或對應稀有度結晶碎片兌換裝備。<br>・Lv.30 後商店會解鎖高級紅藍藥水（回復 80%）與攻防強化藥劑（+30% 三回合，不可疊加）。<br>・裝飾品僅由地下城寶箱隨機掉落，在背包「先點飾品、再點飾品格」即可穿戴。' },
-    { id:'stamina', label:'⚡ 體力與復活', body:'・每日預設 2 次地下城挑戰體力（凌晨 00:00 自動重置）；體力用完可點大地圖「答題補體力」，5 題答對 4 題以上即 +1 體力。<br>・戰鬥力竭倒下時可選擇答對 1 題自然科題目，立即恢復 60% HP/MP 原地復活繼續戰鬥！' }
+    {
+      id: 'battle',
+      label: '⚔️ 戰鬥與弱點',
+      body:
+        '<strong>【屬性弱點與震懾】</strong><br>' +
+        '・水、火、草、光、暗五種屬性互相剋制。用敵人的<strong>弱點屬性</strong>進攻會造成更高傷害，並有機會觸發<strong>「弱點震懾」</strong>讓敵人停頓一回合無法行動！<br>' +
+        '・命中一般魔物或大首領的弱點時，還會開啟綠色的<strong>「追擊良機」</strong>，答對問題即可直接終結一般怪，或對大首領造成毀滅性重創。<br>' +
+        '<strong>【首領護盾與穿透攻擊】</strong><br>' +
+        '・首領身邊帶有黃銅護盾，持續命中弱點將護盾擊破後，首領將陷入破防並暫停行動。<br>' +
+        '・砲師的科技招式與「口袋魔法」攻擊道具能夠穿透敵人防禦，面對高防敵人特別有效！<br>' +
+        '<strong>【異常狀態】</strong><br>' +
+        '・<strong>麻痺／震懾</strong>：暫時無法行動 1 回合。｜<strong>中毒</strong>：每回合持續損血（可疊加）。｜<strong>混亂</strong>：容易誤傷自己導致出招失誤。' +
+        '<div style="margin-top:9px;"><button type="button" class="dg-btn" id="btnReplayBattleTut" style="background:#263c52;border-color:#6cd4fa;color:#e8fbff;">🧚‍♀️ 重播戰鬥畫面聚光燈導覽</button></div>'
+    },
+    {
+      id: 'equip',
+      label: '✨ 技能與裝備',
+      body:
+        '<strong>【8 格技能配置與技能卡】</strong><br>' +
+        '・隨著等級提升會不斷領悟主動與被動技能；主角最多同時攜帶 <strong>8 個技能</strong>（普通攻擊不佔格），隨時可在<strong>「背包 → 技能調整」</strong>查看消耗與效果並自由替換。<br>' +
+        '・城鎮藥師蜜莉亞也販售各階段稀有的「技能卡」，每張終身限購一次，能學會跨職業的強力招式與被動！<br>' +
+        '<strong>【裝備、飾品與 Lv.30 轉職】</strong><br>' +
+        '・武器與防具可在打鐵舖強化或鍛造；3 格裝飾品已整合在<strong>「背包 → 防具與飾品」</strong>中，湊齊同套裝還有額外加成。<br>' +
+        '・練至 <strong>Lv.30</strong> 時會解鎖唯一一次<strong>進階轉職</strong>機會，可依喜好轉職為高爆擊先手的「盜賊」、高防回復的「牧師」或穿透火力的「砲師」！'
+    },
+    {
+      id: 'stamina',
+      label: '⚡ 體力與答題',
+      body:
+        '<strong>【體力恢復與戰敗復活】</strong><br>' +
+        '・每天預設提供 2 次地下城挑戰體力（午夜自動恢復）。體力用完時，點選大地圖的<strong>「補體力」</strong>答對 5 題中的 4 題以上即可立刻恢復 1 點體力！<br>' +
+        '・如果在戰鬥中不小心力竭倒下，只要答對 1 題自然科題目，就能立刻恢復大量生命與魔力原地復活再戰！<br>' +
+        '・答錯的題目會自動收入錯題本並在後續適時複習，幫助你越戰越熟練喔♪'
+    }
   ];
   const cur = topics.find(t => t.id === topic) || topics[0];
   const rate = G.stats.quizTotal ? Math.round((G.stats.quizCorrect / G.stats.quizTotal) * 100) : 0;
   openModal(`
     <div class="modal-header">
-      <h2>🧚‍♀️ 導覽小妖精・露娜的冒險解惑屋</h2>
+      <h2>🧚‍♀️ 導覽妖精・露娜的冒險指南</h2>
       <button class="close-btn" id="mClose">✕</button>
     </div>
+    ${statusBanner}
     <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:10px;">
       ${topics.map(t => `<button class="skill-tab ${t.id===cur.id?'active':''} fairy-q-btn" data-id="${t.id}">${t.label}</button>`).join('')}
     </div>
-    <div class="card-item selected" style="font-size:13px;line-height:1.6;margin-bottom:12px;">
+    <div class="card-item selected" style="font-size:13px;line-height:1.68;margin-bottom:12px;">
       ${cur.body}
     </div>
     <div class="card-item" style="display:flex;flex-direction:column;gap:8px;">
-      <div style="font-size:12px;"><strong>📚 預設題庫</strong>（已答對 ${G.stats.quizCorrect}/${G.stats.quizTotal} 題｜${rate}%）</div>
+      <div style="font-size:12px;"><strong>📚 預設練習題庫</strong>（累計答對 ${G.stats.quizCorrect}/${G.stats.quizTotal} 題｜正確率 ${rate}%）</div>
       ${buildQuestionBankPickerHtml('fairySemSel', G.quizSem)}
     </div>
   `);
@@ -406,9 +449,15 @@ $('btnExitDungeon').onclick = () => {
   AudioSys.sfxClick();
   if (DG && DG.dungeon) {
     const dName = DG.dungeon.name, fl = DG.floor;
-    saveDungeonProgress();
-    DG = null; setMode('world');
-    showToast(`💾 已暫存進度（${dName} 第 ${fl} 層），下次可從同層接續！`);
+    if (DG.bossDefeated) {
+      if (typeof clearSavedDungeonRun === 'function') clearSavedDungeonRun();
+      DG = null; setMode('world');
+      showToast(`🏆 已通關並離開「${dName}」（快速傳送已移除，下次請從頭進入）`);
+    } else {
+      saveDungeonProgress();
+      DG = null; setMode('world');
+      showToast(`💾 已暫存進度（${dName} 第 ${fl} 層），下次可從同層接續！`);
+    }
   } else {
     DG = null; setMode('world');
     showToast('已返回大地圖！');
@@ -430,7 +479,14 @@ $('btnNextFloor').onclick = () => {
 /* ============================================================
    14. MAIN LOOP & INITIALIZATION
    ============================================================ */
-function loop() {
+let _lastLoopTs = 0;
+window.FRAME_DT_SCALE = 1;
+function loop(now) {
+  const ts = now || (typeof performance !== 'undefined' ? performance.now() : Date.now());
+  if (!_lastLoopTs) _lastLoopTs = ts;
+  const dtMs = Math.max(4, Math.min(45, ts - _lastLoopTs));
+  _lastLoopTs = ts;
+  window.FRAME_DT_SCALE = dtMs / 16.6667;
   animTick++;
   drawGuideFairy(animTick);
   if (MODE === 'world') renderWorldMap();

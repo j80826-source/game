@@ -669,13 +669,26 @@ body[data-hand="left"] #minimapWrap {
   transform: none !important;
 }
 
+/* 奔跑已內建至虛擬類比搖桿最大幅度，隱藏多餘的獨立走路／奔跑切換鈕 */
+#btnDgRun, #btnTownRun, #btnHsRun, #btnWmRun {
+  display: none !important;
+}
+
+/* 虛擬類比搖桿拉至最大幅度進入奔跑時的黃銅金光回饋 */
+.vjoy-base.sprinting {
+  border-color: #ffe28a !important;
+  box-shadow: 0 0 0 2px #0a0806, 0 0 18px rgba(255, 214, 92, 0.72), inset 0 0 16px rgba(255, 214, 92, 0.32) !important;
+}
+.vjoy-base.sprinting .vjoy-knob {
+  background: radial-gradient(circle at 35% 30%, #fff4c2 0%, #f0c048 52%, #9a6416 100%) !important;
+  border-color: #fff3b0 !important;
+  box-shadow: 0 0 12px rgba(255, 218, 102, 0.8) !important;
+}
+
 /* 手機直向修正：確保搖桿完整顯示在畫面內不裁切 */
 @media (max-width: 720px), (orientation: portrait) and (max-width: 900px) {
   #joystickZone, #townJoystickZone, #hsJoystickZone, #worldJoystickZone {
     bottom: 36px !important;
-  }
-  #btnDgRun, #btnTownRun, #btnHsRun, #btnWmRun {
-    bottom: 40px !important;
   }
   #btnDgInteract, #btnTownInteract, #btnHsInteract, #btnWmInteract {
     bottom: 42px !important;

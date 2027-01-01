@@ -60,6 +60,101 @@ function shuffleQuestionOptions(q) {
   return { ...q, opts: shuffled.map(x => x.text), ans: newAns };
 }
 
+function ensureStudyLog() {
+  if (!G) return { wrongBook: {}, bySubject: {}, mastered: {}, masteryClaimed: {}, bestStreak: 0, curStreak: 0 };
+  if (!G.studyLog || typeof G.studyLog !== 'object') {
+    G.studyLog = { wrongBook: {}, bySubject: {}, mastered: {}, masteryClaimed: {}, bestStreak: 0, curStreak: 0 };
+  }
+  if (!G.studyLog.wrongBook || typeof G.studyLog.wrongBook !== 'object') G.studyLog.wrongBook = {};
+  if (!G.studyLog.bySubject || typeof G.studyLog.bySubject !== 'object') G.studyLog.bySubject = {};
+  if (!G.studyLog.mastered || typeof G.studyLog.mastered !== 'object') G.studyLog.mastered = {};
+  if (!G.studyLog.masteryClaimed || typeof G.studyLog.masteryClaimed !== 'object') G.studyLog.masteryClaimed = {};
+  G.studyLog.bestStreak = Number(G.studyLog.bestStreak) || 0;
+  G.studyLog.curStreak = Number(G.studyLog.curStreak) || 0;
+  return G.studyLog;
+}
+
+const MASTERY_TIERS = [
+  { pct: 30,  medal: '🥉', title: '初窺門徑', gold: 300,  stamina: 1, tickets: 0 },
+  { pct: 60,  medal: '🥈', title: '融會貫通', gold: 800,  stamina: 0, tickets: 1 },
+  { pct: 100, medal: '🥇', title: '單元制霸', gold: 2000, stamina: 2, tickets: 2 }
+];
+
+function checkUnitMasteryRewards(semCode) {
+  if (!G || !semCode) return;
+  const bank = QUESTION_BANK[semCode];
+  if (!bank || bank.isCombined || !Array.isArray(bank.qs) || bank.qs.length === 0) return;
+  const sl = ensureStudyLog();
+  const arr = Array.isArray(sl.mastered[semCode]) ? sl.mastered[semCode] : [];
+  const pct = Math.floor((arr.length / bank.qs.length) * 100);
+  MASTERY_TIERS.forEach(tier => {
+    const mKey = `${semCode}:${tier.pct}`;
+    if (pct >= tier.pct && !sl.masteryClaimed[mKey]) {
+      sl.masteryClaimed[mKey] = true;
+      G.gold = (G.gold || 0) + tier.gold;
+      if (tier.stamina) G.stamina = (G.stamina || 0) + tier.stamina;
+      if (tier.tickets) {
+        if (!G.items) G.items = {};
+        G.items.summonTicket = (G.items.summonTicket || 0) + tier.tickets;
+      }
+      if (typeof updateTopHud === 'function') updateTopHud();
+      if (typeof AudioSys !== 'undefined' && AudioSys.sfxChest) AudioSys.sfxChest();
+      const parts = [`💰${tier.gold}金`];
+      if (tier.stamina) parts.push(`⚡體力+${tier.stamina}`);
+      if (tier.tickets) parts.push(`🎫召喚券×${tier.tickets}`);
+      if (typeof showToast === 'function') {
+        showToast(`${tier.medal} 【${bank.label}】精熟度達 ${tier.pct}%（${tier.title}）！獲得 ${parts.join('＋')}！`);
+      }
+    }
+  });
+}
+
+function recordStudyOutcome(q, ok) {
+  if (!G || !q) return;
+  const sl = ensureStudyLog();
+  const sem = q._origSem || q._semKey || G.quizSem || '7-1';
+  const origIdx = (typeof q._origIdx === 'number') ? q._origIdx : ((typeof q._qbIdx === 'number') ? q._qbIdx : -1);
+  const qbKey = (origIdx >= 0) ? `${sem}:${origIdx}` : (q._qbKey || '');
+  if (!sl.bySubject[sem]) sl.bySubject[sem] = { total: 0, correct: 0 };
+  sl.bySubject[sem].total = (sl.bySubject[sem].total || 0) + 1;
+  if (ok) {
+    sl.bySubject[sem].correct = (sl.bySubject[sem].correct || 0) + 1;
+    sl.curStreak = (sl.curStreak || 0) + 1;
+    if (sl.curStreak > sl.bestStreak) sl.bestStreak = sl.curStreak;
+    if (origIdx >= 0) {
+      if (!Array.isArray(sl.mastered[sem])) sl.mastered[sem] = [];
+      if (!sl.mastered[sem].includes(origIdx)) {
+        sl.mastered[sem].push(origIdx);
+        checkUnitMasteryRewards(sem);
+      }
+    }
+    if (qbKey && sl.wrongBook[qbKey]) {
+      const entry = sl.wrongBook[qbKey];
+      entry.rightStreak = (entry.rightStreak || 0) + 1;
+      entry.lastAt = Date.now();
+      if (entry.rightStreak >= 2) {
+        delete sl.wrongBook[qbKey];
+        if (typeof showToast === 'function') showToast('🎉 錯題克服！連續答對 2 次，已移出錯題本！');
+      }
+    }
+  } else {
+    sl.curStreak = 0;
+    if (qbKey) {
+      const prev = sl.wrongBook[qbKey];
+      sl.wrongBook[qbKey] = {
+        sem,
+        idx: origIdx,
+        q: String(q.q || '').slice(0, 120),
+        exp: String(q.exp || '').slice(0, 200),
+        wrongCount: (prev ? (prev.wrongCount || 0) : 0) + 1,
+        rightStreak: 0,
+        lastAt: Date.now()
+      };
+    }
+  }
+  if (typeof saveAccountLocal === 'function') saveAccountLocal(G);
+}
+
 function pickUniqueQuestion(semKey, hardOnly = false, excludeKeys = null) {
   const bank = QUESTION_BANK[semKey] || QUESTION_BANK['7-1'];
   const dgUsed = (DG && DG.usedQuestions) ? DG.usedQuestions : new Set();
@@ -80,6 +175,24 @@ function pickUniqueQuestion(semKey, hardOnly = false, excludeKeys = null) {
   }
   const byIdx = new Map(tierItems.map(it => [it.idx, it]));
   const validIndices = tierItems.map(it => it.idx);
+  const excluded = excludeKeys instanceof Set ? excludeKeys : new Set();
+
+  // 間隔重複（Spaced Repetition）：28% 機率優先從同科「錯題本」抽題（排除剛出過的那題）
+  const sl = ensureStudyLog();
+  const lastAskedKey = recentList.length > 0 ? recentList[recentList.length - 1] : null;
+  const dueWrongItems = tierItems.filter(it => sl.wrongBook[it.key] && !excluded.has(it.key) && it.key !== lastAskedKey);
+  if (dueWrongItems.length > 0 && Math.random() < 0.28) {
+    const wp = dueWrongItems[Math.floor(Math.random() * dueWrongItems.length)];
+    if (DG && DG.usedQuestions) DG.usedQuestions.add(wp.key);
+    const nextRecent = recentList.filter(k => k !== wp.key);
+    nextRecent.push(wp.key);
+    while (nextRecent.length > 200) nextRecent.shift();
+    if (G) { G.recentQuestions = nextRecent; saveAccountLocal(G); }
+    if (excluded) excluded.add(wp.key);
+    const out = shuffleQuestionOptions(wp.q);
+    out._qbKey = wp.key; out._semKey = semKey; out._qbIdx = wp.idx; out._isReview = true;
+    return out;
+  }
 
   // 初始化／校驗洗牌袋（若題庫有擴充或跨日清空則以 Fisher-Yates 重新洗牌）
   const seenArr = Array.isArray(dLog.seen[bucketKey]) ? dLog.seen[bucketKey] : [];
@@ -90,7 +203,6 @@ function pickUniqueQuestion(semKey, hardOnly = false, excludeKeys = null) {
     bag = fisherYatesShuffle(unseen.length > 0 ? unseen : validIndices);
   }
 
-  const excluded = excludeKeys instanceof Set ? excludeKeys : new Set();
   const bagItems = bag.map(i => byIdx.get(i)).filter(it => it && !excluded.has(it.key));
   const fallbackItems = tierItems.filter(it => !excluded.has(it.key));
   const srcItems = bagItems.length > 0 ? bagItems : (fallbackItems.length > 0 ? fallbackItems : tierItems);
@@ -138,7 +250,9 @@ function pickUniqueQuestion(semKey, hardOnly = false, excludeKeys = null) {
     window._recentQFallback = nextRecent;
   }
   if (excluded) excluded.add(picked.key);
-  return shuffleQuestionOptions(picked.q);
+  const out = shuffleQuestionOptions(picked.q);
+  out._qbKey = picked.key; out._semKey = semKey; out._qbIdx = picked.idx; out._isReview = false;
+  return out;
 }
 
 // 批次抽取多題不重複題目（供 5 題體力測驗、10 連抽測驗共用）
@@ -174,7 +288,9 @@ function classifyQuestionBank(code, label) {
   }
   let subject = '綜合';
   let icon = '📚';
-  if (l.includes('生物')) {
+  if (l.includes('總複習')) {
+    subject = '綜合總複習'; icon = '🎯';
+  } else if (l.includes('生物')) {
     subject = '生物'; icon = '🧬';
   } else if (l.includes('理化') || l.includes('地科') || l.includes('物理') || l.includes('化學')) {
     subject = '理化・地科'; icon = '⚗️';
@@ -377,9 +493,10 @@ function launchSingleQuiz(semKey, onDone, modeLabel = '寶箱升級', hardOnly =
   const bank = QUESTION_BANK[semKey] || QUESTION_BANK['7-1'];
   const q = pickUniqueQuestion(semKey, hardOnly);
   const headerPrefix = modeLabel === '逃離殺手' ? '🏃 逃離殺手怪物' : `🧠 知識${modeLabel}`;
+  const reviewBadge = q._isReview ? ' <span class="badge" style="background:#5c2028;color:#ffb4be;border-color:#ff7b86;">📕 錯題複習</span>' : '';
   openModal(`
     <div class="modal-header">
-      <h2>${headerPrefix} — ${escHtml(bank.label)}</h2>
+      <h2>${headerPrefix} — ${escHtml(bank.label)}${reviewBadge}</h2>
     </div>
     ${renderQuizPassageHtml(q)}
     <div style="font-size:15px;font-weight:700;margin-bottom:12px;line-height:1.5;">${escHtml(q.q)}</div>
@@ -393,7 +510,8 @@ function launchSingleQuiz(semKey, onDone, modeLabel = '寶箱升級', hardOnly =
     b.onclick = () => {
       G.stats.quizTotal++;
       const ok = (i === q.ans);
-     if (ok) {
+      recordStudyOutcome(q, ok);
+      if (ok) {
         G.stats.quizCorrect++;
         if (typeof updateQuestProgress === 'function') updateQuestProgress('quiz', 1);
         if (typeof advanceHomesteadGrowth === 'function') advanceHomesteadGrowth(90, false);
@@ -422,12 +540,22 @@ function launchSingleQuiz(semKey, onDone, modeLabel = '寶箱升級', hardOnly =
         : modeLabel === '追擊機會' ? '回到戰鬥'
         : modeLabel === '逃離殺手' ? '快逃吧...'
         : (modeLabel === '高級寶箱難題' && !ok ? '返回迷宮' : '領取獎勵');
+      const correctAnsLine = !ok ? `<div style="margin:4px 0;font-size:12.5px;color:#7ef2c8;font-weight:700;">正確答案：${['A','B','C','D'][q.ans]}. ${escHtml(q.opts[q.ans] || '')}</div>` : '';
       $('sqResult').innerHTML = `
         <strong style="color:${ok ? '#68f2b8' : '#ff7b86'}">${ok ? okMsg : failMsg}</strong>
-        <div style="margin:6px 0;font-size:12px;color:var(--muted);">詳解：${q.exp}</div>
-        <button class="btn btn-primary" id="sqContinue">${btnText}</button>
+        ${correctAnsLine}
+        <div style="margin:6px 0;font-size:12px;color:#e6dcc8;line-height:1.55;">詳解：${escHtml(q.exp || '（無詳解）')}</div>
+        <button class="btn btn-primary" id="sqContinue" ${ok ? '' : 'disabled'}>${ok ? btnText : '請先閱讀詳解 (1.5s)...'}</button>
       `;
-      $('sqContinue').onclick = () => { closeModal(); onDone(ok); };
+      const contBtn = $('sqContinue');
+      contBtn.onclick = () => { closeModal(); onDone(ok); };
+      if (!ok) {
+        // 答錯強制閱讀緩衝 1.5 秒，防止亂猜狂點跳過
+        setTimeout(() => {
+          const btnNow = $('sqContinue');
+          if (btnNow) { btnNow.disabled = false; btnNow.textContent = btnText; }
+        }, 1500);
+      }
     };
     $('sqOpts').appendChild(b);
   });
@@ -969,7 +1097,8 @@ function openHealSkillModal() {
     ${healSkills.length ? `
       <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;">
         ${healSkills.map(sk => {
-          const unlocked = G.level >= (sk.reqLv || 1);
+          const reqLv = (typeof getSkillReqLvForClass === 'function') ? getSkillReqLvForClass(cls.id, sk.id) : (sk.reqLv || 1);
+          const unlocked = G.level >= reqLv;
           const cost = getSkillCost(sk);
           const canAfford = G.mp >= cost;
           const needHeal = sk.healPct ? (G.hp < maxHp) : (G.mp < maxMp);
@@ -1176,6 +1305,7 @@ function openCharModal() {
         G.items.jobChanger = Math.max(0, (G.items.jobChanger || 0) - 1);
       }
       G.classId = targetCls.id;
+      if (typeof ensureSkillLoadoutState === 'function') ensureSkillLoadoutState();
       if (!canClassEquipWeapon(G.classId, getWeapon())) {
         let compat = G.weapons.find(w => canClassEquipWeapon(G.classId, w));
         if (!compat) {
@@ -1528,16 +1658,20 @@ function openBagModal(activeTab = 'hub', preserveScroll = false) {
   const _hdrIsRanged = (typeof isRangedWeapon === 'function') ? isRangedWeapon(wep) : (wep.style === 'staff' || wep.style === 'cannon');
   const _hdrMainAtk = Math.round(((_hdrIsRanged ? getPlayerRanged() : getPlayerMelee()) + (wep.atk || 0)) * (1 + _hdrAtkPct / 100));
   const _hdrTotalDef = Math.round(getPlayerDef() * (1 + _hdrDefPct / 100));
-  const _hdrCritPct = Math.min(100, Math.round(((getClass().critBase || 0) * 100 + (wep.effect === 'crit' ? 12 : 0) + getAccBonus('critBonus') + ((_hdrMeal && _hdrMeal.buff && _hdrMeal.buff.critAdd) ? _hdrMeal.buff.critAdd * 100 : 0)) * 10) / 10);
+  const _hdrCritPct = Math.min(100, Math.round(((getClass().critBase || 0) * 100 + (wep.effect === 'crit' ? 12 : 0) + ((typeof hasEquippedPassive === 'function' && hasEquippedPassive('sc_lucky')) ? 15 : 0) + getAccBonus('critBonus') + ((_hdrMeal && _hdrMeal.buff && _hdrMeal.buff.critAdd) ? _hdrMeal.buff.critAdd * 100 : 0)) * 10) / 10);
+  const _loHdr = (typeof ensureSkillLoadoutState === 'function') ? ensureSkillLoadoutState() : { learned: [], equipped: [] };
+  const _maxEqSk = (typeof MAX_EQUIPPED_SKILLS !== 'undefined') ? MAX_EQUIPPED_SKILLS : 8;
   const _bagIcon = (k, s = 34) => (typeof window.uiIconHtml === 'function') ? window.uiIconHtml(k, s) : '';
   const _tabTitles = {
     status: '角色狀態一覽',
     items: '藥水與隨身道具',
     weapons: `武器裝備（${G.weapons.length}）`,
-    armors: `防具裝備（${G.armors.length}）`,
-    acc: `裝飾品 3 格（${G.accessories.length}）`
+    armors: `防具與裝飾品（防具 ${G.armors.length}・飾品 ${G.accessories.length}）`,
+    acc: `防具與裝飾品（飾品 3 格・${G.accessories.length}）`,
+    skills: `技能調整（${_loHdr.equipped.length} / ${_maxEqSk}）`
   };
   const _potTotal = (G.items.hpPot || 0) + (G.items.mpPot || 0) + (G.items.hiHpPot || 0) + (G.items.hiMpPot || 0);
+  const _isArmorSub = (activeTab === 'armors' || activeTab === 'acc');
 
   openModal(`
     <div class="modal-header">
@@ -1571,13 +1705,13 @@ function openBagModal(activeTab = 'hub', preserveScroll = false) {
         </button>
         <button class="npc-hub-card tone-blue" id="bTabArm">
           ${_bagIcon('shield', 34)}
-          <span class="npc-hub-title">防具 (${G.armors.length})</span>
-          <span class="npc-hub-sub">切換・鎖定・整理防具</span>
+          <span class="npc-hub-title">防具與飾品</span>
+          <span class="npc-hub-sub">防具 (${G.armors.length})・裝飾品 3 格 (${G.accessories.length})</span>
         </button>
-        <button class="npc-hub-card tone-void" id="bTabAcc">
-          ${_bagIcon('calamity', 34)}
-          <span class="npc-hub-title">裝飾品 (${G.accessories.length})</span>
-          <span class="npc-hub-sub">裝備 3 格飾品與套裝效果</span>
+        <button class="npc-hub-card tone-void" id="bTabSkills">
+          ${_bagIcon('magic', 34)}
+          <span class="npc-hub-title">技能調整 (${_loHdr.equipped.length}/${_maxEqSk})</span>
+          <span class="npc-hub-sub">裝備主動與被動技能・查看消耗與效果</span>
         </button>
         ${typeof openMealBagModal === 'function' ? `
         <button class="npc-hub-card tone-gold" id="bTabMeals">
@@ -1591,7 +1725,13 @@ function openBagModal(activeTab = 'hub', preserveScroll = false) {
         <button class="btn" id="bTabBack">← 返回背包</button>
         <div class="npc-sub-title">${_tabTitles[activeTab] || '背包內容'}</div>
       </div>
-      <div id="bagContent" style="max-height:${activeTab==='status'?'min(50vh,400px)':'min(46vh,360px)'};overflow-y:auto;"></div>
+      ${_isArmorSub ? `
+        <div style="display:flex;gap:8px;margin-bottom:8px;">
+          <button type="button" class="btn ${activeTab === 'armors' ? 'btn-primary' : ''}" id="bSubArm" style="flex:1;padding:7px 10px;">🛡️ 防具裝備 (${G.armors.length})</button>
+          <button type="button" class="btn ${activeTab === 'acc' ? 'btn-primary' : ''}" id="bSubAcc" style="flex:1;padding:7px 10px;">💍 裝飾品 3 格 (${G.accessories.length})</button>
+        </div>
+      ` : ''}
+      <div id="bagContent" style="max-height:${activeTab==='status'||activeTab==='skills'?'min(50vh,410px)':'min(44vh,340px)'};overflow-y:auto;"></div>
     `}
   `);
   if ($('bTabMeals')) $('bTabMeals').onclick = () => { AudioSys.sfxClick(); openMealBagModal(); };
@@ -1609,14 +1749,90 @@ function openBagModal(activeTab = 'hub', preserveScroll = false) {
     $('bTabItems').onclick = () => { AudioSys.sfxClick(); openBagModal('items'); };
     $('bTabWep').onclick = () => { AudioSys.sfxClick(); openBagModal('weapons'); };
     $('bTabArm').onclick = () => { AudioSys.sfxClick(); openBagModal('armors'); };
-    $('bTabAcc').onclick = () => { AudioSys.sfxClick(); openBagModal('acc'); };
+    if ($('bTabSkills')) $('bTabSkills').onclick = () => { AudioSys.sfxClick(); openBagModal('skills'); };
     return;
   }
   $('bTabBack').onclick = () => { AudioSys.sfxClick(); openBagModal('hub'); };
+  if ($('bSubArm')) $('bSubArm').onclick = () => { AudioSys.sfxClick(); openBagModal('armors'); };
+  if ($('bSubAcc')) $('bSubAcc').onclick = () => { AudioSys.sfxClick(); openBagModal('acc'); };
 
   const body = $('bagContent');
   if (activeTab === 'status') {
     body.innerHTML = buildBagStatusPanelHtml();
+  } else if (activeTab === 'skills') {
+    const _lo = (typeof ensureSkillLoadoutState === 'function') ? ensureSkillLoadoutState() : { learned: [], equipped: [] };
+    const _catLabel = { melee:'近戰', magic:'魔法', tech:'科技', support:'輔助', heal:'回復', passive:'被動' };
+    const _catCol   = { melee:'#ff8f99', magic:'#8ac6ff', tech:'#5ce6ff', support:'#ffe066', heal:'#68f2b8', passive:'#d8b4fe' };
+    const _eqSet = new Set(_lo.equipped);
+    const _formatSkillCostBadge = (sk) => {
+      if (sk.passive) return '<span style="color:#d8b4fe;">被動常駐</span>';
+      const c = (typeof getSkillCost === 'function') ? getSkillCost(sk) : (sk.cost || 0);
+      if (sk.costType === 'hp') return `<span style="color:#ff8f99;">消耗 ${c} HP（${Math.round((sk.costPct || 0) * 100)}%）</span>`;
+      if (sk.costType === 'mp') return `<span style="color:#8ac6ff;">消耗 ${c} MP</span>`;
+      return '<span style="color:#b8f0cf;">0 消耗</span>';
+    };
+    const _renderSkillCard = (id, isEquipped) => {
+      const sk = SKILLS[id];
+      if (!sk) return '';
+      const powTxt = sk.power > 0 ? `｜威力 <strong style="color:#ffe6a3;">${sk.power}</strong>${sk.aoe ? '（全體）' : ''}` : '';
+      const clsBlocked = (typeof canClassUseSkillCard === 'function' && !canClassUseSkillCard(G.classId, id));
+      return `
+        <div class="card-item" style="padding:8px 10px;border-color:${isEquipped ? '#e0b04a' : '#5a4322'};display:flex;justify-content:space-between;align-items:center;gap:8px;opacity:${clsBlocked ? 0.55 : 1};">
+          <div style="flex:1;min-width:0;line-height:1.45;">
+            <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+              <strong style="color:${isEquipped ? '#ffe6a3' : '#f2e8d5'};font-size:13px;">${sk.name}</strong>
+              <span class="badge" style="color:${_catCol[sk.cat] || '#fff'};font-size:10px;">${_catLabel[sk.cat] || ''}</span>
+              ${sk.isCard ? '<span class="badge" style="background:#3a2457;color:#e5c3ff;font-size:9.5px;">技能卡</span>' : ''}
+            </div>
+            <div style="font-size:11px;margin-top:2px;">${_formatSkillCostBadge(sk)}${powTxt}</div>
+            <div style="font-size:11px;color:#cbbba0;margin-top:2px;">效果：${sk.effect || '無'}</div>
+          </div>
+          <div style="flex-shrink:0;">
+            ${isEquipped
+              ? `<button type="button" class="btn btn-danger sk-unequip-btn" data-id="${id}" style="padding:5px 10px;font-size:11.5px;">卸下</button>`
+              : clsBlocked
+                ? `<button type="button" class="btn" disabled style="padding:5px 9px;font-size:11px;">職業不符</button>`
+                : `<button type="button" class="btn btn-green sk-equip-btn" data-id="${id}" style="padding:5px 10px;font-size:11.5px;">裝備</button>`}
+          </div>
+        </div>`;
+    };
+    const _eqCards = _lo.equipped.map(id => _renderSkillCard(id, true)).join('');
+    const _unEqIds = _lo.learned.filter(id => !_eqSet.has(id) && SKILLS[id]);
+    const _libCards = _unEqIds.length ? _unEqIds.map(id => _renderSkillCard(id, false)).join('')
+      : '<div style="font-size:12px;color:#b9a98d;padding:6px 0;">所有已習得的技能都已裝備。</div>';
+    body.innerHTML = `
+      <div style="font-size:11.5px;color:#cbbba0;margin-bottom:8px;">
+        普通攻擊固定可用（不佔 8 格）；以下顯示已套用裝備與被動後的<strong>實際消耗與效果</strong>。
+      </div>
+      <div style="font-size:12.5px;font-weight:800;color:#ffe6a3;margin-bottom:5px;">⚔️ 目前攜帶中（${_lo.equipped.length} / ${_maxEqSk}）</div>
+      <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:12px;">
+        ${_eqCards || '<div style="font-size:12px;color:#b9a98d;">尚未裝備任何技能，請從下方技能庫選擇。</div>'}
+      </div>
+      <div style="font-size:12.5px;font-weight:800;color:#9cf0c4;margin-bottom:5px;">📚 已習得技能庫（點擊裝備）</div>
+      <div style="display:flex;flex-direction:column;gap:6px;">
+        ${_libCards}
+      </div>
+    `;
+    body.querySelectorAll('.sk-unequip-btn').forEach(btn => btn.onclick = () => {
+      const sid = btn.dataset.id;
+      const lo = ensureSkillLoadoutState();
+      G.equippedSkills = lo.equipped.filter(x => x !== sid);
+      AudioSys.sfxClick(); persist();
+      showToast(`已卸下技能「${(SKILLS[sid] || {}).name || sid}」`);
+      openBagModal('skills', true);
+    });
+    body.querySelectorAll('.sk-equip-btn').forEach(btn => btn.onclick = () => {
+      const sid = btn.dataset.id;
+      const lo = ensureSkillLoadoutState();
+      if (lo.equipped.length >= _maxEqSk) {
+        AudioSys.sfxWrong();
+        return showToast(`⚠️ 技能槽已滿（${_maxEqSk}/${_maxEqSk}），請先卸下 1 個舊技能再裝備！`);
+      }
+      if (!lo.equipped.includes(sid)) G.equippedSkills.push(sid);
+      AudioSys.sfxClick(); persist();
+      showToast(`✅ 已裝備技能「${(SKILLS[sid] || {}).name || sid}」`);
+      openBagModal('skills', true);
+    });
   } else if (activeTab === 'items') {
     body.innerHTML = `
       <div class="grid-2">
@@ -3059,13 +3275,14 @@ function openAccountModal(isFirstRun = false, initialTab = 'sync') {
     ${isFirstRun ? '' : `<div style="display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap;">
       <button class="btn" id="tabLogin">🔑 切換 / 登入帳號</button>
       <button class="btn btn-primary" id="tabSync">☁️ 雲端同步與存檔碼</button>
+      <button class="btn" id="tabStudy">📊 學習報表</button>
       <button class="btn" id="tabTimer">⏱️ 家長計時器</button>
       <button class="btn" id="tabSettings">⚙️ 設定</button>
     </div>`}
     <div id="accBody"></div>
   `);
   const setAccTabActive = (activeId) => {
-    ['tabLogin', 'tabSync', 'tabTimer', 'tabSettings'].forEach(id => {
+    ['tabLogin', 'tabSync', 'tabStudy', 'tabTimer', 'tabSettings'].forEach(id => {
       const el = $(id);
       if (!el) return;
       el.classList.toggle('btn-primary', id === activeId);
@@ -3501,14 +3718,192 @@ function openAccountModal(isFirstRun = false, initialTab = 'sync') {
     };
   };
 
+  const renderStudyView = () => {
+    setAccTabActive('tabStudy');
+    if ($('accModalTitle')) $('accModalTitle').textContent = '📊 學習報表與錯題本';
+    const sl = ensureStudyLog();
+    const total = (G && G.stats && G.stats.quizTotal) || 0;
+    const correct = (G && G.stats && G.stats.quizCorrect) || 0;
+    const rate = total > 0 ? Math.round((correct / total) * 100) : 0;
+    const wrongEntries = Object.entries(sl.wrongBook || {})
+      .map(([k, v]) => ({ key: k, ...v }))
+      .sort((a, b) => (b.wrongCount || 0) - (a.wrongCount || 0) || (b.lastAt || 0) - (a.lastAt || 0));
+
+    const subjRows = Object.entries(sl.bySubject || {}).map(([code, st]) => {
+      const lbl = (QUESTION_BANK[code] && QUESTION_BANK[code].label) ? QUESTION_BANK[code].label : code;
+      const pct = st.total > 0 ? Math.round((st.correct / st.total) * 100) : 0;
+      const col = pct >= 80 ? '#7ef2c8' : pct >= 60 ? '#ffe08a' : '#ff8a93';
+      return `
+        <div style="margin-bottom:6px;font-size:12px;">
+          <div style="display:flex;justify-content:space-between;gap:6px;">
+            <span>${escHtml(lbl)}</span>
+            <strong style="color:${col};">${st.correct}/${st.total}（${pct}%）</strong>
+          </div>
+          <div style="height:6px;background:#14110e;border:1px solid #5a4322;margin-top:2px;">
+            <div style="height:100%;width:${pct}%;background:${col};"></div>
+          </div>
+        </div>`;
+    }).join('');
+
+    const topWrongHtml = wrongEntries.slice(0, 5).map(w => `
+      <div style="padding:6px 8px;background:rgba(92,32,40,0.35);border:1px solid #a84a55;margin-bottom:5px;font-size:11.5px;line-height:1.45;">
+        <div style="display:flex;justify-content:space-between;gap:6px;">
+          <strong style="color:#ffd4d8;">${escHtml(w.q || '（無題幹）')}</strong>
+          <span class="badge" style="flex-shrink:0;background:#4f1e22;color:#ff9aa2;">錯 ${w.wrongCount || 1} 次</span>
+        </div>
+        ${w.exp ? `<div style="color:#cbbba0;font-size:11px;margin-top:2px;">詳解：${escHtml(w.exp)}</div>` : ''}
+      </div>`).join('');
+
+    const masteryRows = Object.entries(QUESTION_BANK)
+      .filter(([code, b]) => b && !b.isCombined && Array.isArray(b.qs) && b.qs.length > 0)
+      .map(([code, b]) => {
+        const doneCnt = Array.isArray(sl.mastered[code]) ? sl.mastered[code].length : 0;
+        const pct = Math.min(100, Math.floor((doneCnt / b.qs.length) * 100));
+        const medals = MASTERY_TIERS.map(t => `<span style="opacity:${pct >= t.pct ? 1 : 0.22};" title="${t.pct}% ${t.title}">${t.medal}</span>`).join('');
+        return `
+          <div style="margin-bottom:6px;font-size:11.5px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+              <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escHtml(b.label)}</span>
+              <span style="flex-shrink:0;">${medals} <strong style="color:#ffe6a3;">${doneCnt}/${b.qs.length}（${pct}%）</strong></span>
+            </div>
+            <div style="height:5px;background:#14110e;border:1px solid #5a4322;margin-top:2px;">
+              <div style="height:100%;width:${pct}%;background:linear-gradient(90deg,#e0b04a,#7ef2c8);"></div>
+            </div>
+          </div>`;
+      }).join('');
+
+    $('accBody').innerHTML = `
+      <div class="grid-3" style="margin-bottom:10px;text-align:center;">
+        <div class="card-item" style="padding:8px;">
+          <div style="font-size:11px;color:var(--muted);">累積答題</div>
+          <strong style="font-size:18px;color:#ffe6a3;">${total}</strong>
+        </div>
+        <div class="card-item" style="padding:8px;">
+          <div style="font-size:11px;color:var(--muted);">總正確率</div>
+          <strong style="font-size:18px;color:#7ef2c8;">${rate}%</strong>
+        </div>
+        <div class="card-item" style="padding:8px;">
+          <div style="font-size:11px;color:var(--muted);">最高連對</div>
+          <strong style="font-size:18px;color:#82d0f5;">${sl.bestStreak || 0} 題</strong>
+        </div>
+      </div>
+
+      <div class="card-item" style="margin-bottom:10px;">
+        <div style="font-size:12.5px;font-weight:800;color:var(--accent);margin-bottom:4px;">🏅 單元精熟度與徽章獎勵（30% 🥉 / 60% 🥈 / 100% 🥇）</div>
+        <div style="font-size:10.5px;color:var(--muted);margin-bottom:6px;">達標自動發放金幣、體力與召喚券（綜合總複習答對亦同步累計至原單元！）</div>
+        <div style="max-height:140px;overflow-y:auto;padding-right:2px;">${masteryRows}</div>
+      </div>
+
+      <div class="card-item" style="margin-bottom:10px;">
+        <div style="font-size:12.5px;font-weight:800;color:var(--accent);margin-bottom:6px;">📚 各科目作答正確率</div>
+        ${subjRows || '<div style="font-size:12px;color:var(--muted);">尚未有分科作答紀錄（答題後自動統計）。</div>'}
+      </div>
+
+      <div class="card-item" style="margin-bottom:8px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap;">
+          <strong style="font-size:12.5px;color:#ff9aa2;">📕 錯題本（待複習 ${wrongEntries.length} 題）</strong>
+          <button type="button" class="btn btn-green" id="btnStartWrongDrill" ${wrongEntries.length ? '' : 'disabled'} style="padding:5px 12px;font-size:12px;">📕 錯題特訓（每對 +20 金）</button>
+        </div>
+        <div style="font-size:11px;color:var(--muted);margin-bottom:6px;">※ 寶箱／追擊答題有 28% 機率優先回抽錯題；同題連續答對 2 次即自動移出錯題本！</div>
+        <div style="max-height:175px;overflow-y:auto;">
+          ${topWrongHtml || '<div style="font-size:12px;color:#7ef2c8;">🎉 目前沒有待複習的錯題，表現超棒！</div>'}
+        </div>
+      </div>
+    `;
+    if ($('btnStartWrongDrill')) {
+      $('btnStartWrongDrill').onclick = () => {
+        AudioSys.sfxClick();
+        openWrongBookPracticeModal();
+      };
+    }
+  };
+
   if ($('tabLogin'))    $('tabLogin').onclick    = () => { setAccTabActive('tabLogin'); renderLoginView(); };
   if ($('tabSync'))     $('tabSync').onclick     = () => { setAccTabActive('tabSync'); renderSyncForm(); };
+  if ($('tabStudy'))    $('tabStudy').onclick    = () => { AudioSys.sfxClick(); renderStudyView(); };
   if ($('tabTimer'))    $('tabTimer').onclick    = () => { AudioSys.sfxClick(); renderTimerView(); };
   if ($('tabSettings')) $('tabSettings').onclick = () => { AudioSys.sfxClick(); renderSettingsView(); };
   if (isFirstRun) renderLoginView();
+  else if (initialTab === 'study') renderStudyView();
   else if (initialTab === 'timer') renderTimerView();
   else if (initialTab === 'settings') renderSettingsView();
   else { setAccTabActive('tabSync'); renderSyncForm(); }
+}
+
+function openWrongBookPracticeModal() {
+  const sl = ensureStudyLog();
+  const keys = Object.keys(sl.wrongBook || {});
+  if (!keys.length) {
+    showToast('🎉 錯題本已經清空囉！');
+    return openAccountModal(false, 'study');
+  }
+  const pickKey = keys[Math.floor(Math.random() * keys.length)];
+  const entry = sl.wrongBook[pickKey];
+  const bank = QUESTION_BANK[entry.sem];
+  const rawQ = (bank && Array.isArray(bank.qs) && entry.idx >= 0) ? bank.qs[entry.idx] : null;
+  if (!rawQ) {
+    delete sl.wrongBook[pickKey];
+    if (typeof persist === 'function') persist();
+    return openWrongBookPracticeModal();
+  }
+  const q = shuffleQuestionOptions(rawQ);
+  q._qbKey = pickKey; q._semKey = entry.sem; q._qbIdx = entry.idx; q._isReview = true;
+
+  openModal(`
+    <div class="modal-header">
+      <h2>📕 錯題特訓（剩餘 ${keys.length} 題）</h2>
+      <button class="close-btn" id="mClose">✕</button>
+    </div>
+    <div style="font-size:11.5px;color:#ffe08a;margin-bottom:8px;">連續答對 2 次即移出錯題本（目前連對：${entry.rightStreak || 0}/2）｜每答對 1 題獎勵 💰20 金幣</div>
+    ${renderQuizPassageHtml(q)}
+    <div style="font-size:15px;font-weight:700;margin-bottom:12px;line-height:1.5;">${escHtml(q.q)}</div>
+    <div id="wbOpts"></div>
+    <div id="wbRes" style="display:none;margin-top:10px;" class="card-item"></div>
+  `);
+  $('mClose').onclick = () => openAccountModal(false, 'study');
+  q.opts.forEach((opt, i) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'quiz-opt-btn';
+    b.textContent = `${['A','B','C','D'][i]}. ${opt}`;
+    b.onclick = () => {
+      G.stats.quizTotal++;
+      const ok = (i === q.ans);
+      recordStudyOutcome(q, ok);
+      if (ok) {
+        G.stats.quizCorrect++;
+        G.gold = (G.gold || 0) + 20;
+        if (typeof updateTopHud === 'function') updateTopHud();
+        AudioSys.sfxWin();
+      } else {
+        AudioSys.sfxWrong();
+      }
+      if (typeof persist === 'function') persist();
+      $('wbOpts').querySelectorAll('button').forEach((bb, j) => {
+        bb.disabled = true;
+        if (j === q.ans) bb.classList.add('correct');
+        else if (j === i && !ok) bb.classList.add('wrong');
+      });
+      const res = $('wbRes');
+      res.style.display = 'block';
+      res.innerHTML = `
+        <strong style="color:${ok ? '#7ef2c8' : '#ff8a93'}">${ok ? '✅ 答對了！獲得 💰20 金幣！' : `❌ 答錯了！正確答案：${['A','B','C','D'][q.ans]}. ${escHtml(q.opts[q.ans] || '')}`}</strong>
+        <div style="margin:6px 0;font-size:12px;color:#e6dcc8;line-height:1.55;">詳解：${escHtml(q.exp || '（無詳解）')}</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-primary" id="wbNext" ${ok ? '' : 'disabled'}>${ok ? '下一題 ▶' : '請先閱讀詳解 (1.5s)...'}</button>
+          <button type="button" class="btn" id="wbBack">返回學習報表</button>
+        </div>
+      `;
+      $('wbNext').onclick = () => { AudioSys.sfxClick(); openWrongBookPracticeModal(); };
+      $('wbBack').onclick = () => { AudioSys.sfxClick(); openAccountModal(false, 'study'); };
+      if (!ok) {
+        setTimeout(() => {
+          const nb = $('wbNext');
+          if (nb) { nb.disabled = false; nb.textContent = '下一題 ▶'; }
+        }, 1500);
+      }
+    };
+    $('wbOpts').appendChild(b);
+  });
 }
 
 /* ============================================================
@@ -3538,37 +3933,55 @@ function initJoystick() {
     if (!base || !knob) return;
 
     let activePointerId = null;
+    let cachedCx = 0, cachedCy = 0, cachedMax = 30;
+    let isSprinting = false;
 
     const resetStick = () => {
       activePointerId = null;
-      base.classList.remove('dragging');
+      isSprinting = false;
+      base.classList.remove('dragging', 'sprinting');
       knob.style.transform = 'translate3d(0, 0, 0)';
       INPUT.dx = 0;
       INPUT.dy = 0;
+      INPUT.joyActive = false;
+      INPUT.joySprint = false;
+    };
+
+    const cacheGeom = () => {
+      const rect = base.getBoundingClientRect();
+      cachedCx = rect.left + rect.width / 2;
+      cachedCy = rect.top + rect.height / 2;
+      cachedMax = Math.max(18, rect.width * 0.34);
     };
 
     const updateStick = (clientX, clientY) => {
-      const rect = base.getBoundingClientRect();
-      const cx = rect.left + rect.width / 2;
-      const cy = rect.top + rect.height / 2;
-      const maxDist = Math.max(18, rect.width * 0.34);
-      let dx = clientX - cx;
-      let dy = clientY - cy;
+      if (cachedMax <= 0) cacheGeom();
+      let dx = clientX - cachedCx;
+      let dy = clientY - cachedCy;
       const dist = Math.hypot(dx, dy);
-      if (dist > maxDist) {
-        dx = (dx / dist) * maxDist;
-        dy = (dy / dist) * maxDist;
-      }
-      knob.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`;
-      const normX = dx / maxDist;
-      const normY = dy / maxDist;
-      const normDist = Math.hypot(normX, normY);
-      if (normDist < 0.10) {
+      const clampedDist = Math.min(dist, cachedMax);
+      const drawDx = dist > 0.001 ? (dx / dist) * clampedDist : 0;
+      const drawDy = dist > 0.001 ? (dy / dist) * clampedDist : 0;
+      knob.style.transform = `translate3d(${drawDx.toFixed(1)}px, ${drawDy.toFixed(1)}px, 0)`;
+
+      const pullRatio = dist / cachedMax;
+      if (pullRatio < 0.14 || dist < 0.001) {
+        isSprinting = false;
+        base.classList.remove('sprinting');
         INPUT.dx = 0;
         INPUT.dy = 0;
+        INPUT.joyActive = false;
+        INPUT.joySprint = false;
       } else {
-        INPUT.dx = normX;
-        INPUT.dy = normY;
+        // 遲滯區間（拉至 86% 以上進入奔跑，退至 74% 以下恢復走路），避免拇指微震造成速度閃爍
+        if (!isSprinting && pullRatio >= 0.86) isSprinting = true;
+        else if (isSprinting && pullRatio < 0.74) isSprinting = false;
+        base.classList.toggle('sprinting', isSprinting);
+        // 輸出單位方向向量，確保觸控移動全程穩定不因手指偏離邊緣而驟降速度
+        INPUT.dx = dx / dist;
+        INPUT.dy = dy / dist;
+        INPUT.joyActive = true;
+        INPUT.joySprint = isSprinting;
       }
     };
 
@@ -3582,6 +3995,7 @@ function initJoystick() {
       e.stopPropagation();
       if (activePointerId !== null) return;
       activePointerId = e.pointerId;
+      cacheGeom();
       base.classList.add('dragging');
       try { base.setPointerCapture(e.pointerId); } catch {}
       updateStick(e.clientX, e.clientY);
@@ -3877,6 +4291,11 @@ function setMode(m) {
       refreshWorldBushes();
     }
     populateDungeonChips();
+    setTimeout(() => {
+      if (MODE === 'world' && typeof maybeTriggerContextualGuide === 'function') {
+        maybeTriggerContextualGuide('worldMapFirst');
+      }
+    }, 320);
   }
   updateTopHud();
 }

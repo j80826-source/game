@@ -8,6 +8,11 @@ let MW = 45, MH = 33; // 1440 x 1056 px per floor (> 2.25x width, > 2.9x height 
 
 function saveDungeonProgress(skipPersist = false) {
   if (!G || !DG || !DG.dungeon) return;
+  // 若大 Boss 已被擊敗，離開時移除該地下城的快速傳送紀錄，直到下次從頭進入才重新啟用
+  if (DG.bossDefeated) {
+    clearSavedDungeonRun(skipPersist);
+    return;
+  }
   G.savedDungeonRun = {
     dungeonId: DG.dungeon.id,
     floor: DG.floor,
@@ -703,7 +708,8 @@ function updateRunBtnUI() {
 
 function toggleDungeonRun(force) {
   if (!DG) return;
-  DG.isRunning = (typeof force === 'boolean') ? force : !DG.isRunning;
+  DG._kbRunning = (typeof force === 'boolean') ? force : !DG._kbRunning;
+  DG.isRunning = DG._kbRunning;
   updateRunBtnUI();
   AudioSys.sfxClick();
   showToast(DG.isRunning ? '🏃 開始奔跑！（移動加速，但較容易驚動怪物）' : '🚶 恢復走路！（腳步聲減輕，較不容易被怪物察覺）');
@@ -754,6 +760,12 @@ function updateDungeon() {
       }
     }
   }
+  if (INPUT.joyActive) {
+    DG.isRunning = !!INPUT.joySprint;
+  } else {
+    DG.isRunning = !!DG._kbRunning;
+  }
+  const dtScale = (typeof window !== 'undefined' && window.FRAME_DT_SCALE) ? window.FRAME_DT_SCALE : 1;
   let dx = INPUT.dx, dy = INPUT.dy;
   if (INPUT.keys['ArrowLeft'] || INPUT.keys['KeyA']) dx = -1;
   if (INPUT.keys['ArrowRight'] || INPUT.keys['KeyD']) dx = 1;
@@ -761,13 +773,13 @@ function updateDungeon() {
   if (INPUT.keys['ArrowDown'] || INPUT.keys['KeyS']) dy = 1;
   const len = Math.hypot(dx, dy);
   let mvx = 0, mvy = 0;
-  if (len > 0.18) {
+  if (len > 0.14) {
     // Manual joystick / keyboard cancels tap-to-move
     DG.path = [];
     DG.targetMarker = null;
-    const spd = DG.isRunning ? 2.85 : 1.85;
-    mvx = (dx / Math.max(1, len)) * spd;
-    mvy = (dy / Math.max(1, len)) * spd;
+    const spd = (DG.isRunning ? 2.85 : 1.85) * dtScale;
+    mvx = (dx / len) * spd;
+    mvy = (dy / len) * spd;
     if (canWalk(DG.player.x + mvx, DG.player.y)) DG.player.x += mvx;
     if (canWalk(DG.player.x, DG.player.y + mvy)) DG.player.y += mvy;
     revealAroundPlayer();
@@ -775,7 +787,7 @@ function updateDungeon() {
     const wp = DG.path[0];
     const pdx = wp.x - DG.player.x, pdy = wp.y - DG.player.y;
     const dist = Math.hypot(pdx, pdy);
-    const spd = DG.isRunning ? 2.95 : 1.95;
+    const spd = (DG.isRunning ? 2.95 : 1.95) * dtScale;
     if (dist <= spd + 1) {
       mvx = pdx; mvy = pdy;
       DG.player.x = wp.x; DG.player.y = wp.y;

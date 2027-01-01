@@ -48,6 +48,9 @@ async function loadExternalQuestionBanks() {
       BUILTIN_QB_SNAPSHOT[item.code] = { label: item.label, qs: [...item.qs] };
       loadedCount++;
     }
+    if (loadedCount > 0 && typeof rebuildCombinedQuestionBanks === 'function') {
+      rebuildCombinedQuestionBanks();
+    }
     if (loadedCount > 0 && typeof G !== 'undefined' && G && typeof restoreCustomQuestionBanks === 'function') {
       restoreCustomQuestionBanks(G);
     }
