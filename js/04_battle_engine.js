@@ -618,51 +618,60 @@ function triggerChanceOpportunity(target, atkType, onResume) {
     }
     launchSingleQuiz(G.quizSem, (correct) => {
       if (!BT) return;
-      if (correct) {
-        const fxPos = (target === BT.enemy)
-          ? { x: 458, y: 186 }
-          : (BT.reinforcements && BT.reinforcements[0] === target)
-            ? { x: 372, y: 162 }
-            : { x: 526, y: 166 };
-        BT.heroLunge = 18;
-        BT.fx = BT.fx || [];
-        if (isBoss) {
-          const wep = getEquippedWeapon();
-          const charAtk = (atkType === 'ranged') ? getPlayerRanged()
-            : (atkType === 'melee') ? getPlayerMelee()
-            : Math.max(getPlayerMelee(), getPlayerRanged());
-          const bonusDmg = Math.max(1, Math.round(charAtk + (wep ? wep.atk : 0)));
-          target.hp = Math.max(0, target.hp - bonusDmg);
-          BT.fx.push({ type: 'chanceFinish', x: fxPos.x, y: fxPos.y, tick: 0, max: 30, isKill: target.hp <= 0 });
-          triggerHitJuice({ isCrit: true, isWeak: true, isKill: target.hp <= 0, elemKey: 'grass', x: fxPos.x, y: fxPos.y });
-          BT.speedLineTick = Math.max(BT.speedLineTick || 0, 16);
-          AudioSys.sfxCrit();
-          addFloatText(`追擊 -${bonusDmg}`, fxPos.x - 16, fxPos.y - 44, '#4cff95', { kind: 'crit', scale: 1.22, life: 68 });
-          setBattleLog(`💚 Chance 追擊成功！答對題目，對 Boss「${target.name}」追加造成 ${bonusDmg} 傷害（主角攻擊力＋武器傷害）！`);
+      try {
+        if (correct) {
+          const fxPos = (target === BT.enemy)
+            ? { x: 458, y: 186 }
+            : (BT.reinforcements && BT.reinforcements[0] === target)
+              ? { x: 372, y: 162 }
+              : { x: 526, y: 166 };
+          BT.heroLunge = 18;
+          BT.fx = BT.fx || [];
+          if (isBoss) {
+            const wep = (typeof getWeapon === 'function') ? getWeapon() : null;
+            const charAtk = (atkType === 'ranged') ? getPlayerRanged()
+              : (atkType === 'melee') ? getPlayerMelee()
+              : Math.max(getPlayerMelee(), getPlayerRanged());
+            const bonusDmg = Math.max(1, Math.round(charAtk + (wep ? wep.atk : 0)));
+            target.hp = Math.max(0, target.hp - bonusDmg);
+            BT.fx.push({ type: 'chanceFinish', x: fxPos.x, y: fxPos.y, tick: 0, max: 30, isKill: target.hp <= 0 });
+            if (typeof triggerHitJuice === 'function') {
+              triggerHitJuice({ isCrit: true, isWeak: true, isKill: target.hp <= 0, elemKey: 'grass', x: fxPos.x, y: fxPos.y });
+            }
+            BT.speedLineTick = Math.max(BT.speedLineTick || 0, 16);
+            AudioSys.sfxCrit();
+            addFloatText(`追擊 -${bonusDmg}`, fxPos.x - 16, fxPos.y - 44, '#4cff95', { kind: 'crit', scale: 1.22, life: 68 });
+            setBattleLog(`💚 Chance 追擊成功！答對題目，對 Boss「${target.name}」追加造成 ${bonusDmg} 傷害（主角攻擊力＋武器傷害）！`);
+          } else {
+            target.hp = 0;
+            BT.fx.push({ type: 'chanceFinish', x: fxPos.x, y: fxPos.y, tick: 0, max: 38, isKill: true });
+            BT.hitStop = Math.max(BT.hitStop || 0, 9);
+            BT.shake = Math.max(BT.shake || 0, 22);
+            BT.shakeDx = 1.0; BT.shakeDy = 0.85;
+            BT.enemyFlash = Math.max(BT.enemyFlash || 0, 7);
+            BT.speedLineTick = Math.max(BT.speedLineTick || 0, 20);
+            spawnElemParticles(fxPos.x, fxPos.y, 'grass', 24, true);
+            spawnElemParticles(fxPos.x, fxPos.y, 'light', 12, false);
+            AudioSys.sfxCrit();
+            addFloatText('追擊擊殺!', fxPos.x - 18, fxPos.y - 48, '#5effa3', { kind: 'crit', scale: 1.25, life: 74 });
+            setBattleLog(`💚 Chance 追擊成功！答對題目，直接擊殺了「${targetLabel}」！`);
+          }
         } else {
-          target.hp = 0;
-          BT.fx.push({ type: 'chanceFinish', x: fxPos.x, y: fxPos.y, tick: 0, max: 38, isKill: true });
-          BT.hitStop = Math.max(BT.hitStop || 0, 9);
-          BT.shake = Math.max(BT.shake || 0, 22);
-          BT.shakeDx = 1.0; BT.shakeDy = 0.85;
-          BT.enemyFlash = Math.max(BT.enemyFlash || 0, 7);
-          BT.speedLineTick = Math.max(BT.speedLineTick || 0, 20);
-          spawnElemParticles(fxPos.x, fxPos.y, 'grass', 24, true);
-          spawnElemParticles(fxPos.x, fxPos.y, 'light', 12, false);
-          AudioSys.sfxCrit();
-          addFloatText('追擊擊殺!', fxPos.x - 18, fxPos.y - 48, '#5effa3', { kind: 'crit', scale: 1.25, life: 74 });
-          setBattleLog(`💚 Chance 追擊成功！答對題目，直接擊殺了「${targetLabel}」！`);
+          addFloatText('追擊失敗', 455, 140, '#b8b2cc');
+          setBattleLog('😢 Chance 追擊答錯，錯失了本次追擊機會。');
         }
-      } else {
-        addFloatText('追擊失敗', 455, 140, '#b8b2cc');
-        setBattleLog('😢 Chance 追擊答錯，錯失了本次追擊機會。');
-      }
-      BT._chanceActive = false;
-      renderBattleUI();
-      if (areAllEnemiesDefeated()) {
-        setTimeout(() => { if (BT) handleBattleWin(); }, correct ? 980 : 650);
-      } else {
-        setTimeout(() => { if (BT && onResume) onResume(); }, correct ? 820 : 600);
+      } catch (err) {
+        console.error('[triggerChanceOpportunity] error:', err);
+      } finally {
+        if (BT) {
+          BT._chanceActive = false;
+          renderBattleUI();
+          if (areAllEnemiesDefeated()) {
+            setTimeout(() => { if (BT) handleBattleWin(); }, correct ? 980 : 650);
+          } else {
+            setTimeout(() => { if (BT && onResume) onResume(); }, correct ? 820 : 600);
+          }
+        }
       }
     }, '追擊機會', false);
   }, 950);
