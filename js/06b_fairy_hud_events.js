@@ -104,9 +104,11 @@ function updateFairyGuidance() {
     else if (savedValid) tip.textContent = `💾 探索存檔：#${savedValid.id} ${savedValid.name} 第 ${G.savedDungeonRun.floor} 層可接續！`;
     else tip.textContent = `🗺️ 已通關 ${clearedList.length}/8 關！有問題隨時點我解惑♪`;
   } else if (MODE === 'dungeon' && DG) {
-    if (DG.floor === DG.dungeon.floors) tip.textContent = '👑 大 Boss 就在前方！擊敗後開啟稀有武器箱！';
-    else if (DG.floor === 4) tip.textContent = '⚔️ 本層有中 Boss 守著岩石樓梯，準備好再前進！';
-    else if (DG.floor === 1) tip.textContent = '🔔 1F 入口旁有蜜莉亞商店，支線藏著寶箱喔！';
+    const f8Locked = !DG.isRift && DG.floor === 7 && typeof hasDungeonFloor8Unlocked === 'function' && !hasDungeonFloor8Unlocked(DG.dungeon.id);
+    if (DG.floor === DG.dungeon.floors) tip.textContent = DG.isRift ? '👁️ 裂縫深處守門者就在前方！擊敗後開啟神話寶箱！' : '👑 大 Boss 就在前方！擊敗後開啟稀有武器箱！';
+    else if (f8Locked) tip.textContent = '🧱 7F 是原本的最深處！先回公會接取對應主線委託再來探索異變吧！';
+    else if (DG.floor === 4 && !DG.isRift) tip.textContent = '⚔️ 本層有中 Boss 守著岩石樓梯，準備好再前進！';
+    else if (DG.floor === 1 && !DG.isRift) tip.textContent = '🔔 1F 入口旁有蜜莉亞商店，支線藏著寶箱喔！';
     else tip.textContent = `🪨 探索 ${DG.floor}F 支線拿寶箱，尋找岩石樓梯往下！`;
   }
 }
@@ -447,6 +449,13 @@ $('btnStaminaQuiz').onclick = () => { AudioSys.sfxClick(); openStaminaQuizModal(
 })();
 $('btnExitDungeon').onclick = () => {
   AudioSys.sfxClick();
+  const mmWrap = $('minimapWrap');
+  if (mmWrap) mmWrap.style.display = '';
+  if (DG && DG.isRift) {
+    DG = null; setMode('world');
+    showToast('👁️ 已撤離「次元裂縫」（裂縫不保留中途樓層進度）');
+    return;
+  }
   if (DG && DG.dungeon) {
     const dName = DG.dungeon.name, fl = DG.floor;
     if (DG.bossDefeated) {
@@ -470,7 +479,8 @@ $('btnPrevFloor').onclick = () => {
   showToast(`⬇️ 返回第 ${DG.floor} 層（寶箱位置與內容已刷新！）`);
 };
 $('btnNextFloor').onclick = () => {
-  if (!DG || DG.floor >= DG.dungeon.floors) return;
+  const maxF = (DG && typeof getEffectiveDungeonMaxFloors === 'function') ? getEffectiveDungeonMaxFloors(DG.dungeon) : (DG ? DG.dungeon.floors : 0);
+  if (!DG || DG.floor >= maxF) return;
   AudioSys.sfxChest();
   generateFloor(DG.floor + 1);
   showToast(`⬆️ 進入第 ${DG.floor} 層！`);

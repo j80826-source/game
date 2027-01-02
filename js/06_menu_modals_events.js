@@ -1104,7 +1104,7 @@ function openHealSkillModal() {
           const needHeal = sk.healPct ? (G.hp < maxHp) : (G.mp < maxMp);
           const disabled = !unlocked || !canAfford || !needHeal;
           let statusTxt = '';
-          if (!unlocked) statusTxt = `需 Lv.${sk.reqLv}`;
+          if (!unlocked) statusTxt = `需 Lv.${reqLv}`;
           else if (!needHeal) statusTxt = sk.healPct ? 'HP 已滿' : 'MP 已滿';
           else if (!canAfford) statusTxt = 'MP 不足';
           else statusTxt = '✨ 立即施放';
@@ -1166,15 +1166,17 @@ function openHealSkillModal() {
     btn.onclick = () => {
       const sk = SKILLS[btn.dataset.sid];
       if (!sk) return;
+      const reqLv = (typeof getSkillReqLvForClass === 'function') ? getSkillReqLvForClass(cls.id, sk.id) : (sk.reqLv || 1);
       const cost = getSkillCost(sk);
       const mHp = maxHpForLv(G.level);
       const mMp = maxMpForLv(G.level);
-      if (G.level < (sk.reqLv || 1)) return showToast(`尚未達到 Lv.${sk.reqLv}！`);
+      if (G.level < reqLv) return showToast(`尚未達到 Lv.${reqLv}！`);
       if (G.mp < cost) return showToast('💧 MP 不足！');
       if (sk.healPct) {
         if (G.hp >= mHp) return showToast('💚 HP 已是全滿狀態！');
         G.mp -= cost;
-        const healAmt = Math.max(1, Math.round(mHp * sk.healPct));
+        const hmMul = (typeof hasEquippedPassive === 'function' && hasEquippedPassive('pas_heal_master')) ? 1.5 : 1.0;
+        const healAmt = Math.max(1, Math.ceil(mHp * sk.healPct * hmMul));
         const before = G.hp;
         G.hp = Math.min(mHp, G.hp + healAmt);
         AudioSys.sfxWin();
@@ -1834,27 +1836,29 @@ function openBagModal(activeTab = 'hub', preserveScroll = false) {
       openBagModal('skills', true);
     });
   } else if (activeTab === 'items') {
+    const inRift = !!(typeof DG !== 'undefined' && DG && DG.isRift);
     body.innerHTML = `
+      ${inRift ? '<div class="card-item" style="margin-bottom:8px;border-color:#ff6ce6;background:rgba(44,12,48,0.85);color:#ffb8f6;font-size:12px;font-weight:700;">👁️ 次元裂縫中禁止使用任何藥水與道具！</div>' : ''}
       <div class="grid-2">
         <div class="card-item">
           <strong>❤️ 回復藥水（持有 ${G.items.hpPot||0}）</strong>
           <div style="font-size:11px;color:var(--muted);margin:4px 0;">立即恢復 40% 最大 HP。</div>
-          <button class="btn btn-green" id="btnUseHpBag" ${(G.items.hpPot||0)<=0 || G.hp>=mhp ? 'disabled' : ''}>飲用 (+40% HP)</button>
+          <button class="btn btn-green" id="btnUseHpBag" ${inRift || (G.items.hpPot||0)<=0 || G.hp>=mhp ? 'disabled' : ''}>飲用 (+40% HP)</button>
         </div>
         <div class="card-item">
           <strong>💙 魔力藥水（持有 ${G.items.mpPot||0}）</strong>
           <div style="font-size:11px;color:var(--muted);margin:4px 0;">立即恢復 40% 最大 MP。</div>
-          <button class="btn btn-primary" id="btnUseMpBag" ${(G.items.mpPot||0)<=0 || G.mp>=mmp ? 'disabled' : ''}>飲用 (+40% MP)</button>
+          <button class="btn btn-primary" id="btnUseMpBag" ${inRift || (G.items.mpPot||0)<=0 || G.mp>=mmp ? 'disabled' : ''}>飲用 (+40% MP)</button>
         </div>
         <div class="card-item">
           <strong>💖 高級回復藥水（持有 ${G.items.hiHpPot||0}）</strong>
           <div style="font-size:11px;color:var(--muted);margin:4px 0;">立即恢復 80% 最大 HP。</div>
-          <button class="btn btn-green" id="btnUseHiHpBag" ${(G.items.hiHpPot||0)<=0 || G.hp>=mhp ? 'disabled' : ''}>飲用 (+80% HP)</button>
+          <button class="btn btn-green" id="btnUseHiHpBag" ${inRift || (G.items.hiHpPot||0)<=0 || G.hp>=mhp ? 'disabled' : ''}>飲用 (+80% HP)</button>
         </div>
         <div class="card-item">
           <strong>💎 高級魔力藥水（持有 ${G.items.hiMpPot||0}）</strong>
           <div style="font-size:11px;color:var(--muted);margin:4px 0;">立即恢復 80% 最大 MP。</div>
-          <button class="btn btn-primary" id="btnUseHiMpBag" ${(G.items.hiMpPot||0)<=0 || G.mp>=mmp ? 'disabled' : ''}>飲用 (+80% MP)</button>
+          <button class="btn btn-primary" id="btnUseHiMpBag" ${inRift || (G.items.hiMpPot||0)<=0 || G.mp>=mmp ? 'disabled' : ''}>飲用 (+80% MP)</button>
         </div>
       </div>
       <div class="card-item" style="margin-top:8px;font-size:12px;">
@@ -2245,7 +2249,7 @@ function openBagModal(activeTab = 'hub', preserveScroll = false) {
 }
 
 function canUseShop() {
-  return MODE === 'world' || MODE === 'town' || (MODE === 'dungeon' && DG && DG.floor === 1);
+  return MODE === 'world' || MODE === 'town' || (MODE === 'dungeon' && DG && !DG.isRift && DG.floor === 1);
 }
 
 function openBlacksmithShopModal(tab = 'weapons') {
@@ -2798,32 +2802,12 @@ function openShopModal(tab = 'potions', venue = 'general') {
     const cores = (typeof getKillerCoreCount === 'function') ? getKillerCoreCount() : ((G.items && G.items.killerCore) || 0);
     const legShards = (G.shardsByRarity && G.shardsByRarity.legend) || 0;
     const setOn = (typeof hasCalamitySetBonus === 'function') && hasCalamitySetBonus();
-    const calSpriteCenter = {
-      Cal_Sword_Godslayer:      { cx: 47,   cy: 34.5, s: 1.05 },
-      Cal_Daggers_AbyssFang:    { cx: 28.5, cy: 38.5, s: 0.78 },
-      Cal_Staff_ElderSeal:      { cx: 49,   cy: 30.5, s: 0.98 },
-      Cal_Gun_VoidTerminus:     { cx: 47,   cy: 36,   s: 1.12 },
-      Cal_Armor_GodslayerPlate: { cx: 20.5, cy: 50,   s: 1.00 },
-      Cal_Armor_ElderWardRobe:  { cx: 21.5, cy: 50.5, s: 1.05 }
-    };
-    const renderCalIcon = (imgSrc, spriteKey, alt, fallbackHtml) => {
-      if (!imgSrc) return fallbackHtml;
-      const box = 48, half = box / 2;
-      const cfg = calSpriteCenter[spriteKey] || { cx: 32, cy: 32, s: 0.75 };
-      const lx = Math.round(half - cfg.cx * cfg.s);
-      const ty = Math.round(half - cfg.cy * cfg.s);
-      const sz = Math.round(64 * cfg.s);
-      return `<div style="position:relative;width:${box}px;height:${box}px;overflow:hidden;background:rgba(15,10,25,0.75);border:1.5px solid #e879f9;border-radius:8px;flex-shrink:0;">
-        <img src="${imgSrc}" alt="${alt}" style="position:absolute;left:${lx}px;top:${ty}px;width:${sz}px;height:${sz}px;max-width:none;image-rendering:pixelated;pointer-events:none;">
-      </div>`;
-    };
     const wepCards = (typeof CALAMITY_CRAFT_WEAPONS !== 'undefined' ? CALAMITY_CRAFT_WEAPONS : []).map(w => {
       const e = elemById(w.element);
       const canCraft = cores >= w.coreCost && legShards >= w.shardCost && G.gold >= w.gold;
       const owned = G.weapons.some(x => x.spriteKey === w.spriteKey || x.name === w.name);
-      const imgSrc = (typeof FRLG_WEAPON_URIS !== 'undefined' && FRLG_WEAPON_URIS[w.spriteKey]) ? FRLG_WEAPON_URIS[w.spriteKey] : '';
       return `<div class="card-item" style="display:flex;gap:8px;align-items:flex-start;border-color:#a855f7;background:rgba(44,18,58,0.55);">
-        ${renderCalIcon(imgSrc, w.spriteKey, w.name, equipIconHtml(w, 'weapon', 48))}
+        ${equipIconHtml(w, 'weapon', 48)}
         <div style="flex:1;min-width:0;">
           <div style="font-weight:700;color:#f7c948;font-size:12px;">${w.name} <span class="badge" style="background:#581c87;color:#f5d0fe;">殺手限定</span>${owned ? ' <span style="color:#7ef2c8;font-size:10px;">(已持有)</span>' : ''}</div>
           <div style="font-size:10px;color:#e5d4f7;">需Lv.${w.reqLv}｜攻+${w.atk}｜${e.icon}${e.name}｜${weaponRangeLabel(w)}</div>
@@ -2836,9 +2820,8 @@ function openShopModal(tab = 'potions', venue = 'general') {
     const armCards = (typeof CALAMITY_CRAFT_ARMORS !== 'undefined' ? CALAMITY_CRAFT_ARMORS : []).map(a => {
       const canCraft = cores >= a.coreCost && legShards >= a.shardCost && G.gold >= a.gold;
       const owned = G.armors.some(x => x.spriteKey === a.spriteKey || x.name === a.name);
-      const imgSrc = (typeof FRLG_ARMOR_URIS !== 'undefined' && FRLG_ARMOR_URIS[a.spriteKey]) ? FRLG_ARMOR_URIS[a.spriteKey] : '';
       return `<div class="card-item" style="display:flex;gap:8px;align-items:flex-start;border-color:#a855f7;background:rgba(44,18,58,0.55);">
-        ${renderCalIcon(imgSrc, a.spriteKey, a.name, equipIconHtml(a, 'armor', 48))}
+        ${equipIconHtml(a, 'armor', 48)}
         <div style="flex:1;min-width:0;">
           <div style="font-weight:700;color:#f7c948;font-size:12px;">${a.name} <span class="badge" style="background:#581c87;color:#f5d0fe;">殺手限定</span>${owned ? ' <span style="color:#7ef2c8;font-size:10px;">(已持有)</span>' : ''}</div>
           <div style="font-size:10px;color:#e5d4f7;">需Lv.${a.reqLv}｜防+${a.def}</div>
@@ -4117,6 +4100,12 @@ function triggerDungeonInteract() {
     if (it.locked) {
       AudioSys.sfxWrong();
       showToast('🔒 請先擊敗本層中 Boss，再前往下一層！');
+      return;
+    }
+    const maxF = (typeof getEffectiveDungeonMaxFloors === 'function') ? getEffectiveDungeonMaxFloors(DG.dungeon) : DG.dungeon.floors;
+    if (DG.floor >= maxF) {
+      AudioSys.sfxWrong();
+      showToast('🧱 這裡已是這座地下城原本的最深處（7F），需先承接公會主線委託才會發現第 8 層！');
       return;
     }
     AudioSys.sfxChest();

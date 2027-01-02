@@ -249,7 +249,7 @@ function startBattle(enemyEntity) {
     : Math.max(1, DG.dungeon.minLv + (DG.floor - 1));
   const isBig = enemyEntity.isBigBoss;
   const isMid = enemyEntity.isMidBoss;
-  const isCalamity = !!enemyEntity.isCalamity && !isBig && !isMid;
+  const isCalamity = !!enemyEntity.isCalamity && ((!isBig && !isMid) || !!(DG && DG.isRift));
   // 已通關地下城：開戰前再校驗一次，若玩家在該層升級導致殺手低於玩家超過 5 等，上修為剛好低玩家 5 等
   if (isCalamity && DG && DG.dungeon && G && Array.isArray(G.clearedDungeons) && G.clearedDungeons.includes(DG.dungeon.id)) {
     const minClearedCalLv = Math.max(1, Math.min(100, (G.level || 1) - 5));
@@ -1300,8 +1300,14 @@ function runEnemyAction() {
     } else if (!BT.ironWillUsed && typeof hasEquippedPassive === 'function' && hasEquippedPassive('sc_iron_will') && totalDmg >= G.hp && G.hp > 0) {
       BT.ironWillUsed = true;
       totalDmg = Math.max(0, G.hp - 1);
-      addFloatText('堅毅之心 1HP!', 142, 148, '#ffe066');
-      armNote += '（堅毅之心保 1HP）';
+      if (BT.pStatus && Array.isArray(BT.pStatus.poisonStacks) && BT.pStatus.poisonStacks.length) {
+        BT.pStatus.poisonStacks = [];
+        addFloatText('堅毅之心 1HP! 淨化', 142, 148, '#ffe066');
+        armNote += '（堅毅之心保 1HP 並淨化中毒）';
+      } else {
+        addFloatText('堅毅之心 1HP!', 142, 148, '#ffe066');
+        armNote += '（堅毅之心保 1HP）';
+      }
     }
     G.hp = Math.max(0, G.hp - totalDmg);
     BT.totalDmgTaken = (BT.totalDmgTaken || 0) + totalDmg;
@@ -1365,11 +1371,12 @@ function finishEnemyTurnEnd(forceEnd = false) {
       setBattleLog(`🍞 料理再生效果發動，恢復 ${fHeal} HP！`, 'heal');
     }
     if (typeof hasEquippedPassive === 'function') {
+      const _regenHealMul = hasEquippedPassive('pas_heal_master') ? 1.5 : 1.0;
       if (hasEquippedPassive('pas_regen_hp')) {
-        const pHeal = Math.max(1, Math.round(maxHpForLv(G.level) * 0.05));
+        const pHeal = Math.max(1, Math.ceil(maxHpForLv(G.level) * 0.05 * _regenHealMul));
         G.hp = Math.min(maxHpForLv(G.level), G.hp + pHeal);
         addFloatText(`+${pHeal} HP`, 148, 152, '#7ef2c8');
-        setBattleLog(`💚 被動【再生力】回復 ${pHeal} HP（5%）！`, 'heal');
+        setBattleLog(`💚 被動【再生力】回復 ${pHeal} HP${_regenHealMul > 1 ? '（回復大師×1.5）' : '（5%）'}！`, 'heal');
       }
       if (hasEquippedPassive('pas_regen_mp')) {
         const pMp = Math.max(1, Math.ceil(maxMpForLv(G.level) * 0.05));
@@ -1378,22 +1385,16 @@ function finishEnemyTurnEnd(forceEnd = false) {
         setBattleLog(`💙 被動【魔導再生】回復 ${pMp} MP（5%）！`, 'heal');
       }
       if (hasEquippedPassive('sc_mini_regen')) {
-        const mHp = Math.max(1, Math.ceil(maxHpForLv(G.level) * 0.03));
+        const mHp = Math.max(1, Math.ceil(maxHpForLv(G.level) * 0.03 * _regenHealMul));
         G.hp = Math.min(maxHpForLv(G.level), G.hp + mHp);
         addFloatText(`+${mHp} HP`, 154, 140, '#7ef2c8');
-        setBattleLog(`💚 技能卡【小再生】回復 ${mHp} HP（3%）！`, 'heal');
+        setBattleLog(`💚 技能卡【小再生】回復 ${mHp} HP${_regenHealMul > 1 ? '（回復大師×1.5）' : '（3%）'}！`, 'heal');
       }
       if (hasEquippedPassive('sc_mini_mp_regen')) {
         const mMp = Math.max(1, Math.ceil(maxMpForLv(G.level) * 0.03));
         G.mp = Math.min(maxMpForLv(G.level), G.mp + mMp);
         addFloatText(`+${mMp} MP`, 172, 140, '#7cc0ff');
         setBattleLog(`💙 技能卡【小魔導再生】回復 ${mMp} MP（3%）！`, 'heal');
-      }
-      if (hasEquippedPassive('sc_abyss_gaze') && G.hp > 0) {
-        const aLoss = Math.max(1, Math.ceil(maxHpForLv(G.level) * 0.30));
-        G.hp = Math.max(1, G.hp - aLoss);
-        addFloatText(`深淵 -${aLoss}`, 152, 130, '#e879f9');
-        setBattleLog(`👁️ 技能卡【深淵凝視】反噬，損失 ${aLoss} HP（30%）！`, 'enemy');
       }
     }
     if (BT.buffs.foodMpRegen > 0) {
@@ -1748,16 +1749,20 @@ function renderBattleUI() {
   if (BT.menuView === 'main') {
     grid.className = 'battle-main-grid';
     const wep = getWeapon();
+    const isRiftBattle = !!(DG && DG.isRift);
     const isBoss = BT.entity.isBigBoss || BT.entity.isMidBoss;
     const isCalFlee = !!(BT.calamity && BT.calamity.active);
-    const fleeLabel = isCalFlee ? (BT.calamity.family === 'elder' ? '快逃……' : '拼死逃離') : '逃跑';
-    const fleeSub = isBoss ? 'Boss戰無法逃跑' : (isCalFlee ? '答題正確即可無傷逃脫（答錯扣15%HP）' : '撤退回入口');
+    const fleeLabel = isRiftBattle ? '無法逃跑' : (isCalFlee ? (BT.calamity.family === 'elder' ? '快逃……' : '拼死逃離') : '逃跑');
+    const fleeSub = isRiftBattle ? '次元裂縫中無法逃離戰鬥' : (isBoss ? 'Boss戰無法逃跑' : (isCalFlee ? '答題正確即可無傷逃脫（答錯扣15%HP）' : '撤退回入口'));
     const btns = [
       { cls:'atk', icon:pxIcon('sword', 18), label:'普通攻擊', sub:`武器Lv.${wep.level}・0消耗`, disabled: BT.busy, onClick: () => executePlayerSkill(SKILLS.normal) },
       { cls:'skl', icon:pxIcon('star', 18), label:'技能',     sub:'查看全部招式',             disabled: BT.busy, onClick: () => { AudioSys.sfxClick(); BT.menuView = 'skills'; renderBattleUI(); } },
-      { cls:'itm', icon:pxIcon('potion', 18), label:'道具',     sub:`紅${G.items.hpPot} / 藍${G.items.mpPot}`, disabled: BT.busy, onClick: () => { AudioSys.sfxClick(); BT.menuView = 'items'; renderBattleUI(); } },
-      { cls:'',    icon:pxIcon('run', 18), label:fleeLabel,  sub: fleeSub, disabled: BT.busy || isBoss, onClick: () => {
-        if (!BT || BT.busy || isBoss) return;
+      { cls:'itm', icon:pxIcon('potion', 18), label:'道具',     sub: isRiftBattle ? '次元裂縫禁用道具' : `紅${G.items.hpPot} / 藍${G.items.mpPot}`, disabled: BT.busy || isRiftBattle, onClick: () => {
+        if (isRiftBattle) { AudioSys.sfxWrong(); return showToast('🌌 次元裂縫中禁止使用任何道具！'); }
+        AudioSys.sfxClick(); BT.menuView = 'items'; renderBattleUI();
+      }},
+      { cls:'',    icon:pxIcon('run', 18), label:fleeLabel,  sub: fleeSub, disabled: BT.busy || isBoss || isRiftBattle, onClick: () => {
+        if (!BT || BT.busy || isBoss || isRiftBattle) return;
         clearTimeout(BT.autoTimer);
         if (isCalFlee && typeof launchSingleQuiz === 'function') {
           const calEnt = BT.entity;
@@ -2304,18 +2309,15 @@ function executePlayerSkill(sk) {
       if (sk.id !== 'normal' && typeof hasEquippedPassive === 'function' && hasEquippedPassive('sc_abyss_gaze')) {
         dmg = Math.ceil(dmg * 2);
       }
-      // 技能卡：靈魂汲取（僅限近戰職業，回復造成傷害 10% HP）
-      if (dmg > 0 && typeof hasEquippedPassive === 'function' && hasEquippedPassive('sc_soul_siphon') && canClassUseSkillCard(G.classId, 'sc_soul_siphon')) {
-        const sHeal = Math.max(1, Math.ceil(dmg * 0.10));
-        G.hp = Math.min(maxHpForLv(G.level), G.hp + sHeal);
-        addFloatText(`+${sHeal} HP`, 162, 168, '#ff9aa2');
-      }
-      // 技能卡：時光迴響（僅限遠程職業，主動攻擊技能 20% 機率額外追擊 50% 威力）
-      if (sk.id !== 'normal' && dmg > 0 && tgt.hp - dmg > 0 && typeof hasEquippedPassive === 'function' && hasEquippedPassive('sc_chronos_echo') && canClassUseSkillCard(G.classId, 'sc_chronos_echo') && Math.random() < 0.20) {
+      // 技能卡：時光迴響（僅限遠程職業，主動攻擊技能 50% 機率額外追擊 50% 威力並回復 10% 最大 MP）
+      if (sk.id !== 'normal' && dmg > 0 && tgt.hp - dmg > 0 && typeof hasEquippedPassive === 'function' && hasEquippedPassive('sc_chronos_echo') && canClassUseSkillCard(G.classId, 'sc_chronos_echo') && Math.random() < 0.50) {
         const echoDmg = Math.max(1, Math.ceil(dmg * 0.50));
+        const echoMp = Math.max(1, Math.ceil(maxMpForLv(G.level) * 0.10));
         dmg += echoDmg;
+        G.mp = Math.min(maxMpForLv(G.level), G.mp + echoMp);
         addFloatText(`時光迴響 +${echoDmg}!`, 440, 128, '#82d0f5');
-        setBattleLog(`⏳ 【時光迴響】發動！額外追擊 ${echoDmg} 傷害！`, 'heal');
+        addFloatText(`+${echoMp} MP`, 176, 152, '#7cc0ff');
+        setBattleLog(`⏳ 【時光迴響】發動！額外追擊 ${echoDmg} 傷害並回復 ${echoMp} MP！`, 'heal');
       }
 
       // 災厄種位格威壓與專屬護盾機制
@@ -2415,6 +2417,34 @@ function executePlayerSkill(sk) {
     let wepNote = '';
     if (sk.assassinateChance) {
       wepNote = isBossTarget ? '（對Boss無法秒殺）' : '（未觸發秒殺）';
+    }
+    // 技能卡：靈魂汲取（單次行動結算一次，上限為最大 HP 的 15%）
+    if (totalDmgAll > 0 && typeof hasEquippedPassive === 'function' && hasEquippedPassive('sc_soul_siphon') && canClassUseSkillCard(G.classId, 'sc_soul_siphon')) {
+      const capHeal = Math.max(1, Math.ceil(maxHpForLv(G.level) * 0.15));
+      const sHeal = Math.min(capHeal, Math.max(1, Math.ceil(totalDmgAll * 0.10)));
+      G.hp = Math.min(maxHpForLv(G.level), G.hp + sHeal);
+      addFloatText(`+${sHeal} HP`, 162, 168, '#ff9aa2');
+      wepNote += `（靈魂汲取 +${sHeal}HP）`;
+    }
+    // 技能卡：幸運刺擊／幸運射擊（爆擊時返還一半消耗）
+    if (anyCrit && (sk.id === 'sc_lucky_stab' || sk.id === 'sc_lucky_shot') && realCost > 0) {
+      const refVal = Math.max(1, Math.ceil(realCost * 0.5));
+      if (sk.costType === 'hp') {
+        G.hp = Math.min(maxHpForLv(G.level), G.hp + refVal);
+        addFloatText(`🍀+${refVal} HP`, 148, 152, '#a7f3d0');
+        wepNote += `（幸運返還 +${refVal}HP）`;
+      } else if (sk.costType === 'mp') {
+        G.mp = Math.min(maxMpForLv(G.level), G.mp + refVal);
+        addFloatText(`🍀+${refVal} MP`, 176, 152, '#93c5fd');
+        wepNote += `（幸運返還 +${refVal}MP）`;
+      }
+    }
+    // 技能卡：深淵凝視（方案 A：每次施放主動攻擊技能後立即反噬損失 15% 最大 HP）
+    if (sk.id !== 'normal' && totalDmgAll > 0 && typeof hasEquippedPassive === 'function' && hasEquippedPassive('sc_abyss_gaze') && G.hp > 0) {
+      const aLoss = Math.max(1, Math.ceil(maxHpForLv(G.level) * 0.15));
+      G.hp = Math.max(1, G.hp - aLoss);
+      addFloatText(`深淵 -${aLoss}`, 152, 130, '#e879f9');
+      wepNote += `（深淵反噬 -${aLoss}HP）`;
     }
     if (wep.effect === 'lifesteal' && totalDmgAll > 0) {
       const ls = Math.max(1, Math.round(totalDmgAll * 0.12));
@@ -2530,10 +2560,42 @@ function runCompanionAndEnemyTurn() {
       }
     }
 
-    // 2. 回復類／具備回復能力隨從（未觸發嘲諷時）：回復量 N:20% / R:30% / SSR:40% 最大 HP
+    // 1.5 回復類 UR 隨從（回復／神話／輔助）：50% 回復 60% 最大 HP、30% 回復 40% 最大 MP、10% 給予隨機增益（剩餘 10% 協助攻擊）
+    const isUrComp = !!(c.rarity === 'UR' || c.rarityKey === 'ur');
+    const isUrHealSupport = isUrComp && (c.role === '回復' || c.role === '神話' || c.role === '輔助');
+    if (!specialTriggered && isUrHealSupport) {
+      const urRoll = Math.random();
+      if (urRoll < 0.50) {
+        specialTriggered = true;
+        const ch = Math.max(1, Math.ceil(maxHp * 0.60));
+        G.hp = Math.min(maxHp, G.hp + ch);
+        addFloatText(`+${ch} HP`, 165, 185, '#68f2b8');
+        compMsg += `${c.name}施放奇蹟治癒，回復 ${ch} HP（60%）！`;
+      } else if (urRoll < 0.80) {
+        specialTriggered = true;
+        const cm = Math.max(1, Math.ceil(maxMp * 0.40));
+        G.mp = Math.min(maxMp, G.mp + cm);
+        addFloatText(`+${cm} MP`, 165, 198, '#7cc0ff');
+        compMsg += `${c.name}灌注魔力，回復 ${cm} MP（40%）！`;
+      } else if (urRoll < 0.90) {
+        specialTriggered = true;
+        const buffPool = [
+          { key: 'atk',   label: '攻擊強化 (×1.5)', color: '#ff9b6a' },
+          { key: 'def',   label: '防禦強化 (×1.5)', color: '#7cc0ff' },
+          { key: 'crit',  label: '爆擊增強 (+20%)', color: '#ffe066' },
+          { key: 'aegis', label: '絕對護盾 (減傷40%)', color: '#a7f3d0' }
+        ];
+        const pick = buffPool[Math.floor(Math.random() * buffPool.length)];
+        BT.buffs[pick.key] = Math.max(BT.buffs[pick.key] || 0, 3);
+        addFloatText(`✨${pick.label}`, 160, 174, pick.color);
+        compMsg += `${c.name}賦予主角隨機增益【${pick.label}】（3 回合）！`;
+      }
+    }
+
+    // 2. 一般回復類／具備回復能力隨從（未觸發嘲諷與 UR 專屬技能時）：回復量 N:20% / R:30% / SSR:40% 最大 HP
     const healChance = Math.min(0.95, ((c.role === '回復' || c.role === '神話') ? 0.65 : 0.45) + _seraphCompBonus);
     const healThresh = (c.role === '回復' || c.role === '神話') ? 0.92 : 0.85;
-    if (!specialTriggered && c.heal > 0 && G.hp < maxHp * healThresh && Math.random() < healChance) {
+    if (!specialTriggered && !isUrHealSupport && c.heal > 0 && G.hp < maxHp * healThresh && Math.random() < healChance) {
       specialTriggered = true;
       const healPct = (typeof getCompanionHealPctByRarity === 'function')
         ? getCompanionHealPctByRarity(c)
@@ -2544,11 +2606,10 @@ function runCompanionAndEnemyTurn() {
       compMsg += `${c.name}施放回復，恢復 ${ch} HP（${Math.round(healPct * 100)}%）！`;
     }
 
-    // 3. 輔助／神話類隨從（未觸發其他特殊技能時）：機率回復 MP（一般 6% / UR 10%）
-    const isUrComp = !!(c.rarity === 'UR' || c.rarityKey === 'ur');
-    if (!specialTriggered && (c.role === '輔助' || c.role === '神話') && G.mp < maxMp && Math.random() < Math.min(0.95, (isUrComp ? 0.45 : 0.35) + _seraphCompBonus)) {
+    // 3. 一般輔助／神話類隨從（未觸發其他特殊技能時）：機率回復 MP（6%）
+    if (!specialTriggered && !isUrHealSupport && (c.role === '輔助' || c.role === '神話') && G.mp < maxMp && Math.random() < Math.min(0.95, 0.35 + _seraphCompBonus)) {
       specialTriggered = true;
-      const cm = Math.max(2, Math.round(maxMp * (isUrComp ? 0.10 : 0.06)));
+      const cm = Math.max(2, Math.round(maxMp * 0.06));
       G.mp = Math.min(maxMp, G.mp + cm);
       addFloatText(`+${cm} MP`, 165, 198, '#7cc0ff');
       compMsg += `${c.name}支援回魔 +${cm} MP！`;
@@ -2634,40 +2695,58 @@ function openReviveQuizModal() {
     if (typeof updateTopHud === 'function') updateTopHud();
     showToast(msg);
   };
+  const isRiftBattle = !!(DG && DG.isRift);
+  const canRiftRevive = !isRiftBattle || ((DG.riftRevivesLeft || 0) > 0);
   openModal(`
     <div class="modal-header">
-      <h2>💀 戰鬥失敗 — 答題復活試煉</h2>
+      <h2>${isRiftBattle ? '👁️ 次元裂縫 — 力竭倒下' : '💀 戰鬥失敗 — 答題復活試煉'}</h2>
     </div>
-    <p style="font-size:13px;margin-top:0;">冒險者力竭倒下了！選擇你的年級與學期並答對 <strong>1 題自然科題目</strong>，即可原地奇蹟復活（恢復 <strong>60% HP 與 60% MP</strong>）繼續戰鬥！</p>
-    <div class="form-row">
-      <label>選擇作答題庫（先選國中／高中，再選科目）</label>
-      ${buildQuestionBankPickerHtml('reviveSemSel', G.quizSem)}
-    </div>
+    ${canRiftRevive ? `
+      <p style="font-size:13px;margin-top:0;">冒險者力竭倒下了！選擇你的年級與學期並答對 <strong>1 題自然科題目</strong>，即可原地奇蹟復活（恢復 <strong>60% HP 與 60% MP</strong>）繼續戰鬥！${isRiftBattle ? '<br><span style="color:#ff9ef2;font-weight:700;">⚠️ 次元裂縫每場僅限復活 1 次（這是你最後的復活機會）！</span>' : ''}</p>
+      <div class="form-row">
+        <label>選擇作答題庫（先選國中／高中，再選科目）</label>
+        ${buildQuestionBankPickerHtml('reviveSemSel', G.quizSem)}
+      </div>
+    ` : `
+      <p style="font-size:13px;margin-top:0;color:#ff94a8;"><strong>☠ 次元裂縫的復活機會（1/1）已經用盡！</strong><br>你被混亂的裂隙彈回了艾瑟利亞城鎮，本次探索獲得的經驗與金幣將會保留。</p>
+    `}
     <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;">
-      <button class="btn btn-danger" id="btnGiveUpBattle">🏳️ 放棄並傳送至公會門前</button>
-      <button class="btn btn-primary" id="btnStartReviveQuiz">🧠 答題原地復活</button>
+      <button class="btn btn-danger" id="btnGiveUpBattle">${canRiftRevive ? '🏳️ 放棄並傳送至公會門前' : '🏘️ 返回艾瑟利亞城鎮'}</button>
+      ${canRiftRevive ? '<button class="btn btn-primary" id="btnStartReviveQuiz">🧠 答題原地復活</button>' : ''}
     </div>
   `);
   $('btnGiveUpBattle').onclick = () => {
-    returnToSafeSpot('已自動傳送至冒險者公會門前並回復全部狀態。');
+    const mmWrap = $('minimapWrap');
+    if (mmWrap) mmWrap.style.display = '';
+    returnToSafeSpot(isRiftBattle ? '👁️ 次元裂縫挑戰結束，已安全傳送回冒險者公會門前並回復狀態。' : '已自動傳送至冒險者公會門前並回復全部狀態。');
   };
-  $('btnStartReviveQuiz').onclick = () => {
-    G.quizSem = $('reviveSemSel').value;
-    persist();
-    launchSingleQuiz(G.quizSem, (correct) => {
-      if (correct && BT) {
-        G.hp = Math.max(1, Math.round(maxHpForLv(G.level) * 0.6));
-        G.mp = Math.max(1, Math.round(maxMpForLv(G.level) * 0.6));
-        BT.busy = false;
-        persist();
-        renderBattleUI();
-        setBattleLog('✨ 答題復活成功！已恢復 60% HP 與 60% MP，繼續戰鬥！');
-        showToast('✨ 奇蹟復活！繼續迎戰！');
-      } else {
-        returnToSafeSpot('😢 復活失敗，已傳送回冒險者公會門前並回復全部狀態。');
-      }
-    }, '復活試煉');
-  };
+  if ($('btnStartReviveQuiz') && canRiftRevive) {
+    $('btnStartReviveQuiz').onclick = () => {
+      G.quizSem = $('reviveSemSel').value;
+      persist();
+      launchSingleQuiz(G.quizSem, (correct) => {
+        if (correct && BT) {
+          if (isRiftBattle && DG) {
+            DG.riftRevivesLeft = Math.max(0, (DG.riftRevivesLeft || 0) - 1);
+            if (typeof updateDungeonHeader === 'function') updateDungeonHeader();
+          }
+          G.hp = Math.max(1, Math.round(maxHpForLv(G.level) * 0.6));
+          G.mp = Math.max(1, Math.round(maxMpForLv(G.level) * 0.6));
+          BT.busy = false;
+          persist();
+          renderBattleUI();
+          setBattleLog(isRiftBattle
+            ? '✨ 次元裂縫最後一次復活成功！已恢復 60% HP 與 60% MP！'
+            : '✨ 答題復活成功！已恢復 60% HP 與 60% MP，繼續戰鬥！');
+          showToast(isRiftBattle ? '✨ 奇蹟復活！（本場裂縫復活機會已用盡）' : '✨ 奇蹟復活！繼續迎戰！');
+        } else {
+          const mmWrap = $('minimapWrap');
+          if (mmWrap) mmWrap.style.display = '';
+          returnToSafeSpot('😢 復活失敗，已傳送回冒險者公會門前並回復全部狀態。');
+        }
+      }, '復活試煉');
+    };
+  }
 }
 
 function handleBattleWin() {
@@ -2715,7 +2794,7 @@ function handleBattleWin() {
       if (typeof showToast === 'function') showToast(`🍽️ 戰前餐【${endName}】的效果已結束。`);
     }
   }
-  const shardGain = isBig ? 5 : isMid ? 3 : 1;
+  let shardGain = isBig ? 5 : isMid ? 3 : 1;
   const rar = rarityForDungeonLv(DG.dungeon.minLv, isBig || isMid);
   G.shardsByRarity[rar.id] = (G.shardsByRarity[rar.id] || 0) + shardGain;
 
@@ -2740,6 +2819,14 @@ function handleBattleWin() {
       const extra = rollDungeonHomesteadDrop('normalMob');
       if (extra && extra.length) hsDrops = hsDrops.concat(extra);
     }
+  }
+  // 尋寶直覺追加：勝戰 20% 機率額外獲得 1 個武器／稀有度碎片
+  if (typeof hasEquippedPassive === 'function' && hasEquippedPassive('sc_treasure_sense') && Math.random() < 0.20) {
+    G.shards.weapon = (G.shards.weapon || 0) + 1;
+    if (G.shardsByRarity && rar && rar.id) {
+      G.shardsByRarity[rar.id] = (G.shardsByRarity[rar.id] || 0) + 1;
+    }
+    shardGain += 1;
   }
   let killerCoreGain = 0;
   if (isCalWin) {
@@ -2790,22 +2877,28 @@ function handleBattleWin() {
     extraLootChips.push({ icon: shardIconHtml(rar.id, 18), text: `${rar.name}碎片 +${shardGain}`, border: rar.color });
   } else if (isBig) {
     DG.bossDefeated = true;
-    const isFirstClearD8 = (DG.dungeon.id === 8 && !G.clearedDungeons.includes(8));
-    if (!G.clearedDungeons.includes(DG.dungeon.id)) G.clearedDungeons.push(DG.dungeon.id);
-    if (typeof updateQuestProgress === 'function') {
-      updateQuestProgress('dungeon_clear', 1, { dungeonId: DG.dungeon.id });
+    if (DG.isRift) {
+      winTitle = '👁️ 討伐裂縫深處守門者！';
+      winNotice = '後方「🌌 次元裂縫神話寶箱」已解鎖，快上前領取神話級裝備！';
+      extraLootChips.push({ icon: shardIconHtml(rar.id, 18), text: `${rar.name}碎片 +${shardGain}`, border: rar.color });
+    } else {
+      const isFirstClearD8 = (DG.dungeon.id === 8 && !G.clearedDungeons.includes(8));
+      if (!G.clearedDungeons.includes(DG.dungeon.id)) G.clearedDungeons.push(DG.dungeon.id);
+      if (typeof updateQuestProgress === 'function') {
+        updateQuestProgress('dungeon_clear', 1, { dungeonId: DG.dungeon.id });
+      }
+      if (isFirstClearD8 && typeof ensureStoryState === 'function') {
+        const st = ensureStoryState();
+        if (!st.seenEnding) st.pendingEnding = true;
+      }
+      const bossAcc = createDungeonBossAccessory(DG.dungeon);
+      G.accessories.push(bossAcc);
+      const accRarCol = rarityByName(bossAcc.rarity).color;
+      winTitle = '👑 討伐大 Boss 勝利！';
+      winNotice = `獲得專屬飾品「${bossAcc.name}（${bossAcc.rarity}）」，後方稀有寶箱已解鎖！`;
+      extraLootChips.push({ icon: '💍', text: `${bossAcc.name}（${bossAcc.rarity}）`, border: accRarCol });
+      extraLootChips.push({ icon: shardIconHtml(rar.id, 18), text: `${rar.name}碎片 +${shardGain}`, border: rar.color });
     }
-    if (isFirstClearD8 && typeof ensureStoryState === 'function') {
-      const st = ensureStoryState();
-      if (!st.seenEnding) st.pendingEnding = true;
-    }
-    const bossAcc = createDungeonBossAccessory(DG.dungeon);
-    G.accessories.push(bossAcc);
-    const accRarCol = rarityByName(bossAcc.rarity).color;
-    winTitle = '👑 討伐大 Boss 勝利！';
-    winNotice = `獲得專屬飾品「${bossAcc.name}（${bossAcc.rarity}）」，後方稀有寶箱已解鎖！`;
-    extraLootChips.push({ icon: '💍', text: `${bossAcc.name}（${bossAcc.rarity}）`, border: accRarCol });
-    extraLootChips.push({ icon: shardIconHtml(rar.id, 18), text: `${rar.name}碎片 +${shardGain}`, border: rar.color });
   } else {
     if (isCalWin) {
       winTitle = '☠ 討伐殺手怪物成功！';

@@ -4,6 +4,68 @@
    ============================================================ */
 function openChestModal(ch) {
   AudioSys.sfxChest();
+  if (ch.isRiftMythic && typeof rollRiftMythicReward === 'function') {
+    ch.opened = true;
+    DG.bossChestOpened = true;
+    const rolled = rollRiftMythicReward();
+    const item = rolled.item;
+    const bonusGold = 5000;
+    G.gold = (G.gold || 0) + bonusGold;
+    if (!G.items) G.items = {};
+    G.items.killerCore = (G.items.killerCore || 0) + 2;
+    persist();
+
+    const finishRift = () => {
+      closeModal();
+      const mmWrap = $('minimapWrap');
+      if (mmWrap) mmWrap.style.display = '';
+      DG = null;
+      BT = null;
+      if (typeof enterTown === 'function') enterTown({ x: 320, y: 245, dir: 'up' });
+      else setMode('town');
+      showToast(`🌌 征服「次元裂縫」！獲得神話級【${item.name}】並平安返回城鎮！`);
+    };
+
+    const kindLabel = rolled.kind === 'weapon' ? '⚔️ 裂縫神話武器' : rolled.kind === 'armor' ? '🛡️ 裂縫神話防具' : '💍 裂縫神話飾品';
+    const statLine = rolled.kind === 'weapon'
+      ? `攻擊力 +${item.atk}｜屬性：${elemById(item.element).icon} ${elemById(item.element).name}`
+      : rolled.kind === 'armor'
+        ? `防禦力 +${item.def}｜殺手剋星共鳴`
+        : (item.affixes || []).map(a => `${a.label}+${a.val}${a.unit || ''}`).join('｜');
+    const blockReason = rolled.kind === 'weapon' ? getWeaponEquipBlockReason(item) : null;
+    const canEquipDirect = rolled.kind === 'weapon' || rolled.kind === 'armor';
+
+    openModal(`
+      <div class="modal-header" style="border-bottom-color:rgba(255,108,230,0.55);">
+        <h2 style="color:#ff9ef2;">🌌 次元裂縫深處・神話寶箱！</h2>
+        <button class="close-btn" id="mClose">✕</button>
+      </div>
+      <div class="card-item selected" style="border-color:#ff6ce6;background:rgba(32,12,42,0.9);margin-bottom:12px;">
+        <div style="font-size:12px;color:#ffb8f6;font-weight:700;margin-bottom:4px;">${kindLabel}</div>
+        <div style="font-size:17px;font-weight:900;color:#fff0fd;margin-bottom:4px;">✨ ${item.name}（${item.rarity}）</div>
+        <div style="font-size:12.5px;color:#ffe6a3;">${statLine}</div>
+        <div style="margin-top:8px;font-size:12px;color:#a7f3d0;font-weight:700;">🎁 額外征服賞賜：💰 ${bonusGold} 金幣 ＋ ☠️ 暗夜魔核 ×2</div>
+        <div style="margin-top:5px;font-size:11.5px;color:#c7b8d8;">領取後將安全脫離次元裂縫並返回艾瑟利亞城鎮。</div>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;">
+        ${canEquipDirect ? `<button class="btn btn-primary" id="btnRiftEquipNow" ${blockReason ? 'disabled' : ''}>${blockReason ? `🔒 ${blockReason}` : '立即裝備並返城'}</button>` : ''}
+        <button class="btn btn-primary" id="btnRiftKeep">${canEquipDirect ? '收入背包並返城' : '收下並返回城鎮'}</button>
+      </div>
+    `);
+    $('mClose').onclick = $('btnRiftKeep').onclick = finishRift;
+    if ($('btnRiftEquipNow') && canEquipDirect) {
+      $('btnRiftEquipNow').onclick = () => {
+        if (rolled.kind === 'armor') {
+          G.equippedArmorId = item.id; persist(); showToast(`🛡️ 已換穿神話防具 ${item.name}！`); finishRift();
+        } else {
+          const reason = getWeaponEquipBlockReason(item);
+          if (reason) return showToast(`🔒 無法裝備（${reason}），已收進背包！`);
+          G.equippedWeaponId = item.id; persist(); showToast(`⚔️ 已裝備神話武器 ${item.name}！`); finishRift();
+        }
+      };
+    }
+    return;
+  }
   if (ch.rare) {
     // Big Boss Rare Chest: Gear level strictly = (4F highest monster lv - 1) = max(1, minLv + 2) to prevent power creep!
     ch.opened = true;

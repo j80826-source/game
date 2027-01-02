@@ -1514,10 +1514,14 @@ function hasUnlockedCalamityForge() {
 function openBlacksmithModal(npc, view = 'hub') {
   const smithNpc = npc || TOWN_NPCS.find(n => n.id === 'npc_smith');
   const wep = (typeof getWeapon === 'function') ? getWeapon() : null;
+  const arm = (typeof getArmor === 'function') ? getArmor() : null;
   const upgCost = (wep && typeof getWeaponUpgradeCost === 'function') ? getWeaponUpgradeCost(wep) * 25 : 150;
   const upgGain = (wep && typeof getWeaponUpgradeGain === 'function') ? getWeaponUpgradeGain(wep) : 3;
+  const armUpgCost = (arm && typeof getArmorUpgradeCost === 'function') ? getArmorUpgradeCost(arm) * 25 : 150;
+  const armUpgGain = (arm && typeof getArmorUpgradeGain === 'function') ? getArmorUpgradeGain(arm) : 3;
   const maxForgeLv = (typeof MAX_FORGE_LV !== 'undefined') ? MAX_FORGE_LV : 5;
   const isWepMaxed = wep && (wep.upgLv || 0) >= maxForgeLv;
+  const isArmMaxed = arm && (arm.upgLv || 0) >= maxForgeLv;
   const calUnlocked = hasUnlockedCalamityForge();
   const coreCnt = (typeof getKillerCoreCount === 'function') ? getKillerCoreCount() : ((G.items && G.items.killerCore) || 0);
   const coreInfo = calUnlocked ? `｜暗夜魔核：<strong style="color:#e879f9;">${coreCnt}</strong>` : '';
@@ -1528,8 +1532,8 @@ function openBlacksmithModal(npc, view = 'hub') {
       <div class="npc-hub-grid">
         <button type="button" class="npc-hub-card tone-red" onclick="openBlacksmithModal(null, 'upgrade')">
           ${_npcIcon('anvil', 40)}
-          <div class="npc-hub-title">武器強化</div>
-          <div class="npc-hub-sub">${wep ? `${wep.name} (+${wep.upgLv || 0}/${maxForgeLv})` : '目前未裝備武器'}</div>
+          <div class="npc-hub-title">裝備強化</div>
+          <div class="npc-hub-sub">武器 (+${wep ? (wep.upgLv || 0) : 0}/${maxForgeLv})・防具 (+${arm ? (arm.upgLv || 0) : 0}/${maxForgeLv})</div>
         </button>
         <button type="button" class="npc-hub-card tone-blue" onclick="openBlacksmithModal(null, 'shop')">
           ${_npcIcon('shield', 40)}
@@ -1562,12 +1566,17 @@ function openBlacksmithModal(npc, view = 'hub') {
       ${renderNpcHeader(smithNpc, `<br>目前金幣：<strong>${G.gold || 0}</strong>`)}
       <div class="npc-sub-bar">
         <button type="button" class="dg-btn" onclick="openBlacksmithModal(null, 'hub')">← 返回鐵匠舖</button>
-        <span class="npc-sub-title">強化當前武器</span>
+        <span class="npc-sub-title">武器與防具強化（上限 +${maxForgeLv} 級）</span>
       </div>
-      <div class="card-item selected" style="padding:14px;">
-        <div style="font-size:15px;font-weight:800;color:#ffe6a3;">${wep ? `${wep.name} (+${wep.upgLv || 0}/${maxForgeLv})` : '未裝備武器'}</div>
-        <div style="font-size:12px;color:#d6c8ad;margin:6px 0 12px;">${isWepMaxed ? '此武器已達最高鍛造上限 (+5級)' : `目前攻擊力 ${wep ? wep.atk : 0}｜強化後攻擊力 +${upgGain}（費用 ${upgCost} 金幣）`}</div>
-        ${wep ? `<button type="button" class="btn btn-primary" style="width:100%;padding:12px;font-size:15px;" ${isWepMaxed ? 'disabled' : `onclick="forgeUpgradeCurrentWeapon(${upgCost}, ${upgGain})"`}>${isWepMaxed ? '已達上限 (+5級)' : `立即強化（${upgCost} 金幣）`}</button>` : ''}
+      <div class="card-item selected" style="padding:12px 14px;margin-bottom:10px;">
+        <div style="font-size:14.5px;font-weight:800;color:#ffe6a3;">⚔️ ${wep ? `${wep.name} (+${wep.upgLv || 0}/${maxForgeLv})` : '未裝備武器'}</div>
+        <div style="font-size:12px;color:#d6c8ad;margin:5px 0 10px;">${isWepMaxed ? `此武器已達最高鍛造上限 (+${maxForgeLv}級)` : `目前攻擊力 ${wep ? wep.atk : 0}｜強化後攻擊力 +${upgGain}（費用 ${upgCost} 金幣）`}</div>
+        ${wep ? `<button type="button" class="btn btn-primary" style="width:100%;padding:10px;font-size:14px;" ${isWepMaxed ? 'disabled' : `onclick="forgeUpgradeCurrentWeapon(${upgCost}, ${upgGain})"`}>${isWepMaxed ? `已達上限 (+${maxForgeLv}級)` : `強化武器（${upgCost} 金幣）`}</button>` : ''}
+      </div>
+      <div class="card-item selected" style="padding:12px 14px;border-color:#5dade2;">
+        <div style="font-size:14.5px;font-weight:800;color:#a8dcff;">🛡️ ${arm ? `${arm.name} (+${arm.upgLv || 0}/${maxForgeLv})` : '未裝備防具'}</div>
+        <div style="font-size:12px;color:#d6c8ad;margin:5px 0 10px;">${isArmMaxed ? `此防具已達最高鍛造上限 (+${maxForgeLv}級)` : `目前防禦力 ${arm ? arm.def : 0}｜強化後防禦力 +${armUpgGain}（費用 ${armUpgCost} 金幣）`}</div>
+        ${arm ? `<button type="button" class="btn btn-primary" style="width:100%;padding:10px;font-size:14px;" ${isArmMaxed ? 'disabled' : `onclick="forgeUpgradeCurrentArmor(${armUpgCost}, ${armUpgGain})"`}>${isArmMaxed ? `已達上限 (+${maxForgeLv}級)` : `強化防具（${armUpgCost} 金幣）`}</button>` : ''}
       </div>
     `, 'blacksmith');
     return;
@@ -1651,6 +1660,29 @@ function forgeUpgradeCurrentWeapon(cost, gain) {
   if (typeof persist === 'function') persist();
   if (typeof updateTopHud === 'function') updateTopHud();
   if (typeof showToast === 'function') showToast(`⚒️ 鍛造成功！${wep.name} 攻擊力 +${gain}！（+${wep.upgLv}/${maxForgeLv}）`);
+  openBlacksmithModal(TOWN_NPCS.find(n => n.id === 'npc_smith'), 'upgrade');
+}
+
+function forgeUpgradeCurrentArmor(cost, gain) {
+  const arm = (typeof getArmor === 'function') ? getArmor() : null;
+  if (!arm) return;
+  const maxForgeLv = (typeof MAX_FORGE_LV !== 'undefined') ? MAX_FORGE_LV : 5;
+  if ((arm.upgLv || 0) >= maxForgeLv) {
+    if (typeof showToast === 'function') showToast(`✅ 「${arm.name}」已達最高鍛造上限 (+${maxForgeLv})！`);
+    return;
+  }
+  if ((G.gold || 0) < cost) {
+    if (typeof AudioSys !== 'undefined') AudioSys.sfxWrong();
+    if (typeof showToast === 'function') showToast('金幣不足，無法強化防具！');
+    return;
+  }
+  G.gold -= cost;
+  arm.upgLv = Math.min(maxForgeLv, (arm.upgLv || 0) + 1);
+  arm.def = (arm.def || 3) + gain;
+  if (typeof AudioSys !== 'undefined') AudioSys.sfxChest();
+  if (typeof persist === 'function') persist();
+  if (typeof updateTopHud === 'function') updateTopHud();
+  if (typeof showToast === 'function') showToast(`🛡️ 鍛造成功！${arm.name} 防禦力 +${gain}！（+${arm.upgLv}/${maxForgeLv}）`);
   openBlacksmithModal(TOWN_NPCS.find(n => n.id === 'npc_smith'), 'upgrade');
 }
 

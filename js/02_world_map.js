@@ -1165,6 +1165,7 @@ function updateWorldCamera(instant = false) {
    ============================================================ */
 function updateWorldMap() {
   if (!WM) initWorldMapState();
+  if (window._riftCutsceneActive) return;
   if ($('modalBackdrop') && $('modalBackdrop').classList.contains('open')) return;
 
   if (WM.encounterCooldown > 0) WM.encounterCooldown--;
@@ -1275,6 +1276,12 @@ function updateWorldMap() {
   if (Math.hypot(WM.player.x - WM_TOWN_POS.x, WM.player.y - WM_TOWN_POS.y) < 62) {
     WM.nearbyInteract = { type: 'town', label: '🏘️ 進入艾瑟利亞城鎮 (E)' };
   }
+  if (!WM.nearbyInteract && typeof isRiftUnlocked === 'function' && isRiftUnlocked()) {
+    const rp = getWmRiftPos();
+    if (Math.hypot(WM.player.x - rp.x, WM.player.y - rp.y) < 62) {
+      WM.nearbyInteract = { type: 'rift', label: '👁️ 凝視次元裂縫 (E)' };
+    }
+  }
   if (!WM.nearbyInteract) {
     for (const dg of DUNGEONS) {
       const dp = getWmDungeonPos(dg);
@@ -1333,6 +1340,9 @@ function triggerWorldInteract() {
     AudioSys.sfxClick();
     if (typeof enterTown === 'function') enterTown();
     else setMode('town');
+  } else if (it.type === 'rift') {
+    AudioSys.sfxClick();
+    openRiftEntryModal();
   } else if (it.type === 'dungeon') {
     AudioSys.sfxClick();
     openDungeonEntryModal(it.target);
@@ -1722,6 +1732,15 @@ function renderWorldMap() {
     ctx.fillRect(sx - 62, sy - 76, 124, 16);
     ctx.fillStyle = locked ? '#b8b2cc' : (isActiveRun ? '#ffe066' : (cleared ? '#7ef2c8' : '#ffd2d7'));
     ctx.fillText(`${isActiveRun ? '📍' : ''}${dg.id}.${dg.name} Lv.${dg.minLv}`, sx, sy - 64);
+  }
+
+  // 3b. 破關後終局入口：北方正中央「次元裂縫」（手繪蠟筆巨眼，虹膜會隨時追蹤並往下凝視主角）
+  if (typeof isRiftUnlocked === 'function' && isRiftUnlocked()) {
+    const rp = getWmRiftPos();
+    const rsx = rp.x + ox, rsy = rp.y + oy;
+    if (rsx > -140 && rsx < WM_VIEW_W + 140 && rsy > -160 && rsy < WM_VIEW_H + 160) {
+      drawWorldRiftEyeGate(ctx, rsx, rsy, animTick, WM.player.x + ox, WM.player.y + oy);
+    }
   }
 
   // 4. 專屬 Y 軸深度排序圖層（障礙物：樹／柱子／岩石 + 收集物 + 怪物 + 隨從 + 主角）
@@ -2221,11 +2240,297 @@ function drawWorldNorthCrayonRift(c, ox, oy, tick) {
 /* ============================================================
    11. 精簡版快速移動選單（僅保留城鎮與探索中的地下城）
    ============================================================ */
+function getWmRiftPos() {
+  return sectorCenterPos(2, 0);
+}
+
+const _riftEyeAssets = (() => {
+  const mk = (src) => { const im = new Image(); im.src = src; return im; };
+  return {
+    full:   mk('assets/rift/rift_eye_gate.png'),
+    sclera: mk('assets/rift/rift_eye_sclera.png'),
+    iris:   mk('assets/rift/rift_eye_iris.png')
+  };
+})();
+
+function drawWorldRiftEyeGate(c, sx, sy, tick, playerSx, playerSy) {
+  // 固定不動、無晃動縮放；截去下半 20% 讓巨眼像直接嵌在地面中
+  const gw = 60, gh = 130;
+  const visibleH = Math.round(gh * 0.80); // 保留上方 80%，截去下方 20%
+  const groundY = sy + 12;
+  const topY = groundY - visibleH;
+  const cx = sx;
+  const eyeMidY = topY + gh * 0.5;
+
+  c.save();
+  // 地面暗紫裂隙陰影（貼合嵌入處）
+  const grd = c.createRadialGradient(sx, groundY, 4, sx, groundY, 44);
+  grd.addColorStop(0, 'rgba(10, 4, 18, 0.92)');
+  grd.addColorStop(0.55, 'rgba(148, 36, 175, 0.34)');
+  grd.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  c.fillStyle = grd;
+  c.beginPath();
+  c.ellipse(sx, groundY, 44, 15, 0, 0, Math.PI * 2);
+  c.fill();
+
+  // 計算虹膜凝視方向（優先往下盯著主角，但仍完整保留在可見 80% 範圍內）
+  const dpx = (playerSx - cx), dpy = (playerSy - eyeMidY);
+  const pd = Math.hypot(dpx, dpy) || 1;
+  const lookX = Math.max(-6, Math.min(6, (dpx / pd) * 5.5));
+  const lookY = Math.max(-6, Math.min(12, (dpy / pd) * 10 + 3));
+
+  // 裁切至地面線 groundY 以上（嚴格截去下半 20%）
+  c.save();
+  c.beginPath();
+  c.rect(cx - gw, topY - 4, gw * 2, visibleH + 4);
+  c.clip();
+
+  const scleraOk = _riftEyeAssets.sclera.complete && _riftEyeAssets.sclera.naturalWidth > 0;
+  const irisOk = _riftEyeAssets.iris.complete && _riftEyeAssets.iris.naturalWidth > 0;
+  if (scleraOk && irisOk) {
+    c.drawImage(_riftEyeAssets.sclera, cx - gw / 2, topY, gw, gh);
+    c.drawImage(_riftEyeAssets.iris, cx - gw / 2 + lookX, topY + lookY, gw, gh);
+  } else if (_riftEyeAssets.full.complete && _riftEyeAssets.full.naturalWidth > 0) {
+    c.drawImage(_riftEyeAssets.full, cx - gw / 2, topY, gw, gh);
+  } else {
+    c.fillStyle = '#fff';
+    c.strokeStyle = '#000';
+    c.lineWidth = 3;
+    c.beginPath();
+    c.ellipse(cx, eyeMidY, 24, 52, 0, 0, Math.PI * 2);
+    c.fill(); c.stroke();
+  }
+  c.restore();
+
+  // 地面嵌入縫線（讓底座有確實插進土地的厚重感）
+  c.strokeStyle = '#12081c';
+  c.lineWidth = 3;
+  c.beginPath();
+  c.moveTo(cx - 26, groundY + 1);
+  c.quadraticCurveTo(cx, groundY + 5, cx + 26, groundY + 1);
+  c.stroke();
+
+  // 名稱與剩餘次數標籤
+  const rem = (typeof getRiftDailyRemaining === 'function') ? getRiftDailyRemaining() : 2;
+  c.font = 'bold 11.5px sans-serif';
+  c.textAlign = 'center';
+  c.fillStyle = 'rgba(14,8,22,0.92)';
+  c.fillRect(sx - 78, topY - 22, 156, 18);
+  c.strokeStyle = '#ff6ce6';
+  c.lineWidth = 1;
+  c.strokeRect(sx - 78, topY - 22, 156, 18);
+  c.fillStyle = rem > 0 ? '#ffb8f6' : '#9c8fa8';
+  c.fillText(`👁️ 次元裂縫（今日 ${rem}/${RIFT_DAILY_LIMIT}）`, sx, topY - 9);
+  c.restore();
+}
+
+function playRiftEntryCutscene(onDone) {
+  window._riftCutsceneActive = true;
+  const stage = document.getElementById('stage') || document.body;
+  const old = document.getElementById('riftCutsceneCvs');
+  if (old) old.remove();
+  const cvs = document.createElement('canvas');
+  cvs.id = 'riftCutsceneCvs';
+  cvs.width = 960;
+  cvs.height = 540;
+  cvs.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;z-index:8800;pointer-events:auto;';
+  stage.appendChild(cvs);
+  const cc = cvs.getContext('2d');
+
+  if (typeof AudioSys !== 'undefined') {
+    if (typeof AudioSys.playHeartbeat === 'function') AudioSys.playHeartbeat(0.7);
+    if (typeof AudioSys.playTvStatic === 'function') AudioSys.playTvStatic(0.28, 0.55);
+  }
+
+  // 預先生成混亂蠟筆背景筆觸，讓整個過場充滿手繪撕裂感
+  const crayonPalette = ['#1d3f73', '#159a92', '#f7b924', '#f26222', '#e8e2d5', '#b81d46'];
+  const scribbles = [];
+  for (let i = 0; i < 65; i++) {
+    scribbles.push({
+      x: Math.random() * 960,
+      y: Math.random() * 540,
+      len: 30 + Math.random() * 95,
+      ang: (Math.random() - 0.5) * Math.PI,
+      col: crayonPalette[i % crayonPalette.length],
+      w: 3 + Math.random() * 6
+    });
+  }
+
+  const startTs = performance.now();
+  const TOTAL_MS = 1950;
+  let heartbeat2 = false;
+
+  const step = (now) => {
+    const t = Math.min(1, (now - startTs) / TOTAL_MS);
+    cc.clearRect(0, 0, 960, 540);
+
+    // 1. 背景漸暗＋混亂蠟筆筆觸浮現
+    const bgAlpha = Math.min(0.96, t * 2.2);
+    cc.fillStyle = `rgba(10, 6, 16, ${bgAlpha.toFixed(3)})`;
+    cc.fillRect(0, 0, 960, 540);
+
+    const scribbleAlpha = Math.min(0.55, Math.max(0, (t - 0.08) * 0.9));
+    if (scribbleAlpha > 0) {
+      cc.save();
+      cc.globalAlpha = scribbleAlpha;
+      cc.lineCap = 'round';
+      for (const s of scribbles) {
+        const jx = (Math.random() - 0.5) * 3;
+        const jy = (Math.random() - 0.5) * 3;
+        cc.strokeStyle = s.col;
+        cc.lineWidth = s.w;
+        cc.beginPath();
+        cc.moveTo(s.x + jx, s.y + jy);
+        cc.lineTo(s.x + Math.cos(s.ang) * s.len + jx, s.y + Math.sin(s.ang) * s.len + jy);
+        cc.stroke();
+      }
+      cc.restore();
+    }
+
+    // 2. 巨眼在畫面上半部張開，虹膜緩慢往下轉動「直視下方主角」
+    const eyeCx = 480;
+    const eyeCy = 188;
+    const openScaleX = t < 0.22 ? (t / 0.22) : (t > 0.88 ? Math.max(0.05, 1 - (t - 0.88) / 0.12) : 1);
+    const eyeW = 148 * openScaleX;
+    const eyeH = 310;
+
+    // 0.22 -> 0.52 期間虹膜從正中央緩慢往下移至凝視主角！
+    const lookDownT = Math.max(0, Math.min(1, (t - 0.20) / 0.30));
+    const easeLook = 1 - Math.pow(1 - lookDownT, 3);
+    const irisOffsetY = easeLook * 44; // 明顯往下望！
+
+    if (t > 0.45 && !heartbeat2) {
+      heartbeat2 = true;
+      if (typeof AudioSys !== 'undefined' && typeof AudioSys.playHeartbeat === 'function') AudioSys.playHeartbeat(0.85);
+    }
+
+    // 視線凝視光束（從眼睛往下照向主角）
+    if (lookDownT > 0.35 && t < 0.90) {
+      const beamAlpha = Math.min(0.45, (lookDownT - 0.35) * 0.7) * (t > 0.80 ? (0.90 - t) * 10 : 1);
+      const beam = cc.createLinearGradient(eyeCx, eyeCy + 40, eyeCx, 490);
+      beam.addColorStop(0, `rgba(255, 110, 230, ${(beamAlpha * 1.1).toFixed(3)})`);
+      beam.addColorStop(0.55, `rgba(247, 185, 36, ${(beamAlpha * 0.65).toFixed(3)})`);
+      beam.addColorStop(1, 'rgba(20, 10, 34, 0)');
+      cc.fillStyle = beam;
+      cc.beginPath();
+      cc.moveTo(eyeCx - 26, eyeCy + 45);
+      cc.lineTo(eyeCx + 26, eyeCy + 45);
+      cc.lineTo(eyeCx + 150, 520);
+      cc.lineTo(eyeCx - 150, 520);
+      cc.closePath();
+      cc.fill();
+    }
+
+    // 繪製巨眼（眼白 + 往下凝視的虹膜）
+    cc.save();
+    const scleraOk = _riftEyeAssets.sclera.complete && _riftEyeAssets.sclera.naturalWidth > 0;
+    const irisOk = _riftEyeAssets.iris.complete && _riftEyeAssets.iris.naturalWidth > 0;
+    if (scleraOk && irisOk) {
+      cc.drawImage(_riftEyeAssets.sclera, eyeCx - eyeW / 2, eyeCy - eyeH / 2, eyeW, eyeH);
+      // 裁切在眼眶範圍內繪製往下看的虹膜
+      cc.beginPath();
+      cc.ellipse(eyeCx, eyeCy, Math.max(4, eyeW * 0.42), eyeH * 0.44, 0, 0, Math.PI * 2);
+      cc.clip();
+      cc.drawImage(_riftEyeAssets.iris, eyeCx - eyeW / 2, eyeCy - eyeH / 2 + irisOffsetY, eyeW, eyeH);
+    } else if (_riftEyeAssets.full.complete && _riftEyeAssets.full.naturalWidth > 0) {
+      cc.drawImage(_riftEyeAssets.full, eyeCx - eyeW / 2, eyeCy - eyeH / 2, eyeW, eyeH);
+    }
+    cc.restore();
+
+    // 3. 主角站在畫面下方 → 0.52 起被巨眼視線吸入瞳孔深處！
+    const pullT = Math.max(0, Math.min(1, (t - 0.52) / 0.38));
+    const easePull = pullT * pullT;
+    const heroX = 480 + Math.sin(pullT * Math.PI * 6) * (1 - pullT) * 10;
+    const heroY = 445 - easePull * (445 - (eyeCy + irisOffsetY + 12));
+    const heroScale = Math.max(0.06, 1.85 * (1 - easePull * 0.92));
+
+    if (pullT < 0.98) {
+      cc.save();
+      cc.translate(heroX, heroY);
+      cc.scale(heroScale, heroScale);
+      cc.globalAlpha = Math.max(0, 1 - easePull * 0.85);
+      if (typeof drawHeroOverworldSprite === 'function') {
+        drawHeroOverworldSprite(cc, 0, 0, 'up', Math.floor(now / 110) % 4, true);
+      } else {
+        cc.fillStyle = '#ffe066';
+        cc.beginPath();
+        cc.arc(0, 0, 12, 0, Math.PI * 2);
+        cc.fill();
+      }
+      cc.restore();
+    }
+
+    // 底部氛圍字幕
+    cc.save();
+    cc.font = 'bold 20px "Noto Serif TC", "Microsoft JhengHei", serif';
+    cc.textAlign = 'center';
+    cc.fillStyle = 'rgba(255, 224, 245, 0.92)';
+    cc.shadowColor = '#000';
+    cc.shadowBlur = 10;
+    const caption = t < 0.48 ? '那隻眼睛……緩緩往下望向了你。' : '混亂的裂縫將你吞沒其中……';
+    cc.fillText(caption, 480, 508);
+    cc.restore();
+
+    if (t < 1) {
+      requestAnimationFrame(step);
+    } else {
+      window._riftCutsceneActive = false;
+      cvs.remove();
+      if (typeof onDone === 'function') onDone();
+    }
+  };
+  requestAnimationFrame(step);
+}
+
+function openRiftEntryModal() {
+  if (typeof isRiftUnlocked !== 'function' || !isRiftUnlocked()) {
+    return showToast('🔒 需先通關 #8 虛空終焉神殿才能開啟次元裂縫！');
+  }
+  const rem = (typeof getRiftDailyRemaining === 'function') ? getRiftDailyRemaining() : 0;
+  const calLv = Math.max(1, ((G && G.level) || 1) - 5);
+  openModal(`
+    <div class="modal-header" style="border-bottom-color:rgba(255,108,230,0.45);">
+      <h2 style="color:#ffb8f6;">👁️ 終局挑戰：次元裂縫</h2>
+      <button class="close-btn" id="mClose">✕</button>
+    </div>
+    <div class="card-item selected" style="border-color:#ff6ce6;background:rgba(26,12,34,0.88);font-size:12.5px;line-height:1.7;margin-bottom:10px;">
+      <div style="color:#ffe4fb;font-weight:800;margin-bottom:4px;">北方裂隙深處浮現出一隻以混亂蠟筆繪成的巨眼，正靜靜地凝視著你……</div>
+      <div>・<strong>迷宮規模</strong>：共 <strong>3 層</strong>（混亂蠟筆異空間・極暗狹窄視野・無小地圖）</div>
+      <div>・<strong>敵人配置</strong>：全數為 <strong>Lv.${calLv} 殺手怪物</strong>（低主角 5 等，無法穿牆，可靠走位周旋）</div>
+      <div>・<strong>極限規則</strong>：<span style="color:#ff94a8;font-weight:700;">禁止使用任何道具・無法逃離戰鬥・每場限復活 1 次・無中途存檔</span></div>
+      <div>・<strong>深處報酬</strong>：擊敗 3F 終極守門者開啟寶箱，必得超越傳說的 <strong style="color:#ff8cf0;">🌌 裂縫（神話）</strong> 武器／防具／飾品！</div>
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+      <div style="font-size:12.5px;color:${rem > 0 ? '#a7f3d0' : '#ff94a8'};font-weight:700;">
+        今日剩餘挑戰次數：${rem} / ${RIFT_DAILY_LIMIT}（午夜自動重置）
+      </div>
+      <div style="display:flex;gap:8px;">
+        <button class="btn" id="btnRiftCancel">暫時退後</button>
+        <button class="btn btn-primary" id="btnRiftEnter" ${rem <= 0 ? 'disabled style="opacity:0.5;"' : 'style="background:#7a1f6e;border-color:#ff8cf0;color:#fff;"'}>👁️ 踏入次元裂縫</button>
+      </div>
+    </div>
+  `);
+  $('mClose').onclick = closeModal;
+  if ($('btnRiftCancel')) $('btnRiftCancel').onclick = () => { AudioSys.sfxClick(); closeModal(); };
+  if ($('btnRiftEnter') && rem > 0) {
+    $('btnRiftEnter').onclick = () => {
+      if (!consumeRiftDailyAttempt()) return showToast('今日次元裂縫挑戰次數已用盡！');
+      AudioSys.sfxClick();
+      closeModal();
+      playRiftEntryCutscene(() => {
+        if (typeof enterRiftDungeon === 'function') enterRiftDungeon();
+      });
+    };
+  }
+}
+
 function openQuickTravelModal() {
   const rawSavedRun = G && G.savedDungeonRun ? G.savedDungeonRun : null;
   const savedRun = (rawSavedRun && !rawSavedRun.bossDefeated) ? rawSavedRun : null;
   const activeRunId = savedRun ? Number(savedRun.dungeonId) : null;
   const activeDg = activeRunId ? DUNGEONS.find(d => Number(d.id) === activeRunId) : null;
+  const riftReady = (typeof isRiftUnlocked === 'function') && isRiftUnlocked();
+  const riftRem = riftReady && (typeof getRiftDailyRemaining === 'function') ? getRiftDailyRemaining() : 0;
 
   openModal(`
     <div class="modal-header">
@@ -2236,6 +2541,11 @@ function openQuickTravelModal() {
       <button class="btn btn-green" id="qtTown" style="text-align:left;padding:12px;">
         🏘️ <strong>艾瑟利亞城鎮</strong>（藥店・打鐵舖・公會・遊樂場）
       </button>
+      ${riftReady ? `
+        <button class="btn btn-primary" id="qtRift" style="text-align:left;padding:12px;border:2px solid #ff6ce6;background:#3a1444;color:#ffe6fb;">
+          👁️ <strong>次元裂縫（北方正中・終局高難度）</strong>（今日剩餘 ${riftRem}/${RIFT_DAILY_LIMIT} 次）
+        </button>
+      ` : ''}
       ${activeDg ? `
         <button class="btn btn-primary" id="qtActiveDg" style="text-align:left;padding:12px;border:2px solid #ffe066;">
           📍 <strong>立即傳送至探索中：#${activeDg.id} ${activeDg.name}</strong>（直接接續第 ${savedRun.floor} 層）
@@ -2249,6 +2559,23 @@ function openQuickTravelModal() {
   `);
 
   $('mClose').onclick = closeModal;
+
+  if ($('qtRift')) {
+    $('qtRift').onclick = () => {
+      AudioSys.sfxClick();
+      closeModal();
+      const rp = getWmRiftPos();
+      if (WM) {
+        WM.player.x = rp.x;
+        WM.player.y = rp.y + 52;
+        WM.target = null;
+        updateActiveSectors();
+        updateWorldCamera(true);
+      }
+      setMode('world');
+      openRiftEntryModal();
+    };
+  }
 
   $('qtTown').onclick = () => {
     AudioSys.sfxClick();

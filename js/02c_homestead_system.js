@@ -2672,6 +2672,7 @@ function openMealBagModal() {
   const hs = ensureHomesteadState();
   if (!hs) return;
   const activeMeal = getActiveMealBuff();
+  const inRift = !!(typeof DG !== 'undefined' && DG && DG.isRift);
   const mealItems = RECIPES_CATALOG.filter(r => r.mode === 'meal');
   const battleItems = RECIPES_CATALOG.filter(r => r.mode === 'battle' && (hs.foodCounts[r.id] || 0) > 0);
   showModalHtml(`
@@ -2679,6 +2680,7 @@ function openMealBagModal() {
       <h2>🍱 料理便當袋（戰前餐 Buff）</h2>
       <button class="close-btn" onclick="closeModal()">關閉</button>
     </div>
+    ${inRift ? `<div style="margin-bottom:8px;padding:7px 10px;border-radius:8px;background:rgba(44,12,48,0.85);border:1px solid #ff6ce6;font-size:12px;color:#ffb8f6;font-weight:700;">👁️ 次元裂縫中禁止食用料理道具，僅可檢視進場前已生效的戰前餐增益。</div>` : ''}
     ${activeMeal
       ? `<div style="margin-bottom:8px;padding:7px 10px;border-radius:8px;background:rgba(110,78,24,0.45);border:1px solid #ffe066;font-size:12px;">
           🍽️ <strong>目前生效中：</strong>${activeMeal.icon} ${activeMeal.name}（剩餘 <strong>${activeMeal.battlesLeft}</strong> 場戰鬥）<br>
@@ -2694,7 +2696,7 @@ function openMealBagModal() {
           <div style="flex:1;min-width:0;">
             <strong style="color:${cnt > 0 ? '#ffe49e' : '#a89c92'};">${r.name}</strong> <span style="color:#9ad4c4;">×${cnt}</span>
             <div style="color:#b8f0cf;font-size:10px;">${r.effectText}</div>
-            ${cnt > 0 ? `<button type="button" class="dg-btn" style="margin-top:4px;padding:2px 8px;font-size:10px;background:#2a6e54;border-color:#7ef2c8;" onclick="eatMealBuff('${r.id}','bag')">🍽️ 享用</button>` : ''}
+            ${(cnt > 0 && !inRift) ? `<button type="button" class="dg-btn" style="margin-top:4px;padding:2px 8px;font-size:10px;background:#2a6e54;border-color:#7ef2c8;" onclick="eatMealBuff('${r.id}','bag')">🍽️ 享用</button>` : ''}
           </div>
         </div>`;
       }).join('')}

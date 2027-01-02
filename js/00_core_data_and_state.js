@@ -411,7 +411,11 @@ const RARITIES = [
   { id: 'epic',   name: '史詩', color: '#bb8fce', mult: 1.55, affixes: 2 },
   { id: 'legend', name: '傳說', color: '#f7c948', mult: 1.85, affixes: 3 }
 ];
-const rarityByName = n => RARITIES.find(r => r.name === n || r.id === n) || RARITIES[0];
+const RIFT_MYTHIC_RARITY = { id: 'mythic', name: '裂縫', color: '#ff6ce6', mult: 2.35, affixes: 4 };
+const rarityByName = n => {
+  if (n === '裂縫' || n === '神話' || n === 'mythic') return RIFT_MYTHIC_RARITY;
+  return RARITIES.find(r => r.name === n || r.id === n) || RARITIES[0];
+};
 
 function shardIconHtml(rarityKey, size = 18) {
   const r = rarityByName(rarityKey);
@@ -437,6 +441,15 @@ function equipIconHtml(item, kind, size = 44) {
   const rar = rarityByName(item.rarity || '普通');
   const elemCol = item.element ? elemById(item.element).color : '#7cc0ff';
   const bg = 'radial-gradient(circle at 30% 25%, #2a2245 0%, #141024 100%)';
+  if (kind === 'weapon' || kind === 'armor') {
+    let iconKey = item && item.spriteKey ? item.spriteKey : null;
+    if (!iconKey && kind === 'weapon' && typeof pickFrlgWeaponKey === 'function') iconKey = pickFrlgWeaponKey(item);
+    if (!iconKey && kind === 'armor' && typeof pickFrlgArmorKey === 'function') iconKey = pickFrlgArmorKey(item);
+    if (iconKey && !String(iconKey).startsWith('Rift_')) {
+      const borderCol = (item && item.setId === 'calamity') ? '#e879f9' : rar.color;
+      return `<div style="width:${size}px;height:${size}px;background:${bg};border:1.5px solid ${borderCol};border-radius:8px;padding:2px;box-sizing:border-box;flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;box-shadow:inset 0 1px 4px rgba(255,255,255,0.12), 0 2px 6px rgba(0,0,0,0.4);" aria-hidden="true"><img src="./assets/ui/equip_icons/${iconKey}.png" alt="" style="width:100%;height:100%;object-fit:contain;image-rendering:pixelated;pointer-events:none;"></div>`;
+    }
+  }
   const out = '#1c1429';
   let inner = `<ellipse cx="16" cy="28" rx="10" ry="2.6" fill="rgba(0,0,0,0.45)"/>`;
   if (kind === 'weapon') {
@@ -647,6 +660,111 @@ function hasCalamitySetBonus() {
 }
 function getKillerCoreCount() {
   return (typeof G !== 'undefined' && G && G.items && G.items.killerCore) ? G.items.killerCore : 0;
+}
+
+// ============================================================
+// 破關後終局要素：次元裂縫（Dimensional Rift）與專屬神話裝備池
+// ============================================================
+const RIFT_DAILY_LIMIT = 2;
+const RIFT_DUNGEON = {
+  id: 99,
+  name: '次元裂縫',
+  theme: '混亂蠟筆裂隙',
+  minLv: 68,
+  floors: 3,
+  isRift: true,
+  floorCol: '#18141f',
+  wallCol: '#09070d',
+  wallFace: '#23192d',
+  accentCol: '#ff6ce6',
+  midBoss: '裂縫凝視者',
+  bigBoss: '混沌原初之眼',
+  mobs: []
+};
+
+const RIFT_MYTHIC_REWARDS = {
+  weapons: [
+    { id: 'rift_w_sword',  kind: 'weapon', name: '裂縫斷界大劍',   rarity: '裂縫', style: 'sword',  element: 'light', atk: 342, effect: 'calamityBreak', setId: 'calamity', spriteKey: 'Rift_Sword_Cleaver' },
+    { id: 'rift_w_dagger', kind: 'weapon', name: '混沌眼眸雙刃',   rarity: '裂縫', style: 'dagger', element: 'dark',  atk: 334, effect: 'abyssalBite',   setId: 'calamity', spriteKey: 'Rift_Daggers_ChaosEye' },
+    { id: 'rift_w_staff',  kind: 'weapon', name: '終焉蠟筆星杖',   rarity: '裂縫', style: 'staff',  element: 'dark',  atk: 338, effect: 'sealResonance', setId: 'calamity', spriteKey: 'Rift_Staff_Terminus' },
+    { id: 'rift_w_gun',    kind: 'weapon', name: '次元崩壞重砲',   rarity: '裂縫', style: 'cannon', element: 'fire',  atk: 348, effect: 'voidOverload',  setId: 'calamity', spriteKey: 'Rift_Gun_Collapse' }
+  ],
+  armors: [
+    { id: 'rift_a_plate',  kind: 'armor',  name: '混沌誓約神甲',   rarity: '裂縫', style: 'plate',  def: 282, defBuff: 'gutsWard',    setId: 'calamity', spriteKey: 'Rift_Armor_ChaosPlate' },
+    { id: 'rift_a_robe',   kind: 'armor',  name: '萬象裂隙星袍',   rarity: '裂縫', style: 'astral', def: 262, defBuff: 'sanityCloak', setId: 'calamity', spriteKey: 'Rift_Armor_MyriadRobe' }
+  ],
+  accessories: [
+    { id: 'rift_acc_eye',   kind: 'accessory', name: '凝視者之瞳',   rarity: '裂縫', affixes: [{ key:'atkPct', label:'攻擊力', unit:'%', val:42 }, { key:'critBonus', label:'爆擊率', unit:'%', val:24 }, { key:'hpBonus', label:'最大HP', unit:'', val:145 }, { key:'defPct', label:'防禦力', unit:'%', val:24 }] },
+    { id: 'rift_acc_heart', kind: 'accessory', name: '失控黃銅心核', rarity: '裂縫', affixes: [{ key:'hpBonus', label:'最大HP', unit:'', val:185 }, { key:'mpBonus', label:'最大MP', unit:'', val:110 }, { key:'defPct', label:'防禦力', unit:'%', val:36 }, { key:'atkPct', label:'攻擊力', unit:'%', val:28 }] },
+    { id: 'rift_acc_chalk', kind: 'accessory', name: '混沌蠟筆徽印', rarity: '裂縫', affixes: [{ key:'atkPct', label:'攻擊力', unit:'%', val:46 }, { key:'mpBonus', label:'最大MP', unit:'', val:125 }, { key:'critBonus', label:'爆擊率', unit:'%', val:20 }, { key:'expBonus', label:'經驗加成', unit:'%', val:35 }] },
+    { id: 'rift_acc_crown', kind: 'accessory', name: '萬界縫合指環', rarity: '裂縫', affixes: [{ key:'atkPct', label:'攻擊力', unit:'%', val:38 }, { key:'defPct', label:'防禦力', unit:'%', val:34 }, { key:'critBonus', label:'爆擊率', unit:'%', val:22 }, { key:'goldBonus', label:'金幣加成', unit:'%', val:45 }] }
+  ]
+};
+
+function isRiftUnlocked() {
+  return !!(typeof G !== 'undefined' && G && Array.isArray(G.clearedDungeons) && G.clearedDungeons.includes(8));
+}
+
+function getRiftDailyRemaining() {
+  if (typeof G === 'undefined' || !G) return 0;
+  const today = (typeof todayStr === 'function') ? todayStr() : '';
+  if (!G.riftDaily || typeof G.riftDaily !== 'object') G.riftDaily = { date: today, used: 0 };
+  if (G.riftDaily.date !== today) {
+    G.riftDaily.date = today;
+    G.riftDaily.used = 0;
+  }
+  return Math.max(0, RIFT_DAILY_LIMIT - (Number(G.riftDaily.used) || 0));
+}
+
+function consumeRiftDailyAttempt() {
+  if (getRiftDailyRemaining() <= 0) return false;
+  G.riftDaily.used = (Number(G.riftDaily.used) || 0) + 1;
+  if (typeof persist === 'function') persist();
+  return true;
+}
+
+function rollRiftMythicReward() {
+  const pool = [
+    ...RIFT_MYTHIC_REWARDS.weapons,
+    ...RIFT_MYTHIC_REWARDS.armors,
+    ...RIFT_MYTHIC_REWARDS.accessories
+  ];
+  const ownedNames = new Set([
+    ...((G && Array.isArray(G.weapons)) ? G.weapons.map(x => x.name) : []),
+    ...((G && Array.isArray(G.armors)) ? G.armors.map(x => x.name) : []),
+    ...((G && Array.isArray(G.accessories)) ? G.accessories.map(x => x.name) : [])
+  ]);
+  const unowned = pool.filter(x => !ownedNames.has(x.name));
+  const pickPool = unowned.length ? unowned : pool;
+  const tpl = pickPool[Math.floor(Math.random() * pickPool.length)];
+  const uid = `${tpl.id}_${Date.now()}_${Math.floor(Math.random() * 9999)}`;
+  if (tpl.kind === 'weapon') {
+    const item = {
+      id: uid, name: tpl.name, rarity: tpl.rarity, level: Math.max(70, (G && G.level) || 70),
+      style: tpl.style, element: tpl.element, atk: tpl.atk, effect: tpl.effect, setId: tpl.setId,
+      spriteKey: tpl.spriteKey, upgLv: 0, locked: true, isRiftMythic: true
+    };
+    if (!Array.isArray(G.weapons)) G.weapons = [];
+    G.weapons.push(item);
+    return { kind: 'weapon', item };
+  }
+  if (tpl.kind === 'armor') {
+    const item = {
+      id: uid, name: tpl.name, rarity: tpl.rarity, level: Math.max(70, (G && G.level) || 70),
+      style: tpl.style, def: tpl.def, defBuff: tpl.defBuff, setId: tpl.setId,
+      spriteKey: tpl.spriteKey, upgLv: 0, locked: true, isRiftMythic: true
+    };
+    if (!Array.isArray(G.armors)) G.armors = [];
+    G.armors.push(item);
+    return { kind: 'armor', item };
+  }
+  const item = {
+    id: uid, name: tpl.name, rarity: tpl.rarity, level: Math.max(70, G.level || 70),
+    affixes: tpl.affixes.map(a => ({ ...a })), isRiftMythic: true
+  };
+  if (!Array.isArray(G.accessories)) G.accessories = [];
+  G.accessories.push(item);
+  return { kind: 'accessory', item };
 }
 
 // 統一 2 件套共鳴表（1 武器 ＋ 1 防具）：6 大後期職業畢業套裝 ＋ 殺手限定套裝
@@ -994,37 +1112,37 @@ const SKILL_UNLOCK_SCHEDULE = {
   explorer: {
     m_strike: 1, mag_beam: 1, sup_atk: 4, sup_def: 8, heal_basic: 12,
     m_smash: 16, mag_strong: 20, sup_crit: 24, m_pierce: 28,
-    pas_def_master: 32, mag_death: 36, m_aoe_mid: 40, pas_heal_master: 45,
-    m_finisher: 50, mag_hyper: 55, pas_regen_hp: 60, m_aoe_high: 65
+    pas_def_master: 32, mag_death: 36, m_aoe_mid: 40, pas_heal_master: 42,
+    pas_regen_hp: 48, m_finisher: 52, mag_hyper: 56, m_aoe_high: 65
   },
   mage: {
     mag_beam: 1, mag_paralyze: 4, mag_poison: 8, mag_confuse: 12,
     mag_strong: 16, heal_minor: 20, mag_death: 24, mag_aoe_mid: 28,
     m_strike: 32, m_smash: 32, pas_regen_mp: 36, mag_aoe_paralyze: 40,
-    mag_aoe_poison: 45, mag_aoe_confuse: 50, mag_storm: 55, pas_magic_prodigy: 60, mag_aoe_high: 66
+    pas_magic_prodigy: 44, mag_aoe_poison: 48, mag_aoe_confuse: 52, mag_storm: 56, mag_aoe_high: 66
   },
   warrior: {
     m_strike: 1, sup_def: 4, sup_atk: 8, m_smash: 12, sup_crit: 16,
     mag_beam: 20, m_pierce: 24, pas_def_master: 28, sup_rally: 32,
-    m_aoe_mid: 36, mag_strong: 40, pas_atk_master: 45, sup_aegis: 50,
-    pas_martial_prodigy: 55, pas_regen_hp: 60, m_aoe_high: 65
+    m_aoe_mid: 36, mag_strong: 40, pas_martial_prodigy: 42, pas_atk_master: 45,
+    pas_regen_hp: 48, sup_aegis: 52, m_aoe_high: 65
   },
   rogue: {
     m_strike: 30, m_smash: 30, m_pierce: 30, m_assassinate: 30,
-    m_whirl: 34, m_aoe_mid: 38, m_finisher: 42, pas_atk_master: 47,
-    m_aoe_high: 52, pas_martial_prodigy: 58, m_judgment: 64
+    m_whirl: 34, m_aoe_mid: 38, m_finisher: 42, pas_martial_prodigy: 44,
+    pas_atk_master: 48, m_aoe_high: 54, m_judgment: 64
   },
   cleric: {
     mag_beam: 30, mag_strong: 30, heal_basic: 30, heal_meditate: 30,
-    heal_mid: 34, mag_death: 38, pas_def_master: 42, mag_aoe_paralyze: 46,
-    mag_aoe_poison: 46, mag_storm: 50, pas_regen_mp: 54, heal_mega: 58,
-    pas_heal_master: 62, mag_nova: 66, mag_aoe_high: 66
+    heal_mid: 34, mag_death: 38, pas_def_master: 42, pas_heal_master: 45,
+    mag_aoe_paralyze: 48, mag_aoe_poison: 48, pas_regen_mp: 52, mag_storm: 56,
+    heal_mega: 60, mag_nova: 66, mag_aoe_high: 66
   },
   gunner: {
     tech_beam: 30, tech_strong: 30, tech_death: 30, tech_hyper: 34,
-    tech_fire_blast: 38, tech_water_blast: 38, tech_grass_blast: 43, tech_light_blast: 43,
-    pas_atk_master: 48, tech_dark_blast: 53, pas_magic_prodigy: 58,
-    tech_aoe_fire: 63, tech_aoe_water: 63, tech_aoe_grass: 63, tech_aoe_light: 63, tech_aoe_dark: 63,
+    tech_fire_blast: 38, tech_water_blast: 38, tech_grass_blast: 42, tech_light_blast: 42,
+    pas_magic_prodigy: 45, pas_atk_master: 48, tech_dark_blast: 53,
+    tech_aoe_fire: 60, tech_aoe_water: 60, tech_aoe_grass: 60, tech_aoe_light: 60, tech_aoe_dark: 60,
     tech_orbital: 68
   }
 };
@@ -1102,19 +1220,19 @@ const SKILLS = {
   // 7 大被動技能（需佔 1 格技能槽，戰鬥中自動生效）
   pas_atk_master:     { id:'pas_atk_master',     cat:'passive', passive:true, name:'攻擊大師', power:0, costType:'none', cost:0, reqLv:30, effect:'被動：開戰時自動提升攻擊力 3 回合' },
   pas_def_master:     { id:'pas_def_master',     cat:'passive', passive:true, name:'防禦大師', power:0, costType:'none', cost:0, reqLv:28, effect:'被動：開戰時自動提升防禦力 3 回合' },
-  pas_heal_master:    { id:'pas_heal_master',    cat:'passive', passive:true, name:'回復大師', power:0, costType:'none', cost:0, reqLv:45, effect:'被動：回復類道具與技能效果 ×1.5' },
-  pas_martial_prodigy:{ id:'pas_martial_prodigy',cat:'passive', passive:true, name:'武學奇才', power:0, costType:'none', cost:0, reqLv:55, effect:'被動：物理（HP消耗）攻擊消耗減半' },
-  pas_magic_prodigy:  { id:'pas_magic_prodigy',  cat:'passive', passive:true, name:'魔法奇才', power:0, costType:'none', cost:0, reqLv:58, effect:'被動：魔法／科技（MP消耗）攻擊消耗減半' },
-  pas_regen_hp:       { id:'pas_regen_hp',       cat:'passive', passive:true, name:'再生力',   power:0, costType:'none', cost:0, reqLv:60, effect:'被動：每回合回復最大生命值的 5%' },
+  pas_heal_master:    { id:'pas_heal_master',    cat:'passive', passive:true, name:'回復大師', power:0, costType:'none', cost:0, reqLv:42, effect:'被動：回復道具、回復技能與再生類被動效果 ×1.5' },
+  pas_martial_prodigy:{ id:'pas_martial_prodigy',cat:'passive', passive:true, name:'武學奇才', power:0, costType:'none', cost:0, reqLv:42, effect:'被動：物理（HP消耗）攻擊消耗減半' },
+  pas_magic_prodigy:  { id:'pas_magic_prodigy',  cat:'passive', passive:true, name:'魔法奇才', power:0, costType:'none', cost:0, reqLv:44, effect:'被動：魔法／科技（MP消耗）攻擊消耗減半' },
+  pas_regen_hp:       { id:'pas_regen_hp',       cat:'passive', passive:true, name:'再生力',   power:0, costType:'none', cost:0, reqLv:48, effect:'被動：每回合回復最大生命值的 5%（受回復大師加成）' },
   pas_regen_mp:       { id:'pas_regen_mp',       cat:'passive', passive:true, name:'魔導再生', power:0, costType:'none', cost:0, reqLv:36, effect:'被動：每回合回復最大 MP 的 5%' },
   // === 藥師限定「技能卡片」（限購 1 次・不可出售・向上進位 Math.ceil） ===
   // Lv.1~29（1,000 金幣）
-  sc_lucky_stab:    { id:'sc_lucky_stab',    cat:'melee',   isCard:true, cardPrice:1000,  cardMinLv:1,  name:'幸運刺擊', power:18,  costType:'hp', costPct:0.18, cost:4,  reqLv:1,  bonusCrit:0.60, effect:'高消耗低威力近戰，爆擊率 60%' },
-  sc_lucky_shot:    { id:'sc_lucky_shot',    cat:'magic',   isCard:true, cardPrice:1000,  cardMinLv:1,  name:'幸運射擊', power:18,  costType:'mp', cost:35,             reqLv:1,  bonusCrit:0.60, effect:'高消耗低威力遠程，爆擊率 60%' },
+  sc_lucky_stab:    { id:'sc_lucky_stab',    cat:'melee',   isCard:true, cardPrice:1000,  cardMinLv:1,  name:'幸運刺擊', power:55,  costType:'hp', costPct:0.18, cost:4,  reqLv:1,  bonusCrit:0.60, effect:'高爆擊近戰（爆擊率 60%），爆擊時返還一半消耗' },
+  sc_lucky_shot:    { id:'sc_lucky_shot',    cat:'magic',   isCard:true, cardPrice:1000,  cardMinLv:1,  name:'幸運射擊', power:55,  costType:'mp', cost:35,             reqLv:1,  bonusCrit:0.60, effect:'高爆擊遠程（爆擊率 60%），爆擊時返還一半消耗' },
   sc_lucky:         { id:'sc_lucky',         cat:'passive', passive:true, isCard:true, cardPrice:1000,  cardMinLv:1,  name:'幸運',     power:0, costType:'none', cost:0, reqLv:1,  effect:'被動：主角爆擊率 +15%' },
   sc_scatter_gold:  { id:'sc_scatter_gold',  cat:'passive', passive:true, isCard:true, cardPrice:1000,  cardMinLv:1,  name:'散落金幣', power:0, costType:'none', cost:0, reqLv:1,  effect:'被動：戰鬥報酬金幣 +30%' },
   // Lv.30+（5,000 金幣）
-  sc_mini_regen:    { id:'sc_mini_regen',    cat:'passive', passive:true, isCard:true, cardPrice:5000,  cardMinLv:30, name:'小再生',     power:0, costType:'none', cost:0, reqLv:30, effect:'被動：每回合回復最大 HP 的 3%' },
+  sc_mini_regen:    { id:'sc_mini_regen',    cat:'passive', passive:true, isCard:true, cardPrice:5000,  cardMinLv:30, name:'小再生',     power:0, costType:'none', cost:0, reqLv:30, effect:'被動：每回合回復最大 HP 的 3%（受回復大師加成）' },
   sc_mini_mp_regen: { id:'sc_mini_mp_regen', cat:'passive', passive:true, isCard:true, cardPrice:5000,  cardMinLv:30, name:'小魔導再生', power:0, costType:'none', cost:0, reqLv:30, effect:'被動：每回合回復最大 MP 的 3%' },
   sc_elem_fire:     { id:'sc_elem_fire',     cat:'passive', passive:true, isCard:true, cardPrice:5000,  cardMinLv:30, name:'火焰強化',   power:0, costType:'none', cost:0, reqLv:30, elemBoost:'fire',  effect:'被動：主角／隨從火屬性技能威力 ×1.5' },
   sc_elem_water:    { id:'sc_elem_water',    cat:'passive', passive:true, isCard:true, cardPrice:5000,  cardMinLv:30, name:'激流強化',   power:0, costType:'none', cost:0, reqLv:30, elemBoost:'water', effect:'被動：主角／隨從水屬性技能威力 ×1.5' },
@@ -1122,15 +1240,15 @@ const SKILLS = {
   sc_elem_light:    { id:'sc_elem_light',    cat:'passive', passive:true, isCard:true, cardPrice:5000,  cardMinLv:30, name:'聖光強化',   power:0, costType:'none', cost:0, reqLv:30, elemBoost:'light', effect:'被動：主角／隨從光屬性技能威力 ×1.5' },
   sc_elem_dark:     { id:'sc_elem_dark',     cat:'passive', passive:true, isCard:true, cardPrice:5000,  cardMinLv:30, name:'暗影強化',   power:0, costType:'none', cost:0, reqLv:30, elemBoost:'dark',  effect:'被動：主角／隨從暗屬性技能威力 ×1.5' },
   sc_wisdom:        { id:'sc_wisdom',        cat:'passive', passive:true, isCard:true, cardPrice:5000,  cardMinLv:30, name:'博學之眼',   power:0, costType:'none', cost:0, reqLv:30, effect:'被動：戰鬥獲得 EXP +25%' },
-  sc_iron_will:     { id:'sc_iron_will',     cat:'passive', passive:true, isCard:true, cardPrice:5000,  cardMinLv:30, name:'堅毅之心',   power:0, costType:'none', cost:0, reqLv:30, effect:'被動：每場戰鬥首次受致命傷時保留 1 HP' },
-  sc_treasure_sense:{ id:'sc_treasure_sense',cat:'passive', passive:true, isCard:true, cardPrice:5000,  cardMinLv:30, name:'尋寶直覺',   power:0, costType:'none', cost:0, reqLv:30, effect:'被動：莊園收集物掉落率 +20%' },
+  sc_iron_will:     { id:'sc_iron_will',     cat:'passive', passive:true, isCard:true, cardPrice:5000,  cardMinLv:30, name:'堅毅之心',   power:0, costType:'none', cost:0, reqLv:30, effect:'被動：每場戰鬥首次受致命傷時保留 1 HP 並淨化中毒' },
+  sc_treasure_sense:{ id:'sc_treasure_sense',cat:'passive', passive:true, isCard:true, cardPrice:5000,  cardMinLv:30, name:'尋寶直覺',   power:0, costType:'none', cost:0, reqLv:30, effect:'被動：莊園收集物掉落率 +20%，且勝戰 20% 額外掉 1 裝備碎片' },
   // Lv.50+（10,000 金幣）
   sc_neutron_blast: { id:'sc_neutron_blast', cat:'magic',   isCard:true, cardPrice:10000, cardMinLv:50, name:'中子爆破', power:170, costType:'mp', cost:85,             reqLv:50, ignoreResist:true, effect:'高消耗高威力遠程，無視所有屬性抗性' },
   sc_neutron_rush:  { id:'sc_neutron_rush',  cat:'melee',   isCard:true, cardPrice:10000, cardMinLv:50, name:'中子突進', power:170, costType:'hp', costPct:0.26, cost:8,  reqLv:50, ignoreResist:true, effect:'高消耗高威力近戰，無視所有屬性抗性' },
-  sc_abyss_gaze:    { id:'sc_abyss_gaze',    cat:'passive', passive:true, isCard:true, cardPrice:10000, cardMinLv:50, name:'深淵凝視', power:0, costType:'none', cost:0, reqLv:50, effect:'被動：每回合結束損失 30% 最大 HP，主角與隨從所有技能傷害 ×2' },
+  sc_abyss_gaze:    { id:'sc_abyss_gaze',    cat:'passive', passive:true, isCard:true, cardPrice:10000, cardMinLv:50, name:'深淵凝視', power:0, costType:'none', cost:0, reqLv:50, effect:'被動：主角與隨從所有技能傷害 ×2，每次施放主動攻擊技能後立即損失 15% 最大 HP' },
   sc_abyss_call:    { id:'sc_abyss_call',    cat:'passive', passive:true, isCard:true, cardPrice:10000, cardMinLv:50, name:'深淵呼喚', power:0, costType:'none', cost:0, reqLv:50, effect:'被動：無視殺手怪物的異常與回合限制，但一般戰鬥承受傷害 ×1.5' },
-  sc_soul_siphon:   { id:'sc_soul_siphon',   cat:'passive', passive:true, isCard:true, cardPrice:10000, cardMinLv:50, name:'靈魂汲取', power:0, costType:'none', cost:0, reqLv:50, allowedClasses:['warrior','rogue','explorer'], effect:'被動（僅限近戰職業）：造成傷害回復 10% HP' },
-  sc_chronos_echo:  { id:'sc_chronos_echo',  cat:'passive', passive:true, isCard:true, cardPrice:10000, cardMinLv:50, name:'時光迴響', power:0, costType:'none', cost:0, reqLv:50, allowedClasses:['mage','cleric','gunner'], effect:'被動（僅限遠程職業）：主動攻擊技能 20% 機率額外追擊 50% 威力' },
+  sc_soul_siphon:   { id:'sc_soul_siphon',   cat:'passive', passive:true, isCard:true, cardPrice:10000, cardMinLv:50, name:'靈魂汲取', power:0, costType:'none', cost:0, reqLv:50, allowedClasses:['warrior','rogue','explorer'], effect:'被動（僅限近戰職業）：造成傷害回復 10% HP（單次行動上限為最大 HP 的 15%）' },
+  sc_chronos_echo:  { id:'sc_chronos_echo',  cat:'passive', passive:true, isCard:true, cardPrice:10000, cardMinLv:50, name:'時光迴響', power:0, costType:'none', cost:0, reqLv:50, allowedClasses:['mage','cleric','gunner'], effect:'被動（僅限遠程職業）：主動攻擊技能 50% 機率額外追擊 50% 威力並回復 10% 最大 MP' },
   sc_overload:      { id:'sc_overload',      cat:'passive', passive:true, isCard:true, cardPrice:10000, cardMinLv:50, name:'爆擊超載', power:0, costType:'none', cost:0, reqLv:50, effect:'被動：爆擊傷害由 1.5× 提升至 2.0×，但技能消耗 +25%' }
 };
 
@@ -3224,14 +3342,26 @@ function generateWeapon(lv, rarity = '精良') {
 const MAX_FORGE_LV = 5;
 
 function getWeaponUpgradeCost(w) {
-  const rarIdx = Math.max(0, RARITIES.findIndex(r => r.name === w.rarity || r.id === w.rarity));
-  const baseByRarity = 2 * Math.pow(2, rarIdx); // 等比數列公比 2：普通2、精良4、稀有8、史詩16、傳說32
+  const isMythic = w && (w.rarity === '裂縫' || w.rarity === '神話' || w.rarity === 'mythic');
+  const rarIdx = isMythic ? 5 : Math.max(0, RARITIES.findIndex(r => r.name === w.rarity || r.id === w.rarity));
+  const baseByRarity = 2 * Math.pow(2, rarIdx); // 等比數列公比 2：普通2、精良4、稀有8、史詩16、傳說32、裂縫64
   const upgLv = w.upgLv || 0;
   return Math.round(baseByRarity * Math.pow(1.5, upgLv)); // 每升一階再依公比 1.5 等比遞增
 }
 function getWeaponUpgradeGain(w) {
   const rar = rarityByName(w.rarity);
   return Math.max(2, Math.round(2 + rar.mult * 2.2));
+}
+function getArmorUpgradeCost(a) {
+  const isMythic = a && (a.rarity === '裂縫' || a.rarity === '神話' || a.rarity === 'mythic');
+  const rarIdx = isMythic ? 5 : Math.max(0, RARITIES.findIndex(r => r.name === a.rarity || r.id === a.rarity));
+  const baseByRarity = 2 * Math.pow(2, rarIdx);
+  const upgLv = a.upgLv || 0;
+  return Math.round(baseByRarity * Math.pow(1.5, upgLv));
+}
+function getArmorUpgradeGain(a) {
+  const rar = rarityByName(a.rarity);
+  return Math.max(2, Math.round(2 + rar.mult * 2.0));
 }
 function isRangedWeapon(w) {
   return w && (w.style === 'staff' || w.style === 'cannon');
@@ -3314,6 +3444,10 @@ function getCompanionRoleSkillText(role, comp = null) {
   const atkRatio = isUr ? '0.65' : '0.5';
   const critDesc = isUr ? '35% 機率 1.6× 爆擊' : '25% 機率 1.5× 爆擊';
   const techDesc = isUr ? '穿透防禦 +25%' : '穿透防禦 +20%';
+  const isUrHealSupport = isUr && (role === '回復' || role === '神話' || role === '輔助');
+  if (isUrHealSupport) {
+    return `👑 UR 奇蹟庇佑：50% 回復 60% 最大 HP、30% 回復 40% 最大 MP、10% 賦予隨機增益（3 回合）；未發動則協助攻擊（基礎攻×${supRatio}）`;
+  }
   const map = {
     '坦輔': tauntPct !== null
       ? `🛡️ 嘲諷護衛：觸發後 ${tauntPct}% 成功吸引攻擊並減傷 65%；未發動技能才協助攻擊（基礎攻×${supRatio}）`
@@ -3335,6 +3469,7 @@ function getCompanionRoleSkillText(role, comp = null) {
   return map[role] || '✨ 協助主角並肩作戰';
 }
 function getRaritySellPrice(rarityName) {
+  if (rarityName === '裂縫' || rarityName === '神話' || rarityName === 'mythic') return 500;
   const idx = Math.max(0, RARITIES.findIndex(r => r.name === rarityName || r.id === rarityName));
   return 20 + idx * 20; // 等差數列（首項 20、公差 +20）：普通 20、精良 40、稀有 60、史詩 80、傳說 100
 }
@@ -3432,7 +3567,8 @@ function createDefaultSave(username = '冒險者', pin = '1234', gender = 'male'
     learnedSkills: [],
     equippedSkills: null,
     expeditions: { unlockedSlots: 1, teams: [] },
-    story: { seenF1: [], seenF8: [], seenEnding: false, pendingEnding: false, enteredD7: false, seenFairyIntro: false, seenBattleIntro: false, lastGuidedDepartureDgId: 0 },
+    riftDaily: { date: '', used: 0 },
+    story: { seenF1: [], seenF8: [], seenGuides: [], seenReports: [], seenMidBoss: [], seenEnding: false, pendingEnding: false, enteredD7: false, seenFairyIntro: false, seenBattleIntro: false, lastGuidedDepartureDgId: 0 },
     recentQuestions: [],
     dailyQuizLog: { date: '', seen: {}, bag: {} },
     studyLog: { wrongBook: {}, bySubject: {}, mastered: {}, masteryClaimed: {}, bestStreak: 0, curStreak: 0 },
@@ -3492,6 +3628,7 @@ function migrateSave(raw) {
       };
     })(),
     stats: { ...base.stats, ...(raw.stats || {}) },
+    riftDaily: (raw.riftDaily && typeof raw.riftDaily === 'object') ? { date: String(raw.riftDaily.date || ''), used: Number(raw.riftDaily.used || 0) } : { date: '', used: 0 },
     learnedSkills: Array.isArray(raw.learnedSkills) ? [...raw.learnedSkills] : [],
     equippedSkills: Array.isArray(raw.equippedSkills) ? [...raw.equippedSkills] : null,
     expeditions: (raw.expeditions && typeof raw.expeditions === 'object')
@@ -3512,6 +3649,9 @@ function migrateSave(raw) {
       ? {
           seenF1: Array.isArray(raw.story.seenF1) ? [...raw.story.seenF1] : [],
           seenF8: Array.isArray(raw.story.seenF8) ? [...raw.story.seenF8] : [],
+          seenGuides: Array.isArray(raw.story.seenGuides) ? [...raw.story.seenGuides] : [],
+          seenReports: Array.isArray(raw.story.seenReports) ? [...raw.story.seenReports] : [],
+          seenMidBoss: Array.isArray(raw.story.seenMidBoss) ? [...raw.story.seenMidBoss] : [],
           seenEnding: !!raw.story.seenEnding,
           pendingEnding: !!raw.story.pendingEnding,
           enteredD7: !!raw.story.enteredD7,
@@ -3519,7 +3659,7 @@ function migrateSave(raw) {
           seenBattleIntro: !!raw.story.seenBattleIntro,
           lastGuidedDepartureDgId: Number(raw.story.lastGuidedDepartureDgId || 0)
         }
-      : { seenF1: [], seenF8: [], seenEnding: false, pendingEnding: false, enteredD7: false, seenFairyIntro: false, seenBattleIntro: false, lastGuidedDepartureDgId: 0 },
+      : { seenF1: [], seenF8: [], seenGuides: [], seenReports: [], seenMidBoss: [], seenEnding: false, pendingEnding: false, enteredD7: false, seenFairyIntro: false, seenBattleIntro: false, lastGuidedDepartureDgId: 0 },
     recentQuestions: Array.isArray(raw.recentQuestions) ? raw.recentQuestions.slice(-200) : [],
     dailyQuizLog: (raw.dailyQuizLog && typeof raw.dailyQuizLog === 'object')
       ? {
@@ -3546,11 +3686,20 @@ function migrateSave(raw) {
   if (!Array.isArray(merged.weapons) || merged.weapons.length === 0) merged.weapons = base.weapons;
   merged.weapons = merged.weapons.map(w => {
     const clampedUpg = Math.min(MAX_FORGE_LV, Math.max(0, w.upgLv || 0));
-    return { style: 'sword', effect: 'none', ...w, upgLv: clampedUpg };
+    const fixedLv = (typeof w.level === 'number' && !isNaN(w.level) && w.level > 0) ? w.level : (w.isRiftMythic ? 70 : 1);
+    return { style: 'sword', effect: 'none', ...w, level: fixedLv, upgLv: clampedUpg };
   });
   merged.armorLv = Math.min(MAX_FORGE_LV, Math.max(1, merged.armorLv || 1));
   if (merged.equippedWeaponId !== null && !merged.weapons.find(w => w.id === merged.equippedWeaponId)) merged.equippedWeaponId = merged.weapons[0].id;
   if (!Array.isArray(merged.armors) || merged.armors.length === 0) merged.armors = base.armors;
+  merged.armors = merged.armors.map(a => {
+    const clampedUpg = Math.min(MAX_FORGE_LV, Math.max(0, a.upgLv || 0));
+    const fixedLv = (typeof a.level === 'number' && !isNaN(a.level) && a.level > 0) ? a.level : (a.isRiftMythic ? 70 : 1);
+    return { ...a, level: fixedLv, upgLv: clampedUpg };
+  });
+  if (Array.isArray(merged.clearedDungeons)) {
+    merged.clearedDungeons = merged.clearedDungeons.filter(id => Number(id) >= 1 && Number(id) <= 8);
+  }
   if (!merged.armors.find(a => a.id === merged.equippedArmorId)) merged.equippedArmorId = merged.armors[0].id;
   if (!Array.isArray(merged.accessories)) merged.accessories = [];
   if (!Array.isArray(merged.equippedAccessories) || merged.equippedAccessories.length !== 3) merged.equippedAccessories = [null, null, null];

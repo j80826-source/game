@@ -3,17 +3,17 @@
 // 若需替換美術圖，直接覆蓋對應路徑圖檔即可，無需修改程式碼。
 
 const SHOPKEEPER_IMG = "./assets/ui/shopkeeper.jpeg";
-const FRLG_OW_BASE_URI = "./assets/hero/ow_base.png";
+const FRLG_OW_BASE_URI = "./assets/hero/ow_base.png?v=20270101";
 const FRLG_BACK_MALE_URI = "./assets/hero/back_male.png";
 const FRLG_BACK_FEMALE_URI = "./assets/hero/back_female.png";
 
 const FRLG_CLASS_OW_URIS = {
-  "explorer": "./assets/hero/class_ow/explorer.png",
-  "mage": "./assets/hero/class_ow/mage.png",
-  "warrior": "./assets/hero/class_ow/warrior.png",
-  "rogue": "./assets/hero/class_ow/rogue.png",
-  "cleric": "./assets/hero/class_ow/cleric.png",
-  "gunner": "./assets/hero/class_ow/gunner.png"
+  "explorer": "./assets/hero/class_ow/explorer.png?v=20270101",
+  "mage": "./assets/hero/class_ow/mage.png?v=20270101",
+  "warrior": "./assets/hero/class_ow/warrior.png?v=20270101",
+  "rogue": "./assets/hero/class_ow/rogue.png?v=20270101",
+  "cleric": "./assets/hero/class_ow/cleric.png?v=20270101",
+  "gunner": "./assets/hero/class_ow/gunner.png?v=20270101"
 };
 
 const FRLG_CLASS_BACK_MALE_URIS = {
@@ -69,7 +69,11 @@ const FRLG_WEAPON_URIS = {
   "Cal_Sword_Godslayer": "./assets/hero/weapons/Cal_Sword_Godslayer.png",
   "Cal_Daggers_AbyssFang": "./assets/hero/weapons/Cal_Daggers_AbyssFang.png",
   "Cal_Staff_ElderSeal": "./assets/hero/weapons/Cal_Staff_ElderSeal.png",
-  "Cal_Gun_VoidTerminus": "./assets/hero/weapons/Cal_Gun_VoidTerminus.png"
+  "Cal_Gun_VoidTerminus": "./assets/hero/weapons/Cal_Gun_VoidTerminus.png",
+  "Rift_Sword_Cleaver": "./assets/hero/weapons/Rift_Sword_Cleaver.png",
+  "Rift_Daggers_ChaosEye": "./assets/hero/weapons/Rift_Daggers_ChaosEye.png",
+  "Rift_Staff_Terminus": "./assets/hero/weapons/Rift_Staff_Terminus.png",
+  "Rift_Gun_Collapse": "./assets/hero/weapons/Rift_Gun_Collapse.png"
 };
 
 const FRLG_ARMOR_URIS = {
@@ -93,7 +97,9 @@ const FRLG_ARMOR_URIS = {
   "Warrior_Rare_SteelKnightPlate": "./assets/hero/armors/Warrior_Rare_SteelKnightPlate.png",
   "Warrior_SSR_DragonlordArmor": "./assets/hero/armors/Warrior_SSR_DragonlordArmor.png",
   "Cal_Armor_GodslayerPlate": "./assets/hero/armors/Cal_Armor_GodslayerPlate.png",
-  "Cal_Armor_ElderWardRobe": "./assets/hero/armors/Cal_Armor_ElderWardRobe.png"
+  "Cal_Armor_ElderWardRobe": "./assets/hero/armors/Cal_Armor_ElderWardRobe.png",
+  "Rift_Armor_ChaosPlate": "./assets/hero/armors/Rift_Armor_ChaosPlate.png",
+  "Rift_Armor_MyriadRobe": "./assets/hero/armors/Rift_Armor_MyriadRobe.png"
 };
 
 const FRLG_HEAD_MASK_URIS = {

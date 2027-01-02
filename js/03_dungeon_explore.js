@@ -6,8 +6,28 @@ const TILE = 32;
 const KILLER_DREAD_RANGE = TILE * 10; // 殺手怪物影響範圍（BGM 漸弱至消失＋老電視雜訊隨距離加劇）
 let MW = 45, MH = 33; // 1440 x 1056 px per floor (> 2.25x width, > 2.9x height of 640x360)
 
+function hasDungeonFloor8Unlocked(dgId) {
+  const numId = Number(dgId || 0);
+  if (!numId || numId > 8) return true; // 次元裂縫等非 1~8 主線地下城不受限
+  if (!G) return false;
+  const qId = `mq_explore_${numId}`;
+  const active = !!(G.quests && G.quests.active && G.quests.active[qId] !== undefined);
+  const completed = !!(G.quests && Array.isArray(G.quests.completed) && G.quests.completed.includes(qId));
+  const cleared = !!(Array.isArray(G.clearedDungeons) && G.clearedDungeons.includes(numId));
+  return active || completed || cleared;
+}
+
+function getEffectiveDungeonMaxFloors(dungeon) {
+  if (!dungeon) return 7;
+  if (dungeon.isRift) return dungeon.floors || 3;
+  const baseFloors = dungeon.floors || 8;
+  if (baseFloors >= 8 && !hasDungeonFloor8Unlocked(dungeon.id)) return 7;
+  return baseFloors;
+}
+
 function saveDungeonProgress(skipPersist = false) {
   if (!G || !DG || !DG.dungeon) return;
+  if (DG.isRift) return; // 次元裂縫不提供中途樓層存檔
   // 若大 Boss 已被擊敗，離開時移除該地下城的快速傳送紀錄，直到下次從頭進入才重新啟用
   if (DG.bossDefeated) {
     clearSavedDungeonRun(skipPersist);
@@ -32,9 +52,10 @@ function clearSavedDungeonRun(skipPersist = false) {
 }
 
 function resumeDungeonRun(d, saved) {
+  const maxF = getEffectiveDungeonMaxFloors(d);
   DG = {
     dungeon: d,
-    floor: Math.max(1, Math.min(d.floors, saved.floor || 1)),
+    floor: Math.max(1, Math.min(maxF, saved.floor || 1)),
     bossChestOpened: !!saved.bossChestOpened,
     bossDefeated: !!saved.bossDefeated,
     usedQuestions: new Set(saved.usedQuestions || []),
@@ -94,6 +115,127 @@ function enterDungeon(dungeon) {
   generateFloor(1);
   setMode('dungeon');
   showToast(`進入 ${dungeon.name} 第 1 層！探索各房間尋找寶箱與樓梯`);
+}
+
+function enterRiftDungeon() {
+  if (typeof RIFT_DUNGEON === 'undefined') return;
+  DG = {
+    dungeon: RIFT_DUNGEON,
+    isRift: true,
+    riftRevivesLeft: 1,
+    floor: 1,
+    bossChestOpened: false,
+    bossDefeated: false,
+    usedQuestions: new Set(),
+    grid: [],
+    explored: [],
+    props: [],
+    spawn: { x: 4 * TILE, y: 4 * TILE },
+    player: { x: 4 * TILE, y: 4 * TILE },
+    followerPos: [{ x: 3.2 * TILE, y: 4 * TILE }, { x: 2.5 * TILE, y: 4 * TILE }],
+    path: [],
+    targetMarker: null,
+    camX: 0, camY: 0,
+    stairs: { x: -1, y: -1 },
+    chests: [],
+    gates: [],
+    keys: [],
+    enemies: [],
+    midBossDefeated: true,
+    isRunning: false,
+    _kbRunning: false
+  };
+  generateFloor(1);
+  setMode('dungeon');
+  showToast('👁️ 已踏入「次元裂縫」第 1 層！（視野受限・禁道具・禁逃跑・限復活 1 次）');
+}
+
+function buildRiftCrayonFloorCanvas() {
+  const cvs = document.createElement('canvas');
+  cvs.width = MW * TILE;
+  cvs.height = MH * TILE;
+  const rc = cvs.getContext('2d');
+  // 混亂蠟筆異空間底紙（深黑紫粗糙底色）
+  rc.fillStyle = '#0c0814';
+  rc.fillRect(0, 0, cvs.width, cvs.height);
+
+  const floorStrokes = ['#23283d', '#1c3a47', '#3b2436', '#4a3a1c', '#2e1d2f', '#1a2436'];
+  const chaosAccents = ['#1d4f8a', '#179b93', '#f2b724', '#e85d26', '#d9d4c7', '#b81f4a'];
+  const rng = (s) => {
+    const x = Math.sin(s * 127.1 + 311.7) * 43758.5453;
+    return x - Math.floor(x);
+  };
+
+  for (let y = 0; y < MH; y++) {
+    for (let x = 0; x < MW; x++) {
+      const sx = x * TILE, sy = y * TILE;
+      const seed = x * 73 + y * 139 + (DG ? DG.floor * 997 : 1);
+      if (DG.grid[y][x] === 0) {
+        // 混亂蠟筆塗鴉地板
+        rc.fillStyle = '#1b1626';
+        rc.fillRect(sx, sy, TILE, TILE);
+        rc.lineCap = 'round';
+        for (let k = 0; k < 5; k++) {
+          const s2 = seed + k * 19;
+          rc.strokeStyle = floorStrokes[Math.floor(rng(s2) * floorStrokes.length)];
+          rc.lineWidth = 2.5 + rng(s2 + 1) * 4.5;
+          rc.globalAlpha = 0.42 + rng(s2 + 2) * 0.28;
+          rc.beginPath();
+          rc.moveTo(sx + rng(s2 + 3) * TILE, sy + rng(s2 + 4) * TILE);
+          rc.lineTo(sx + rng(s2 + 5) * TILE, sy + rng(s2 + 6) * TILE);
+          rc.stroke();
+        }
+        // 偶爾出現強烈彩色蠟筆狂亂筆觸（呼應巨眼配色）
+        if (rng(seed + 41) < 0.38) {
+          rc.strokeStyle = chaosAccents[Math.floor(rng(seed + 42) * chaosAccents.length)];
+          rc.lineWidth = 2 + rng(seed + 43) * 3;
+          rc.globalAlpha = 0.34;
+          rc.beginPath();
+          rc.moveTo(sx + 3 + rng(seed + 44) * 14, sy + 3 + rng(seed + 45) * 24);
+          rc.lineTo(sx + 14 + rng(seed + 46) * 16, sy + 3 + rng(seed + 47) * 24);
+          rc.stroke();
+        }
+        rc.globalAlpha = 1;
+      } else {
+        // 混亂蠟筆牆面：粗黑手繪扭曲線＋雜亂斜線排線
+        const adjFloor = (y + 1 < MH && DG.grid[y + 1][x] === 0)
+          || (y > 0 && DG.grid[y - 1][x] === 0)
+          || (x > 0 && DG.grid[y][x - 1] === 0)
+          || (x + 1 < MW && DG.grid[y][x + 1] === 0);
+        rc.fillStyle = adjFloor ? '#140c1f' : '#08050d';
+        rc.fillRect(sx, sy, TILE, TILE);
+        if (adjFloor) {
+          rc.lineCap = 'round';
+          // 雜亂蠟筆斜紋牆壁填充
+          for (let k = 0; k < 4; k++) {
+            const s2 = seed + k * 23;
+            rc.strokeStyle = (k === 3 && rng(s2) < 0.45)
+              ? chaosAccents[Math.floor(rng(s2 + 1) * chaosAccents.length)]
+              : '#2b1e38';
+            rc.lineWidth = 2 + rng(s2 + 2) * 3;
+            rc.globalAlpha = k === 3 ? 0.42 : 0.65;
+            rc.beginPath();
+            rc.moveTo(sx + 2 + rng(s2 + 3) * 10, sy + 2 + k * 7);
+            rc.lineTo(sx + TILE - 2 - rng(s2 + 4) * 10, sy + 4 + k * 6 + (rng(s2 + 5) - 0.5) * 8);
+            rc.stroke();
+          }
+          // 粗黑不規則蠟筆外框
+          rc.globalAlpha = 0.92;
+          rc.strokeStyle = '#040207';
+          rc.lineWidth = 3.2;
+          rc.beginPath();
+          rc.moveTo(sx + 1, sy + 1 + (rng(seed + 71) - 0.5) * 3);
+          rc.lineTo(sx + TILE - 1, sy + 1 + (rng(seed + 72) - 0.5) * 3);
+          rc.lineTo(sx + TILE - 1 + (rng(seed + 73) - 0.5) * 3, sy + TILE - 1);
+          rc.lineTo(sx + 1 + (rng(seed + 74) - 0.5) * 3, sy + TILE - 1);
+          rc.closePath();
+          rc.stroke();
+          rc.globalAlpha = 1;
+        }
+      }
+    }
+  }
+  return cvs;
 }
 
 const KILLER_WARN_MS = 90000;         // 停留 1 分 30 秒預警
@@ -243,16 +385,55 @@ function generateFloor(floorNum) {
       dgId: DG.dungeon.id
     }];
     DG.bossDefeated = false;
-    DG.chests = [{
-      id: 'boss_chest', x: 12.5 * TILE, y: 4.2 * TILE,
-      opened: DG.bossChestOpened, rare: true
-    }];
-    DG.pots = [
-      { id: 'bpot_0', x: (MW / 2 - 4) * TILE, y: 12 * TILE, broken: false },
-      { id: 'bpot_1', x: (MW / 2 + 4) * TILE, y: 12 * TILE, broken: false },
-      { id: 'bpot_2', x: (MW / 2 - 4) * TILE, y: 8 * TILE, broken: false },
-      { id: 'bpot_3', x: (MW / 2 + 4) * TILE, y: 8 * TILE, broken: false }
-    ];
+    if (DG.isRift) {
+      // 次元裂縫 3F：終極守門殺手怪物（不可穿牆，低主角 5 等）＋深處神話寶箱
+      const calPool = (typeof DP_CALAMITY_ROSTER !== 'undefined') ? Object.values(DP_CALAMITY_ROSTER) : [];
+      const bossCfg = calPool.length ? calPool[Math.floor(Math.random() * calPool.length)] : null;
+      const riftLv = Math.max(1, ((G && G.level) || 70) - 5);
+      DG.enemies = [{
+        id: 'rift_final_guardian',
+        kind: 'calamity',
+        dpId: bossCfg ? bossCfg.id : null,
+        name: bossCfg ? `【裂縫深處】${bossCfg.name}` : '混沌原初之眼',
+        lv: riftLv,
+        isLeader: false,
+        isMidBoss: false,
+        isBigBoss: true,
+        isCalamity: true,
+        isKiller: true,
+        noWallClip: true,
+        calamityFamily: bossCfg ? bossCfg.family : 'elder',
+        calamityElem: bossCfg ? bossCfg.element : 'dark',
+        x: 12.5 * TILE,
+        y: 8.5 * TILE,
+        homeX: 12.5 * TILE,
+        homeY: 8.5 * TILE,
+        patrolR: TILE * 2.2,
+        vx: 0, vy: 0,
+        chasing: false,
+        aggroDelay: 0,
+        fleeCooldown: 0,
+        tint: '#ff6ce6',
+        pal: null,
+        dgId: DG.dungeon.id
+      }];
+      DG.chests = [{
+        id: 'rift_mythic_chest', x: 12.5 * TILE, y: 4.2 * TILE,
+        opened: DG.bossChestOpened, rare: true, isRiftMythic: true
+      }];
+      DG.pots = [];
+    } else {
+      DG.chests = [{
+        id: 'boss_chest', x: 12.5 * TILE, y: 4.2 * TILE,
+        opened: DG.bossChestOpened, rare: true
+      }];
+      DG.pots = [
+        { id: 'bpot_0', x: (MW / 2 - 4) * TILE, y: 12 * TILE, broken: false },
+        { id: 'bpot_1', x: (MW / 2 + 4) * TILE, y: 12 * TILE, broken: false },
+        { id: 'bpot_2', x: (MW / 2 - 4) * TILE, y: 8 * TILE, broken: false },
+        { id: 'bpot_3', x: (MW / 2 + 4) * TILE, y: 8 * TILE, broken: false }
+      ];
+    }
     DG.potParticles = [];
     DG.gates = [];
     DG.keys = [];
@@ -353,7 +534,11 @@ function generateFloor(floorNum) {
         DG.props.push({ type: 'tuft', x: r.x + r.w - 1, y: r.y + r.h - 1 });
       }
     });
-    DG.stairs = { x: endRoom.cx, y: endRoom.cy };
+    const blockStairsTo8F = (!DG.isRift && floorNum === 7 && !hasDungeonFloor8Unlocked(DG.dungeon.id));
+    DG.stairs = blockStairsTo8F ? { x: -1, y: -1 } : { x: endRoom.cx, y: endRoom.cy };
+    if (blockStairsTo8F && typeof showToast === 'function') {
+      showToast('🧱 這裡似乎就是這座地下城原本的最深處（7F），沒有往下的樓梯……');
+    }
 
     rooms.forEach((r, ri) => {
       if (r !== startRoom && r !== endRoom) DG.props.push({ type: 'medallion', x: r.cx, y: r.cy });
@@ -669,10 +854,53 @@ const DUNGEON_MOB_ROSTERS = {
       }
     }
     // 殺手怪物（isCalamity）：僅於一般樓層（非中/大Boss層）15% 機率隨機出現最多 1 隻
-    if (!isFinal && !isMidBossFloor && Math.random() < 0.15) {
+    if (DG.isRift) {
+      // 次元裂縫 1F~2F：移除一般怪與藥水商店／陶罐，只生成 2~3 隻不可穿牆的殺手怪物（低主角 5 等）
+      DG.miliaShop = null;
+      DG.pots = [];
+      DG.chests = [];
+      DG.enemies = [];
+      const calPool = (typeof DP_CALAMITY_ROSTER !== 'undefined') ? Object.values(DP_CALAMITY_ROSTER) : [];
+      const riftLv = Math.max(1, ((G && G.level) || 70) - 5);
+      const wantCount = floorNum === 1 ? 2 : 3;
+      const farRooms = rooms.filter(r => r !== startRoom);
+      for (let ri = 0; ri < wantCount && farRooms.length && calPool.length; ri++) {
+        const rm = farRooms[Math.min(farRooms.length - 1, Math.floor((ri + 0.5) * farRooms.length / wantCount))];
+        const cfg = calPool[Math.floor(Math.random() * calPool.length)];
+        const tx = rm.cx, ty = rm.cy;
+        DG.enemies.push({
+          id: `rift_cal_${floorNum}_${ri}_${Date.now()}`,
+          kind: 'calamity',
+          dpId: cfg.id,
+          name: cfg.name,
+          lv: riftLv,
+          isLeader: false,
+          isMidBoss: false,
+          isBigBoss: false,
+          isCalamity: true,
+          isKiller: true,
+          noWallClip: true,
+          calamityFamily: cfg.family,
+          calamityElem: cfg.element,
+          x: (tx + 0.5) * TILE,
+          y: (ty + 0.5) * TILE,
+          homeX: (tx + 0.5) * TILE,
+          homeY: (ty + 0.5) * TILE,
+          patrolR: TILE * 3.0,
+          vx: 0, vy: 0,
+          chasing: false,
+          aggroDelay: 0,
+          fleeCooldown: 0,
+          tint: '#ff6ce6',
+          pal: null,
+          dgId: DG.dungeon.id
+        });
+      }
+    } else if (!isFinal && !isMidBossFloor && Math.random() < 0.15) {
       spawnKillerMonsterOnFloor(false);
     }
   }
+  DG.riftBgCanvas = DG.isRift ? buildRiftCrayonFloorCanvas() : null;
   DG.path = [];
   DG.targetMarker = null;
   const initZ = getDungeonZoom();
@@ -682,17 +910,20 @@ const DUNGEON_MOB_ROSTERS = {
   updateDungeonHeader();
   revealAroundPlayer();
   saveDungeonProgress();
-  if (typeof maybeTriggerDungeonStory === 'function' && DG && DG.dungeon) {
+  if (!DG.isRift && typeof maybeTriggerDungeonStory === 'function' && DG && DG.dungeon) {
     maybeTriggerDungeonStory(DG.dungeon.id, DG.floor);
   }
 }
 
 function updateDungeonHeader() {
   if (!DG) return;
-  $('dgName').textContent = `#${DG.dungeon.id} ${DG.dungeon.name}`;
-  $('dgFloorBadge').textContent = `${DG.floor}F / ${DG.dungeon.floors}F${DG.floor === DG.dungeon.floors ? ' (大Boss房)' : (DG.floor === 4 ? ' (中Boss)' : '')}`;
+  const maxF = getEffectiveDungeonMaxFloors(DG.dungeon);
+  $('dgName').textContent = DG.isRift ? `👁️ ${DG.dungeon.name}` : `#${DG.dungeon.id} ${DG.dungeon.name}`;
+  $('dgFloorBadge').textContent = DG.isRift
+    ? `${DG.floor}F / ${maxF}F${DG.floor === maxF ? ' (深處守門者)' : ''}｜復活 ${DG.riftRevivesLeft || 0}/1`
+    : `${DG.floor}F / ${maxF}F${DG.floor === 8 ? ' (大Boss房)' : (DG.floor === 4 ? ' (中Boss)' : '')}`;
   $('dgThemeBadge').textContent = DG.dungeon.theme;
-  $('btnPrevFloor').style.display = DG.floor > 1 ? 'inline-block' : 'none';
+  $('btnPrevFloor').style.display = (!DG.isRift && DG.floor > 1) ? 'inline-block' : 'none';
   if ($('dgKeyBadge')) $('dgKeyBadge').textContent = `🔑 小鑰匙 ×${(G && G.items && G.items.smallKey) || 0}`;
   updateRunBtnUI();
 }
@@ -743,7 +974,7 @@ function updateDungeon() {
   const _dtMs = Math.min(250, Math.max(0, _nowMs - (DG._lastDungeonTickMs || _nowMs)));
   DG._lastDungeonTickMs = _nowMs;
   const _isBossFloor = (DG.floor === DG.dungeon.floors || DG.floor === 4);
-  if (!_isBossFloor) {
+  if (!_isBossFloor && !DG.isRift) {
     DG.idleFloorMs = (DG.idleFloorMs || 0) + _dtMs;
     if (!DG.killerWarned && DG.idleFloorMs >= KILLER_WARN_MS && !DG.enemies.some(e => e.isCalamity)) {
       DG.killerWarned = true;
@@ -883,17 +1114,29 @@ function updateDungeon() {
         if (e.aggroDelay > 0) {
           e.aggroDelay--;
         } else {
-          // 殺手怪物可無視牆壁與鐵門，直線穿牆追擊主角！
-          const spd = 1.55;
-          e.x = clampX(e.x + ((DG.player.x - e.x) / distP) * spd);
-          e.y = clampY(e.y + ((DG.player.y - e.y) / distP) * spd);
+          const dtScale = (typeof window !== 'undefined' && window.FRAME_DT_SCALE) ? window.FRAME_DT_SCALE : 1;
+          const spd = (e.noWallClip ? 1.48 : 1.55) * dtScale;
+          const stepX = ((DG.player.x - e.x) / distP) * spd;
+          const stepY = ((DG.player.y - e.y) / distP) * spd;
+          if (e.noWallClip) {
+            // 次元裂縫殺手怪物不可穿牆：遵守牆壁碰撞，可沿走廊滑行追擊
+            const nx = clampX(e.x + stepX);
+            const ny = clampY(e.y + stepY);
+            if (canWalk(nx, e.y)) e.x = nx;
+            if (canWalk(e.x, ny)) e.y = ny;
+          } else {
+            // 一般地下城殺手怪物可無視牆壁與鐵門，直線穿牆追擊主角
+            e.x = clampX(e.x + stepX);
+            e.y = clampY(e.y + stepY);
+          }
         }
       } else {
         const hd = Math.hypot(e.x - e.homeX, e.y - e.homeY);
         if (hd > TILE * 2.2) {
-          // 返回巡邏原位時同樣可直接穿牆滑回
-          e.x = clampX(e.x + ((e.homeX - e.x) / hd) * 0.55);
-          e.y = clampY(e.y + ((e.homeY - e.y) / hd) * 0.55);
+          const nx = clampX(e.x + ((e.homeX - e.x) / hd) * 0.55);
+          const ny = clampY(e.y + ((e.homeY - e.y) / hd) * 0.55);
+          if (!e.noWallClip || canWalk(nx, e.y)) e.x = nx;
+          if (!e.noWallClip || canWalk(e.x, ny)) e.y = ny;
         } else {
           if (Math.random() < 0.02) {
             const dirs = [[0.32,0],[-0.32,0],[0,0.32],[0,-0.32],[0,0]];
@@ -902,7 +1145,8 @@ function updateDungeon() {
           }
           const nx = clampX(e.x + e.vx), ny = clampY(e.y + e.vy);
           if (Math.hypot(nx - e.homeX, ny - e.homeY) <= TILE * 2.6) {
-            e.x = nx; e.y = ny;
+            if (!e.noWallClip || canWalk(nx, e.y)) e.x = nx;
+            if (!e.noWallClip || canWalk(e.x, ny)) e.y = ny;
           } else { e.vx = -e.vx; e.vy = -e.vy; }
         }
       }
@@ -1092,7 +1336,7 @@ function updateDungeon() {
     }
   }
 
-  if (DG.stairs.x >= 0 && DG.floor < DG.dungeon.floors) {
+  if (DG.stairs.x >= 0 && DG.floor < getEffectiveDungeonMaxFloors(DG.dungeon)) {
     const sx = (DG.stairs.x + 0.5) * TILE, sy = (DG.stairs.y + 0.5) * TILE;
     const dSt = Math.hypot(DG.player.x - sx, DG.player.y - sy);
     if (dSt < 52 && dSt < bestDist) {
@@ -1229,7 +1473,9 @@ function renderDungeon() {
   const y1 = Math.min(MH - 1, Math.ceil((DG.camY + viewH) / TILE) + 1);
 
   // Zelda: The Minish Cap-Inspired Lush 2D Beveled Dungeon Tiles & Sculpted Walls
-  for (let y = y0; y <= y1; y++) {
+  if (DG.isRift && DG.riftBgCanvas) {
+    ctx.drawImage(DG.riftBgCanvas, ox, oy);
+  } else for (let y = y0; y <= y1; y++) {
     for (let x = x0; x <= x1; x++) {
       const sx = ox + x * TILE, sy = oy + y * TILE;
       if (DG.grid[y][x] === 1) {
@@ -1903,8 +2149,33 @@ function renderDungeon() {
     ctx.restore();
   }
 
-  // Render Unchanged Bottom-Right Minimap
-  renderMinimap();
+  // 次元裂縫：只剩主角周邊一圈的極暗視野遮罩（並隱藏小地圖）
+  const mmWrap = $('minimapWrap');
+  if (DG.isRift) {
+    if (mmWrap) mmWrap.style.display = 'none';
+    const pxScr = (DG.player.x + ox) * zoom;
+    const pyScr = (DG.player.y + oy) * zoom;
+    const innerR = 96 + Math.sin(animTick * 0.08) * 5;
+    const outerR = 178 + Math.sin(animTick * 0.06) * 8;
+    ctx.save();
+    const mask = ctx.createRadialGradient(pxScr, pyScr, innerR, pxScr, pyScr, outerR);
+    mask.addColorStop(0, 'rgba(8, 4, 14, 0)');
+    mask.addColorStop(0.55, 'rgba(10, 5, 18, 0.78)');
+    mask.addColorStop(1, 'rgba(6, 3, 10, 0.985)');
+    ctx.fillStyle = mask;
+    ctx.fillRect(0, 0, 960, 540);
+    // 視野邊緣的微弱手繪混亂蠟筆顫動圈
+    ctx.strokeStyle = 'rgba(255, 108, 230, 0.22)';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(pxScr + (Math.random() - 0.5) * 2, pyScr + (Math.random() - 0.5) * 2, innerR + 18, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  } else {
+    if (mmWrap) mmWrap.style.display = '';
+    // Render Unchanged Bottom-Right Minimap
+    renderMinimap();
+  }
 }
 
 function renderMinimap() {

@@ -1322,15 +1322,7 @@ const _frlgImgs = { ow: null, bm: null, bf: null, owByClass: {}, bmByClass: {}, 
   Object.entries(FRLG_HAND_MASK_URIS).forEach(([k, u]) => { _frlgImgs.handMasks[k] = loadImg(u); });
 })();
 
-// FRLG Class-Matched Overworld Renderer (equipment overlays temporarily removed)
-// 高解析度 FRLG 主角 4 方向精靈表（1024×256，與隨從相同解析度：down / up / left / right）
-const _heroHdOwImgs = {
-  male: new Image(),
-  female: new Image()
-};
-_heroHdOwImgs.male.src = './assets/frlg_hero/hero_male_overworld_4dir.png';
-_heroHdOwImgs.female.src = './assets/frlg_hero/hero_female_overworld_4dir.png';
-
+// FRLG Class-Matched Overworld Renderer (6 classes x 2 genders x 4 directions)
 function drawHeroSprite(c, x, y, scale, gender, classId, frame = 0, weaponOverride = null, armorOverride = null, dir = 'down', bustOnly = false) {
   x = Math.round(x); y = Math.round(y);
   const wf = ((frame % 4) + 4) % 4;
@@ -1351,45 +1343,22 @@ function drawHeroSprite(c, x, y, scale, gender, classId, frame = 0, weaponOverri
   }
 
   const col = dir === 'up' ? 1 : dir === 'left' ? 2 : dir === 'right' ? 3 : 0;
-  const hdImg = (gender === 'female') ? _heroHdOwImgs.female : _heroHdOwImgs.male;
-  if (hdImg && hdImg.complete && hdImg.naturalWidth >= 1024) {
-    const cellW = hdImg.naturalWidth / 4;
-    const cellH = hdImg.naturalHeight;
-    const sx = col * cellW;
+  const cid = classId || (typeof G !== 'undefined' && G ? G.classId : 'explorer');
+  const clsImg = _frlgImgs.owByClass[cid] || _frlgImgs.ow;
+  if (clsImg && clsImg.complete && clsImg.naturalWidth) {
+    const row = (gender === 'female') ? 1 : 0;
+    const sx = col * 30;
+    const sy = row * 40;
     const prevSmooth = c.imageSmoothingEnabled;
-    // 與柴犬／魔像隨從一致：關閉平滑模糊，保留銳利硬邊像素！
     c.imageSmoothingEnabled = false;
     if (bustOnly) {
-      // 頭像模式：裁切臉部上半部並置中放大，讓眼睛清晰對稱
-      c.drawImage(hdImg, sx + cellW * 0.14, cellH * 0.06, cellW * 0.72, cellH * 0.62, x, y, 32 * intMul, 32 * intMul);
+      c.drawImage(clsImg, sx + 2, sy + 1, 26, 26, x, y, 32 * intMul, 32 * intMul);
     } else {
-      // 視覺高度與城鎮 NPC（36～40px）精準對齊（約 36px 實高）
-      const targetH = Math.round(drawH * 1.02);
-      const targetW = targetH;
-      const hx = Math.round(dx + (drawW - targetW) / 2);
-      const hy = Math.round(dy + drawH - targetH + bobY + intMul);
-      c.drawImage(hdImg, sx, 0, cellW, cellH, hx, hy, targetW, targetH);
+      c.drawImage(clsImg, sx, sy, 30, 40, dx, dy + bobY, drawW, drawH);
     }
     c.imageSmoothingEnabled = prevSmooth;
     return;
   }
-
-  const cid = classId || (typeof G !== 'undefined' && G ? G.classId : 'explorer');
-  const img = _frlgImgs.owByClass[cid] || _frlgImgs.ow;
-  if (!img || !img.complete || !img.naturalWidth) return;
-
-  const row = (gender === 'female') ? 1 : 0;
-  const sx = col * 30;
-  const sy = row * 40;
-
-  const prevSmooth = c.imageSmoothingEnabled;
-  c.imageSmoothingEnabled = false;
-  if (bustOnly) {
-    c.drawImage(img, sx + 2, sy + 1, 26, 26, x, y, 32 * intMul, 32 * intMul);
-  } else {
-    c.drawImage(img, sx, sy, 30, 40, dx, dy + bobY, drawW, drawH);
-  }
-  c.imageSmoothingEnabled = prevSmooth;
 }
 
 
@@ -1403,6 +1372,10 @@ function pickFrlgWeaponKey(wep) {
   const rar = wep.rarity || '普通';
   const el = wep.element || '';
   const nm = wep.name || '';
+  if (/裂縫斷界/.test(nm)) return 'Rift_Sword_Cleaver';
+  if (/混沌眼眸/.test(nm)) return 'Rift_Daggers_ChaosEye';
+  if (/終焉蠟筆/.test(nm)) return 'Rift_Staff_Terminus';
+  if (/次元崩壞/.test(nm)) return 'Rift_Gun_Collapse';
   if (/弑神裁決/.test(nm)) return 'Cal_Sword_Godslayer';
   if (/深淵噬魂/.test(nm)) return 'Cal_Daggers_AbyssFang';
   if (/古神破印/.test(nm)) return 'Cal_Staff_ElderSeal';
@@ -1835,6 +1808,8 @@ function pickFrlgArmorKey(arm, classId = 'explorer') {
     if (nm.includes('遺跡獵人')) return 'Adventurer_SSR_RelicHunterArmor';
     if (nm.includes('熾天使')) return 'Cleric_SSR_SeraphArchbishopRobe';
     if (nm.includes('龍王')) return 'Warrior_SSR_DragonlordArmor';
+    if (nm.includes('混沌誓約')) return 'Rift_Armor_ChaosPlate';
+    if (nm.includes('萬象裂隙')) return 'Rift_Armor_MyriadRobe';
     if (nm.includes('暗夜弑神') || nm.includes('弑神戰甲')) return 'Cal_Armor_GodslayerPlate';
     if (nm.includes('破印清明') || nm.includes('清明星袍')) return 'Cal_Armor_ElderWardRobe';
     const rar = arm.rarity || '普通';
