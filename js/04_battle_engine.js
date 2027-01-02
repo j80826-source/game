@@ -325,15 +325,18 @@ function startBattle(enemyEntity) {
       lv: baseLv,
       hp: eMaxHp,
       maxHp: eMaxHp,
-      // 菁英魔物強化：攻擊力 ×1.2；機器人（非 Boss／殺手）基礎攻擊下修
-      atk: Math.round((8 + baseLv * 2.35) * atkMult * atkFactor * 0.75 * (isElite ? 1.2 : 1.0) * ((kindKey === 'robot' && !isBig && !isMid && !isCalamity) ? 0.55 : 1.0)),
+      // 菁英魔物強化：攻擊力 ×1.2；機器人（非 Boss／殺手）基礎攻擊下修；#1 大 Boss 期初驗收攻擊略溫和
+      atk: Math.round((8 + baseLv * 2.35) * atkMult * atkFactor * 0.75 * (isElite ? 1.2 : 1.0) * ((kindKey === 'robot' && !isBig && !isMid && !isCalamity) ? 0.55 : 1.0) * ((isBig && !(DG && DG.isRift) && Number(enemyEntity.dgId) === 1) ? 0.82 : 1.0)),
       def: Math.round((3 + baseLv * 1.28) * (isBig ? 1.45 : (isMid || isCalamity) ? 1.25 : 1) * defFactor),
       resist, weak,
       defDebuff: 0,
-      breakMax: isBig ? 3 : isMid ? 2 : 0,
-      breakShield: isBig ? 3 : isMid ? 2 : 0,
+      breakMax: isBig ? ((!(DG && DG.isRift) && Number(enemyEntity.dgId) === 1) ? 2 : 3) : isMid ? 2 : 0,
+      breakShield: isBig ? ((!(DG && DG.isRift) && Number(enemyEntity.dgId) === 1) ? 2 : 3) : isMid ? 2 : 0,
       brokenTurns: 0
     },
+    bossState: (isBig && !(DG && DG.isRift) && Number(enemyEntity.dgId) >= 1 && Number(enemyEntity.dgId) <= 8)
+      ? { dgId: Number(enemyEntity.dgId), turn: 0, summoned1: false, summoned2: false, phoenixRevived: false, phase: 1, shiftTurns: 0, pDefDebuff: 0 }
+      : null,
     calamity: isCalamity ? (() => {
       const _hasCalSet = (typeof hasCalamitySetBonus === 'function') && hasCalamitySetBonus();
       return {
@@ -537,8 +540,99 @@ function setBattleTarget(idx) {
   renderBattleUI();
 }
 
+function summonBossMinions(specs) {
+  if (!BT || !Array.isArray(specs) || !specs.length) return [];
+  if (!Array.isArray(BT.reinforcements)) BT.reinforcements = [];
+  // 清理已陣亡小怪槽位，確保場上同時最多 2 隻增援小怪
+  BT.reinforcements = BT.reinforcements.filter(r => r && r.hp > 0);
+  const spawned = [];
+  const mainBoss = BT._mainEnemyRef || BT.enemy;
+  const baseLv = Math.max(1, (mainBoss && mainBoss.lv) ? mainBoss.lv - 1 : 1);
+  const dgId = (mainBoss && mainBoss.dgId) || (DG && DG.dungeon ? DG.dungeon.id : 1);
+  const weakByElem = { fire: 'water', water: 'grass', grass: 'fire', dark: 'light', light: 'dark' };
+
+  for (const sp of specs) {
+    if (BT.reinforcements.length >= 2) break;
+    const kind = sp.kind || 'slime';
+    const elem = sp.elem || 'grass';
+    const weak = sp.weak || weakByElem[elem] || 'fire';
+    const hpBase = kind === 'slime' ? (24 + baseLv * 4.5) : kind === 'lizard' ? (38 + baseLv * 7.8) : (68 + baseLv * 11.5);
+    const maxHp = Math.max(18, Math.round(hpBase * (sp.hpMul || 1.0)));
+    const atk = Math.max(6, Math.round((8 + baseLv * 2.0) * (kind === 'robot' ? 0.92 : kind === 'lizard' ? 0.88 : 0.72) * (sp.atkMul || 1.0)));
+    const def = Math.max(2, Math.round((3 + baseLv * 1.1) * (kind === 'robot' ? 1.45 : kind === 'lizard' ? 0.95 : 0.70) * (sp.defMul || 1.0)));
+    const minion = {
+      name: sp.name,
+      dpId: sp.dpId,
+      kind,
+      pal: null,
+      dgId,
+      isLeader: false,
+      tint: sp.tint || '#8fc96e',
+      lv: baseLv,
+      hp: maxHp,
+      maxHp,
+      atk,
+      def,
+      resist: elem,
+      weak,
+      defDebuff: 0,
+      stunned: 0,
+      lizardStatus: sp.status || null,
+      bossMinionTag: sp.roleTag || null,
+      reinfIdx: BT.reinforcements.length + 1
+    };
+    BT.reinforcements.push(minion);
+    spawned.push(minion);
+  }
+  BT.reinforcements.forEach((r, i) => { r.reinfIdx = i + 1; });
+  return spawned;
+}
+
+function checkBossReactiveHooks() {
+  if (!BT || !BT.bossState) return false;
+  const bs = BT.bossState;
+  const mainBoss = BT._mainEnemyRef || BT.enemy;
+  if (!mainBoss) return false;
+
+  // #5 終結機械巨神：擊破任一召喚機兵時觸發「蒸氣過熱（防禦下降 2 回合）」
+  if (bs.dgId === 5 && mainBoss.hp > 0 && Array.isArray(BT.reinforcements)) {
+    BT.reinforcements.forEach(r => {
+      if (r && r.kind === 'robot' && r.hp <= 0 && !r._overheatTriggered) {
+        r._overheatTriggered = true;
+        mainBoss.defDebuff = Math.max(mainBoss.defDebuff || 0, 2);
+        BT.fx.push({ type: 'aura', x: 458, y: 180, color: '#ff6e3b', tick: 0, max: 24 });
+        addFloatText('🔥蒸氣過熱!', 448, 138, '#ff9b54');
+        setBattleLog('⚙️ 機兵遭到擊破！終結機械巨神發生【蒸氣過熱】，防禦力大幅下降 2 回合！', 'heal');
+      }
+    });
+  }
+
+  // #7 緋紅不死鳥：首度血量歸零觸發「浴火重生」（僅 1 次）
+  if (bs.dgId === 7 && mainBoss.hp <= 0 && !bs.phoenixRevived) {
+    bs.phoenixRevived = true;
+    mainBoss.hp = Math.max(1, Math.ceil(mainBoss.maxHp * 0.35));
+    mainBoss.atk = Math.round(mainBoss.atk * 1.20);
+    mainBoss.breakShield = mainBoss.breakMax || 3;
+    mainBoss.charged = false;
+    BT.fx.push({ type: 'aura', x: 458, y: 180, color: '#ff5226', tick: 0, max: 32 });
+    BT.shake = 18;
+    if (typeof AudioSys !== 'undefined' && AudioSys.sfxCrit) AudioSys.sfxCrit();
+    addFloatText('🔥浴火重生!', 440, 132, '#ff7847');
+    const revivedAdds = summonBossMinions([
+      { kind: 'slime', dpId: 'slime_fire_hd', name: '熾焰史萊姆', elem: 'fire', tint: '#f28c28', roleTag: 'fire_add' },
+      { kind: 'robot', dpId: 'robot_fire_hd', name: '熔爐機兵',   elem: 'fire', tint: '#c93b2b', roleTag: 'fire_robot' }
+    ]);
+    const addTxt = revivedAdds.length ? `並召喚了 ${revivedAdds.map(m => m.name).join('與')}！` : '';
+    setBattleLog(`🔥 【浴火重生】緋紅不死鳥化為烈焰復活（恢復 35% HP、攻擊 +20%），${addTxt}`, 'enemy');
+    renderBattleUI();
+    return true;
+  }
+  return false;
+}
+
 function areAllEnemiesDefeated() {
   if (!BT) return true;
+  checkBossReactiveHooks();
   if (BT.enemy.hp > 0) return false;
   if (BT.reinforcements && BT.reinforcements.some(r => r.hp > 0)) return false;
   return true;
@@ -807,6 +901,319 @@ function runNextEnemyInQueue() {
   runEnemyAction();
 }
 
+function runCustomBigBossTurn() {
+  if (!BT || !BT.bossState) return;
+  const bs = BT.bossState;
+  const e = BT.enemy;
+  bs.turn = (bs.turn || 0) + 1;
+  const hpRatio = e.hp / Math.max(1, e.maxHp);
+  const arm = getArmor();
+  const mealDef = (typeof getActiveMealBuff === 'function' && getActiveMealBuff() && getActiveMealBuff().buff && getActiveMealBuff().buff.defPct) ? (1 + getActiveMealBuff().buff.defPct / 100) : 1;
+  const defDebuffMul = (bs.pDefDebuff > 0) ? 0.72 : 1.0;
+  if (bs.pDefDebuff > 0) bs.pDefDebuff--;
+  const defMult = (BT.buffs.def > 0 ? 1.5 : 1) * (BT.buffs.rally > 0 ? 1.35 : 1) * (BT.buffs.itemDef > 0 ? 1.3 : 1) * (BT.buffs.foodDef > 0 ? 1.15 : 1) * mealDef * defDebuffMul;
+  const atkBoost = (BT.eBuffs && BT.eBuffs.atk > 0) ? 1.35 : 1.0;
+  const aliveMinions = (BT.reinforcements || []).filter(r => r && r.hp > 0);
+  const hasSlime = aliveMinions.some(r => r.kind === 'slime');
+  const hasRobot = aliveMinions.some(r => r.kind === 'robot');
+
+  const dealBossHit = (opts = {}) => {
+    const mult = opts.mult || 1.0;
+    const hits = opts.hits || 1;
+    const color = opts.color || '#ff6b78';
+    const defFactor = opts.pierce ? 0.22 : 0.42;
+    let totalDmg = 0;
+    for (let h = 0; h < hits; h++) {
+      let d = Math.max(2, Math.round((e.atk * atkBoost * mult) - getPlayerDef() * defMult * defFactor));
+      if (BT.buffs.aegis > 0) d = Math.max(1, Math.round(d * 0.6));
+      if (arm.defBuff === 'dmgReduce') d = Math.max(1, Math.round(d * 0.88));
+      if (BT.setFlags && BT.setFlags.seraphWard > 0) d = Math.max(1, Math.round(d * 0.80));
+      if (BT.setFlags && BT.setFlags.brassShield > 0) d = Math.max(1, Math.round(d * 0.75));
+      if (typeof hasEquippedPassive === 'function' && hasEquippedPassive('sc_abyss_call')) d = Math.ceil(d * 1.5);
+      totalDmg += d;
+    }
+    if (opts.burnPct) {
+      totalDmg += Math.max(2, Math.round(maxHpForLv(G.level) * opts.burnPct));
+    }
+    if (BT.buffs.foodShield > 0 && totalDmg > 0) {
+      const absorbed = Math.min(BT.buffs.foodShield, totalDmg);
+      BT.buffs.foodShield -= absorbed;
+      totalDmg -= absorbed;
+    }
+    let note = '';
+    if (arm.defBuff === 'gutsWard' && !BT.gutsUsed && totalDmg >= G.hp && G.hp > 0) {
+      BT.gutsUsed = true;
+      const gRefl = Math.max(1, Math.round(totalDmg * 0.25));
+      e.hp = Math.max(1, e.hp - gRefl);
+      totalDmg = Math.max(0, G.hp - 1);
+      addFloatText(`🛡️不屈1HP! 反彈-${gRefl}`, 142, 148, '#ffd859');
+      note += `（不屈暗甲保 1HP 並反彈 ${gRefl}）`;
+    } else if (!BT.ironWillUsed && typeof hasEquippedPassive === 'function' && hasEquippedPassive('sc_iron_will') && totalDmg >= G.hp && G.hp > 0) {
+      BT.ironWillUsed = true;
+      totalDmg = Math.max(0, G.hp - 1);
+      if (BT.pStatus && Array.isArray(BT.pStatus.poisonStacks)) BT.pStatus.poisonStacks = [];
+      addFloatText('堅毅之心 1HP!', 142, 148, '#ffe066');
+      note += '（堅毅之心保 1HP）';
+    }
+    G.hp = Math.max(0, G.hp - totalDmg);
+    BT.totalDmgTaken = (BT.totalDmgTaken || 0) + totalDmg;
+    BT.enemyLunge = 16;
+    triggerHitJuice({ isPlayerHit: true, isCrit: totalDmg >= Math.max(12, Math.round(maxHpForLv(G.level) * 0.2)), elemKey: 'phys', x: 162, y: 198 });
+    BT.fx.push({ type: 'enemySlash', x: 162, y: 208, color, tick: 0, max: 16 });
+    AudioSys.sfxHit();
+    addFloatText(hits > 1 ? `-${totalDmg} (${hits}連擊!)` : `-${totalDmg}`, 162, 178, color);
+    if (opts.mpDrainPct && G.mp > 0) {
+      const dr = Math.max(3, Math.ceil(maxMpForLv(G.level) * opts.mpDrainPct));
+      G.mp = Math.max(0, G.mp - dr);
+      addFloatText(`-${dr} MP`, 162, 198, '#5dade2');
+      note += `，並吸取 ${dr} MP`;
+    }
+    if (opts.lifestealPct && totalDmg > 0) {
+      const lh = Math.max(4, Math.round(totalDmg * opts.lifestealPct));
+      e.hp = Math.min(e.maxHp, e.hp + lh);
+      addFloatText(`+${lh} HP`, 455, 145, '#bb8fce');
+      note += `，回復自身 ${lh} HP`;
+    }
+    if (opts.status && Math.random() < (opts.statusChance || 0.45)) {
+      note += ' ' + applyStatusTo('player', opts.status);
+    }
+    if (opts.defDebuffPlayer) {
+      bs.pDefDebuff = 2;
+      addFloatText('🛡️防禦下降!', 152, 152, '#ffd466');
+      note += '，主角防禦下降 2 回合！';
+    }
+    setBattleLog(`${opts.icon || '💥'} ${e.name}施展【${opts.label || '重擊'}】造成 ${totalDmg} 點傷害${note}！`, 'enemy');
+  };
+
+  // === Boss #1：遠古黑曜魔像（期初驗收：純屬性破盾教學，不召喚、不補血、無異常） ===
+  if (bs.dgId === 1) {
+    if (e.charged) {
+      e.charged = false;
+      dealBossHit({ mult: 1.32, color: '#8fc96e', icon: '🪨', label: '岩塊重壓' });
+    } else if (bs.turn % 3 === 2) {
+      e.charged = true;
+      BT.fx.push({ type: 'aura', x: 458, y: 180, color: '#8fc96e', tick: 0, max: 22 });
+      addFloatText('🪨巨岩蓄力!', 445, 145, '#ffe066');
+      setBattleLog(`🪨 ${e.name}高舉巨岩開始蓄力！下回合將施展重壓——用【弱點屬性】擊破護盾就能打斷！`, 'enemy');
+    } else {
+      dealBossHit({ mult: 0.92, color: '#a8d888', icon: '✊', label: '岩拳猛擊' });
+    }
+    finishEnemyTurnEnd();
+    return;
+  }
+
+  // === Boss #2：腐朽樹靈古王（召喚史萊姆＋存活回血連動＋中毒） ===
+  if (bs.dgId === 2) {
+    if (hasSlime && e.hp < e.maxHp) {
+      const sh = Math.max(8, Math.ceil(e.maxHp * 0.06));
+      e.hp = Math.min(e.maxHp, e.hp + sh);
+      addFloatText(`+${sh} 養分回血`, 445, 138, '#7ef2c8');
+      setBattleLog(`🌿 ${e.name}從場上的史萊姆吸收養分回復 ${sh} HP！（優先清掉史萊姆可斷補）`, 'enemy');
+    }
+    if (!bs.summoned1 && (hpRatio <= 0.68 || bs.turn === 2)) {
+      bs.summoned1 = true;
+      const adds = summonBossMinions([
+        { kind: 'slime', dpId: 'slime_grass_hd', name: '花芽史萊姆', elem: 'grass', tint: '#3CA35B' },
+        { kind: 'slime', dpId: 'slime_dark_hd',  name: '暗影史萊姆', elem: 'dark',  tint: '#5B3491' }
+      ]);
+      AudioSys.sfxWrong();
+      setBattleLog(`🌱 ${e.name}搖動枯枝召喚了 ${adds.map(a => a.name).join('與')}！史萊姆存活期間古王將每回合回血！`, 'enemy');
+      renderBattleUI();
+    } else if (bs.turn % 2 === 1) {
+      dealBossHit({ mult: 0.96, color: '#6fd47c', icon: '🍄', label: '叢林毒孢子', status: 'poison', statusChance: 0.50 });
+    } else {
+      dealBossHit({ mult: 1.08, color: '#58b860', icon: '🌿', label: '古樹鞭擊' });
+    }
+    finishEnemyTurnEnd();
+    return;
+  }
+
+  // === Boss #3：深海利維坦（抽魔＋半血水壓護膜召喚史萊姆＋巨浪蓄力） ===
+  if (bs.dgId === 3) {
+    if (e.charged) {
+      e.charged = false;
+      dealBossHit({ mult: 1.50, color: '#4cb5f5', icon: '🌊', label: '深海怒濤巨浪' });
+    } else if (hpRatio <= 0.55 && bs.turn % 3 === 0) {
+      e.charged = true;
+      BT.eBuffs.def = Math.max(BT.eBuffs.def || 0, 2);
+      const adds = summonBossMinions([
+        { kind: 'slime', dpId: 'slime_water_hd', name: '水冠史萊姆', elem: 'water', tint: '#2D7DD2' }
+      ]);
+      BT.fx.push({ type: 'aura', x: 458, y: 180, color: '#4cb5f5', tick: 0, max: 24 });
+      addFloatText('🌊水壓護膜!', 445, 142, '#68d8f5');
+      setBattleLog(`🌊 ${e.name}展開【水壓護膜】（防禦上升＋蓄力巨浪）${adds.length ? '並召喚了水冠史萊姆' : ''}！用弱點破盾可中斷巨浪！`, 'enemy');
+      renderBattleUI();
+    } else if (bs.turn % 2 === 1) {
+      dealBossHit({ mult: 1.02, color: '#4cb5f5', icon: '🌀', label: '深海潮汐漩渦', mpDrainPct: 0.15 });
+    } else {
+      dealBossHit({ mult: 1.10, color: '#38bdf8', icon: '🐋', label: '深海重壓' });
+    }
+    finishEnemyTurnEnd();
+    return;
+  }
+
+  // === Boss #4：星界獨角獸（70%/35% 召喚熔岩蜥蜴人＋流沙削甲＋二連衝鋒） ===
+  if (bs.dgId === 4) {
+    if ((!bs.summoned1 && hpRatio <= 0.72) || (!bs.summoned2 && hpRatio <= 0.36)) {
+      if (!bs.summoned1 && hpRatio <= 0.72) bs.summoned1 = true;
+      else bs.summoned2 = true;
+      const adds = summonBossMinions([
+        { kind: 'lizard', dpId: 'lizardman_fire_hd', name: '熔岩蜥蜴人', elem: 'fire', tint: '#D9462F', status: 'poison' }
+      ]);
+      AudioSys.sfxWrong();
+      setBattleLog(`🦎 ${e.name}呼喚沙漠守衛，召喚了 ${adds.map(a => a.name).join('、')} 加入戰局！`, 'enemy');
+      renderBattleUI();
+    } else if (bs.turn % 2 === 1) {
+      dealBossHit({ mult: 1.02, color: '#ffd466', icon: '🏜️', label: '流沙削甲咒', defDebuffPlayer: true });
+    } else {
+      dealBossHit({ mult: 0.64, hits: 2, color: '#f5b041', icon: '🦄', label: '星界二連衝鋒' });
+    }
+    finishEnemyTurnEnd();
+    return;
+  }
+
+  // === Boss #5：終結機械巨神（召喚機兵＋機兵充能增傷＋擊破過熱破防） ===
+  if (bs.dgId === 5) {
+    if (e.charged) {
+      e.charged = false;
+      const boostMul = hasRobot ? 1.85 : 1.48;
+      dealBossHit({ mult: boostMul, color: '#f0a848', icon: '⚙️', label: hasRobot ? '高壓蒸氣噴射（機兵充能+30%）' : '高壓蒸氣噴射' });
+    } else if (!hasRobot && ((!bs.summoned1 && hpRatio <= 0.65) || bs.turn % 4 === 2)) {
+      bs.summoned1 = true;
+      const useElec = (bs.turn % 2 === 0);
+      const adds = summonBossMinions([
+        useElec
+          ? { kind: 'robot', dpId: 'robot_electric_hd', name: '雷核機兵', elem: 'light', tint: '#EAB308' }
+          : { kind: 'robot', dpId: 'robot_fire_hd',     name: '熔爐機兵', elem: 'fire',  tint: '#C93B2B' }
+      ]);
+      AudioSys.sfxWrong();
+      setBattleLog(`🤖 ${e.name}啟動工廠閘門，召喚了高防【${adds.map(a => a.name).join('、')}】！先擊破機兵可使巨神過熱破防！`, 'enemy');
+      renderBattleUI();
+    } else if (bs.turn % 3 === 0) {
+      e.charged = true;
+      BT.fx.push({ type: 'aura', x: 458, y: 180, color: '#f0a848', tick: 0, max: 24 });
+      addFloatText('⚙️蒸氣蓄壓!', 445, 142, '#f0a848');
+      setBattleLog(`⚙️ ${e.name}鍋爐全開蓄壓中！${hasRobot ? '（場上機兵正在充能增傷 30%！）' : ''}下回合將釋放高壓蒸氣噴射！`, 'enemy');
+    } else {
+      dealBossHit({ mult: 1.08, color: '#f0a848', icon: '🔩', label: '齒輪重拳', pierce: true });
+    }
+    finishEnemyTurnEnd();
+    return;
+  }
+
+  // === Boss #6：冰晶海龍（複合小隊召喚：水冠史萊姆＋深海蜥蜴人，冰錐連射＋麻痺） ===
+  if (bs.dgId === 6) {
+    if (hasSlime && e.hp < e.maxHp) {
+      const sh = Math.max(10, Math.ceil(e.maxHp * 0.05));
+      e.hp = Math.min(e.maxHp, e.hp + sh);
+      addFloatText(`+${sh} 冰露治癒`, 445, 138, '#93c5fd');
+      setBattleLog(`💧 水冠史萊姆為 ${e.name} 回復了 ${sh} HP！`, 'enemy');
+    }
+    if (!bs.summoned1 && hpRatio <= 0.58) {
+      bs.summoned1 = true;
+      const adds = summonBossMinions([
+        { kind: 'slime',  dpId: 'slime_water_hd',     name: '水冠史萊姆', elem: 'water', tint: '#2D7DD2' },
+        { kind: 'lizard', dpId: 'lizardman_water_hd', name: '深海蜥蜴人', elem: 'water', tint: '#2D7DD2', status: 'paralyze' }
+      ]);
+      AudioSys.sfxWrong();
+      setBattleLog(`❄️ ${e.name}掀動冰原風暴，召喚了【${adds.map(a => a.name).join('＋')}】複合小隊！`, 'enemy');
+      renderBattleUI();
+    } else if (bs.turn % 2 === 1) {
+      dealBossHit({ mult: 0.66, hits: 2, color: '#b5f0ff', icon: '❄️', label: '極寒冰錐連射' });
+    } else {
+      dealBossHit({ mult: 1.06, color: '#7dd3fc', icon: '🧊', label: '絕對零度吐息', status: 'paralyze', statusChance: 0.35 });
+    }
+    finishEnemyTurnEnd();
+    return;
+  }
+
+  // === Boss #7：緋紅不死鳥（灼燒＋烈焰俯衝蓄力；浴火重生於 checkBossReactiveHooks 處理） ===
+  if (bs.dgId === 7) {
+    if (e.charged) {
+      e.charged = false;
+      dealBossHit({ mult: 1.62, color: '#ff5226', icon: '🔥', label: '烈焰俯衝', burnPct: 0.06 });
+    } else if (bs.turn % 3 === 2) {
+      e.charged = true;
+      BT.fx.push({ type: 'aura', x: 458, y: 180, color: '#ff6e3b', tick: 0, max: 24 });
+      addFloatText('🔥振翼蓄焰!', 445, 142, '#ff8a5b');
+      setBattleLog(`🔥 ${e.name}高飛蓄焰！下回合將發動高傷【烈焰俯衝】，請準備破盾或護盾！`, 'enemy');
+    } else {
+      dealBossHit({ mult: 1.05, color: '#ff6e3b', icon: '🌋', label: '熔岩灼羽', burnPct: 0.06 });
+    }
+    finishEnemyTurnEnd();
+    return;
+  }
+
+  // === Boss #8：骸骨巫妖王（三階段：P1 雙召＋吸血混亂 / P2 虛空機兵減傷＋光暗弱點輪轉 / P3 終焉審判） ===
+  if (bs.dgId === 8) {
+    const newPhase = hpRatio <= 0.30 ? 3 : hpRatio <= 0.65 ? 2 : 1;
+    if (newPhase > bs.phase) {
+      bs.phase = newPhase;
+      if (newPhase === 2) {
+        const adds = summonBossMinions([
+          { kind: 'robot', dpId: 'robot_dark_hd', name: '虛空機兵', elem: 'dark', tint: '#4C3575' }
+        ]);
+        AudioSys.sfxWrong();
+        setBattleLog(`👁️ 【第二階段：裂縫相位】${e.name}召喚了【${adds.map(a => a.name).join('、')}】（機兵存活期間巫妖王減傷 25%），並開始輪轉光／暗弱點！`, 'enemy');
+        renderBattleUI();
+        finishEnemyTurnEnd();
+        return;
+      } else if (newPhase === 3) {
+        e.charged = true;
+        BT.fx.push({ type: 'aura', x: 458, y: 180, color: '#d48cff', tick: 0, max: 30 });
+        addFloatText('💀終焉審判蓄力!', 430, 138, '#e879f9');
+        setBattleLog(`💀 【最終階段】${e.name}停止召喚並開始匯聚裂縫核心——下回合將降下【終焉審判】！`, 'enemy');
+        finishEnemyTurnEnd();
+        return;
+      }
+    }
+
+    if (bs.phase === 1) {
+      if (!bs.summoned1 && bs.turn === 2) {
+        bs.summoned1 = true;
+        const adds = summonBossMinions([
+          { kind: 'slime',  dpId: 'slime_dark_hd',     name: '暗影史萊姆', elem: 'dark', tint: '#5B3491' },
+          { kind: 'lizard', dpId: 'lizardman_dark_hd', name: '暗影蜥蜴人', elem: 'dark', tint: '#4C3575', status: 'confuse' }
+        ]);
+        AudioSys.sfxWrong();
+        setBattleLog(`💀 ${e.name}撕開裂隙，召喚了【${adds.map(a => a.name).join('＋')}】！`, 'enemy');
+        renderBattleUI();
+      } else if (bs.turn % 2 === 1) {
+        dealBossHit({ mult: 1.06, color: '#bb8fce', icon: '🩸', label: '死靈劇毒汲取', lifestealPct: 0.35 });
+      } else {
+        dealBossHit({ mult: 0.98, color: '#d48cff', icon: '🌀', label: '虛空低語', status: 'confuse', statusChance: 0.40 });
+      }
+    } else if (bs.phase === 2) {
+      bs.shiftTurns = (bs.shiftTurns || 0) + 1;
+      if (bs.shiftTurns % 3 === 1) {
+        const nextWeak = (e.weak === 'light') ? 'dark' : 'light';
+        e.weak = nextWeak;
+        e.resist = (nextWeak === 'light') ? 'dark' : 'light';
+        addFloatText(nextWeak === 'light' ? '✨弱點→光!' : '🌑弱點→暗!', 438, 132, '#ffe066');
+        setBattleLog(`🌑⇄✨ 【裂縫相位轉換】${e.name}的弱點切換為【${nextWeak === 'light' ? '✨光' : '🌑暗'}】屬性！`, 'enemy');
+        renderBattleUI();
+      }
+      if (bs.turn % 2 === 0) {
+        dealBossHit({ mult: 1.12, color: '#d48cff', icon: '⚡', label: '虛空裂解束', pierce: true });
+      } else {
+        dealBossHit({ mult: 1.05, color: '#bb8fce', icon: '🩸', label: '深淵靈魂汲取', lifestealPct: 0.30 });
+      }
+    } else {
+      if (e.charged) {
+        e.charged = false;
+        dealBossHit({ mult: 1.75, color: '#e879f9', icon: '💀', label: '終焉審判', pierce: true });
+      } else {
+        e.charged = true;
+        BT.fx.push({ type: 'aura', x: 458, y: 180, color: '#e879f9', tick: 0, max: 28 });
+        addFloatText('💀終焉審判蓄力!', 430, 138, '#e879f9');
+        setBattleLog(`💀 ${e.name}再次匯聚虛空魔力蓄力【終焉審判】！快用弱點破盾或開啟護盾應對！`, 'enemy');
+      }
+    }
+    finishEnemyTurnEnd();
+    return;
+  }
+}
+
 function runEnemyAction() {
   if (!BT) return;
   const isMainActor = (!BT._mainEnemyRef || BT.enemy === BT._mainEnemyRef);
@@ -1068,13 +1475,19 @@ function runEnemyAction() {
     }
   }
 
+  // 3.45 八大主線大 Boss 專屬漸進式攻擊邏輯（#1 期初驗收 ～ #8 終局三階段）
+  if (isMainActor && BT.bossState && BT.bossState.dgId >= 1 && BT.bossState.dgId <= 8) {
+    runCustomBigBossTurn();
+    return;
+  }
+
   // 3.5 Enemy Heal & Self-Buff Skills (Difficulty Upgrade!)
   // 史萊姆移除所有強化與輔助技能；蜥蜴人移除所有強化技能（Boss 與殺手怪物不受影響）
   if (!BT.eBuffs) BT.eBuffs = { atk: 0, def: 0, healCount: 0 };
-  const _ek = String((BT.entity && BT.entity.kind) || '').toLowerCase();
-  const _isMajorEnemy = !!(BT.entity && (BT.entity.isBigBoss || BT.entity.isMidBoss || BT.entity.isCalamity));
-  const _noHealSkill = !_isMajorEnemy && (_ek === 'slime' || _ek === 'lizard');
-  const _noBuffSkill = !_isMajorEnemy && (_ek === 'slime' || _ek === 'lizard');
+  const _ek = String((!isMainActor && BT.enemy && BT.enemy.kind) ? BT.enemy.kind : ((BT.entity && BT.entity.kind) || '')).toLowerCase();
+  const _isMajorEnemy = !!(isMainActor && BT.entity && (BT.entity.isBigBoss || BT.entity.isMidBoss || BT.entity.isCalamity));
+  const _noHealSkill = !_isMajorEnemy && (_ek === 'slime' || _ek === 'lizard' || !isMainActor);
+  const _noBuffSkill = !_isMajorEnemy && (_ek === 'slime' || _ek === 'lizard' || !isMainActor);
   const maxHeals = (BT.entity.isBigBoss || BT.entity.isMidBoss) ? 2 : 1;
   if (!_noHealSkill && BT.enemy.hp < BT.enemy.maxHp * 0.55 && BT.eBuffs.healCount < maxHeals && Math.random() < 0.34) {
     BT.eBuffs.healCount++;
@@ -1107,13 +1520,15 @@ function runEnemyAction() {
   }
 
   // 4. Lizardman Color-Matched Elemental Status Skill (Yellow=Paralyze, Purple=Poison, Black=Confuse!)
-  if (BT.entity.kind === 'lizard' && BT.entity.lizardStatus && Math.random() < 0.65) {
+  const _actorKind = (!isMainActor && BT.enemy && BT.enemy.kind) ? BT.enemy.kind : (BT.entity && BT.entity.kind);
+  const _actorLzStatus = (!isMainActor && BT.enemy) ? BT.enemy.lizardStatus : (BT.entity && BT.entity.lizardStatus);
+  if (_actorKind === 'lizard' && _actorLzStatus && Math.random() < 0.65) {
     const lzSkillMap = {
       paralyze: { name: '雷光麻痺爪', color: '#f2cf44' },
       poison:   { name: '劇毒腐蝕吐息', color: '#a855e8' },
       confuse:  { name: '暗影混亂波', color: '#7d66b8' }
     };
-    const lsk = lzSkillMap[BT.entity.lizardStatus];
+    const lsk = lzSkillMap[_actorLzStatus];
     const arm = getArmor();
     const mealDef = (typeof getActiveMealBuff === 'function' && getActiveMealBuff() && getActiveMealBuff().buff && getActiveMealBuff().buff.defPct) ? (1 + getActiveMealBuff().buff.defPct / 100) : 1;
     const defMult = (BT.buffs.def > 0 ? 1.5 : 1) * (BT.buffs.rally > 0 ? 1.35 : 1) * (BT.buffs.itemDef > 0 ? 1.3 : 1) * (BT.buffs.foodDef > 0 ? 1.15 : 1) * mealDef;
@@ -1125,7 +1540,7 @@ function runEnemyAction() {
     BT.fx.push({ type: 'enemySlash', x: 162, y: 208, color: lsk.color, tick: 0, max: 16 });
     AudioSys.sfxHit();
     addFloatText(`-${eDmg}`, 162, 178, lsk.color);
-    const stNote = applyStatusTo('player', BT.entity.lizardStatus);
+    const stNote = applyStatusTo('player', _actorLzStatus);
     setBattleLog(`🦎 ${BT.enemy.name}施放【${lsk.name}】造成 ${eDmg} 點傷害！${stNote}`, 'enemy');
     finishEnemyTurnEnd();
     return;
@@ -1489,6 +1904,8 @@ function applyBossBreakHit(tgt) {
   tgt.breakShield--;
   if (tgt.breakShield <= 0) {
     tgt.brokenTurns = 1;
+    tgt.charged = false;
+    if (BT.eBuffs) BT.eBuffs.def = 0;
     BT.eStatus.paralyze = 1;
     BT.breakCount = (BT.breakCount || 0) + 1;
     BT.hitStop = Math.max(BT.hitStop || 0, 8);
@@ -2360,6 +2777,12 @@ function executePlayerSkill(sk) {
       dmg = Math.max(1, Math.round(dmg));
 
       // 暗殺秒殺判定（僅單體非 Boss）
+      // #8 骸骨巫妖王 Phase 2 機兵護盾：場上有召喚機兵存活時，巫妖王減傷 25%
+      if (BT.bossState && BT.bossState.dgId === 8 && tgt === BT.enemy && Array.isArray(BT.reinforcements) && BT.reinforcements.some(r => r && r.kind === 'robot' && r.hp > 0)) {
+        dmg = Math.max(1, Math.round(dmg * 0.75));
+        calTag += '・機兵護盾-25%';
+      }
+
       if (sk.assassinateChance && !sk.aoe && !isBossTarget && Math.random() < sk.assassinateChance) {
         tgt.hp = 0;
         BT.shake = 16;

@@ -23,7 +23,7 @@ const FURNITURE_CATALOG = [
   { id: 'chair_wood',     name: '原木餐椅',     cat: '桌椅', layer: 'solid', rarity: '普通', cost: { oakWood: 2 }, desc: '樸實耐用的橡木手工餐椅。' },
   { id: 'stool_velvet',   name: '天鵝絨圓凳',   cat: '桌椅', layer: 'solid', rarity: '精良', cost: { oakWood: 2, linenCloth: 2 }, desc: '坐起來軟綿綿的酒紅圓凳。' },
   { id: 'table_oak',      name: '橡木小圓桌',   cat: '桌椅', layer: 'solid', rarity: '普通', cost: { oakWood: 3 }, desc: '適合擺放茶杯與點心的小木桌。' },
-  { id: 'table_dining',   name: '長型橡木餐桌', cat: '桌椅', layer: 'solid', rarity: '精良', cost: { oakWood: 4, copperGear: 1 }, desc: '能招待夥伴一起吃料理的大長桌。' },
+  { id: 'table_dining',   name: '長型橡木餐桌', cat: '桌椅', layer: 'solid', tw: 2, th: 1, rarity: '精良', cost: { oakWood: 4, copperGear: 1 }, desc: '能招待夥伴一起吃料理的大長桌（佔 2×1 格，可旋轉為 1×2 格）。' },
 
   // 收納家具
   { id: 'bookshelf_small',name: '冒險書架',     cat: '收納', layer: 'solid', rarity: '普通', cost: { oakWood: 3, linenCloth: 1 }, desc: '擺滿圖鑑與自然筆記的木書架。' },
@@ -44,6 +44,41 @@ const FURNITURE_CATALOG = [
 ];
 
 const FURNITURE_BY_ID = Object.fromEntries(FURNITURE_CATALOG.map(f => [f.id, f]));
+
+function getFurnitureFootprint(id, dir = 0) {
+  const meta = FURNITURE_BY_ID[id];
+  const bw = (meta && meta.tw) ? meta.tw : 1;
+  const bh = (meta && meta.th) ? meta.th : 1;
+  const d = ((dir || 0) % 4 + 4) % 4;
+  return (d % 2 === 1) ? { cw: bh, ch: bw } : { cw: bw, ch: bh };
+}
+function doesFurnOccupyCell(p, gx, gy) {
+  const fp = getFurnitureFootprint(p.id, p.dir || 0);
+  return gx >= p.gx && gx < p.gx + fp.cw && gy >= p.gy && gy < p.gy + fp.ch;
+}
+function canPlaceFurnitureAt(hs, id, gx, gy, dir = 0, ignoreUid = null) {
+  const meta = FURNITURE_BY_ID[id];
+  if (!meta) return { ok: false, reason: '找不到此家具' };
+  const fp = getFurnitureFootprint(id, dir);
+  if (gx < 0 || gy < 0 || gx + fp.cw > HOME_COLS || gy + fp.ch > HOME_ROWS) {
+    return { ok: false, reason: `此家具佔 ${fp.cw}×${fp.ch} 格，超出房間邊界！` };
+  }
+  for (let dy = 0; dy < fp.ch; dy++) {
+    for (let dx = 0; dx < fp.cw; dx++) {
+      const cx = gx + dx, cy = gy + dy;
+      if (isHomeCellReserved(cx, cy)) {
+        return { ok: false, reason: '範圍涵蓋床鋪／灶台／門口保留區，無法擺放！' };
+      }
+      const clash = hs.placedFurniture.find(p => {
+        if (ignoreUid && p.uid === ignoreUid) return false;
+        const pm = FURNITURE_BY_ID[p.id];
+        return pm && pm.layer === meta.layer && doesFurnOccupyCell(p, cx, cy);
+      });
+      if (clash) return { ok: false, reason: '此範圍已有其他家具阻擋！' };
+    }
+  }
+  return { ok: true };
+}
 
 const HOME_FLOOR_THEMES = [
   { id: 'oak',    name: '暖橡木地板', base: '#b58450', alt: '#a47442', seam: '#734b28', cost: null },
@@ -520,6 +555,10 @@ function formatCostBadges(costObj) {
 const HOME_SPRITE_BASE = './assets/homestead/sprites';
 // 固定家具去背精靈開關（已替換為水平正交 2×1 床鋪）
 const USE_HOME_BED_SPRITE = true;
+const FURNITURE_4DIR_IDS = new Set(['chair_wood', 'bookshelf_small', 'cabinet_herb', 'chest_home', 'fireplace', 'clock_gear', 'trophy_slime']);
+const FURNITURE_2DIR_IDS = new Set(['table_dining']);
+const HOME_DIR_LABELS = ['↓ 朝下', '→ 朝右', '↑ 朝上', '← 朝左'];
+const HOME_WALK_ZOOM = 1.32;
 const _homeSpriteCache = new Map();
 
 function getHomeSprite(file) {
@@ -547,7 +586,10 @@ function preloadHomesteadExteriorSprites() {
 function preloadHomesteadInteriorSprites() {
   if (_hsInteriorPreloaded) return;
   _hsInteriorPreloaded = true;
-  ['home_kitchen_stove.png', ...FURNITURE_CATALOG.map(f => `${f.id}.png`)].forEach(getHomeSprite);
+  const list = ['home_kitchen_stove.png', ...FURNITURE_CATALOG.map(f => `${f.id}.png`)];
+  FURNITURE_4DIR_IDS.forEach(id => { list.push(`${id}_up.png`, `${id}_left.png`, `${id}_right.png`); });
+  FURNITURE_2DIR_IDS.forEach(id => { list.push(`${id}_v.png`); });
+  list.forEach(getHomeSprite);
   if (USE_HOME_BED_SPRITE) getHomeSprite('home_bed.png');
 }
 
@@ -572,28 +614,54 @@ function getFurnitureIconSrc(id) {
 
 const _furnIconCache = {};
 
-function drawFurnitureSprite(c, id, x, y, w, h, tick = 0) {
+function _resolveFurnitureSpriteFile(id, dir = 0) {
+  const d = ((dir || 0) % 4 + 4) % 4;
+  if (FURNITURE_4DIR_IDS.has(id)) {
+    if (d === 1) return `${id}_right.png`;
+    if (d === 2) return `${id}_up.png`;
+    if (d === 3) return `${id}_left.png`;
+    return `${id}.png`;
+  }
+  if (FURNITURE_2DIR_IDS.has(id)) {
+    return (d % 2 === 1) ? `${id}_v.png` : `${id}.png`;
+  }
+  return `${id}.png`;
+}
+
+function drawFurnitureSprite(c, id, x, y, w, h, tick = 0, dir = 0) {
   const rx = Math.round(x), ry = Math.round(y);
   const rw = Math.round(w), rh = Math.round(h);
+  const d = ((dir || 0) % 4 + 4) % 4;
   const meta = FURNITURE_BY_ID[id];
-  const sp = getHomeSprite(`${id}.png`);
+  const primaryFile = _resolveFurnitureSpriteFile(id, d);
+  let sp = getHomeSprite(primaryFile);
+  if (!sp || !sp.ready || sp.img.naturalWidth <= 0) {
+    sp = getHomeSprite(`${id}.png`);
+  }
   if (sp && sp.ready && sp.img.naturalWidth > 0 && sp.img.naturalHeight > 0) {
     const iw = sp.img.naturalWidth, ih = sp.img.naturalHeight;
     const isFloor = meta && meta.layer === 'floor';
     c.save();
     c.imageSmoothingEnabled = false;
     if (isFloor) {
+      const rotateRug = (d % 2 === 1);
       const maxW = rw - 2, maxH = rh - 2;
-      const scale = Math.min(maxW / iw, maxH / ih);
+      const scale = rotateRug ? Math.min(maxW / ih, maxH / iw) : Math.min(maxW / iw, maxH / ih);
       const dw = Math.max(1, Math.round(iw * scale));
       const dh = Math.max(1, Math.round(ih * scale));
-      const dx = rx + Math.round((rw - dw) / 2);
-      const dy = ry + Math.round((rh - dh) / 2);
-      c.drawImage(sp.img, dx, dy, dw, dh);
+      if (rotateRug) {
+        c.translate(rx + rw / 2, ry + rh / 2);
+        c.rotate(Math.PI / 2);
+        c.drawImage(sp.img, Math.round(-dw / 2), Math.round(-dh / 2), dw, dh);
+      } else {
+        const dx = rx + Math.round((rw - dw) / 2);
+        const dy = ry + Math.round((rh - dh) / 2);
+        c.drawImage(sp.img, dx, dy, dw, dh);
+      }
     } else {
       // 實體家具允許略微向上突出（貼齊地面底線，視覺比例更自然）
       const maxW = rw - 2;
-      const maxH = (id === 'clock_gear' || id === 'lamp_brass') ? rh + 12 : (id === 'chair_wood' || id === 'plant_potted' || id === 'flower_vase' || id === 'bonsai_sakura' || id === 'globe_star') ? rh + 6 : rh + 2;
+      const maxH = (id === 'clock_gear' || id === 'lamp_brass') ? rh + 12 : (id === 'chair_wood' || id === 'plant_potted' || id === 'flower_vase' || id === 'bonsai_sakura' || id === 'globe_star' || (id === 'table_dining' && d % 2 === 1)) ? rh + 6 : rh + 2;
       const scale = Math.min(maxW / iw, maxH / ih);
       const dw = Math.max(1, Math.round(iw * scale));
       const dh = Math.max(1, Math.round(ih * scale));
@@ -601,12 +669,21 @@ function drawFurnitureSprite(c, id, x, y, w, h, tick = 0) {
       const dy = ry + rh - 2 - dh;
       c.fillStyle = 'rgba(0,0,0,0.20)';
       c.beginPath(); c.ellipse(rx + rw / 2, ry + rh - 3, Math.max(6, dw * 0.42), 3.2, 0, 0, Math.PI * 2); c.fill();
-      c.drawImage(sp.img, dx, dy, dw, dh);
-      // 保留輕量動態氛圍效果
+      const flipH = (!FURNITURE_4DIR_IDS.has(id) && !FURNITURE_2DIR_IDS.has(id) && (d === 1 || d === 3));
+      if (flipH) {
+        c.save();
+        c.translate(dx + dw, dy);
+        c.scale(-1, 1);
+        c.drawImage(sp.img, 0, 0, dw, dh);
+        c.restore();
+      } else {
+        c.drawImage(sp.img, dx, dy, dw, dh);
+      }
+      // 保留輕量動態氛圍效果（壁爐背面不顯示正面火光）
       if (id === 'lamp_brass' && (tick % 50) < 35) {
         c.fillStyle = 'rgba(255, 232, 130, 0.16)';
         c.beginPath(); c.arc(dx + dw / 2, dy + dh * 0.24, 15, 0, Math.PI * 2); c.fill();
-      } else if (id === 'fireplace' && (tick % 16) < 8) {
+      } else if (id === 'fireplace' && d !== 2 && (tick % 16) < 8) {
         c.fillStyle = 'rgba(255, 175, 65, 0.18)';
         c.beginPath(); c.arc(dx + dw / 2, dy + dh * 0.72, 10, 0, Math.PI * 2); c.fill();
       } else if (id === 'bonsai_sakura') {
@@ -1236,18 +1313,19 @@ let HS = null;
 const hsKeys = {};
 const hsJoy = { active: false, dx: 0, dy: 0, pointerId: null };
 
-function getHsCamera(cvs, pxX, pxY) {
-  const full = { visW: HS_W, visH: HS_H, camX: HS_W / 2, camY: HS_H / 2, offsetX: 0, offsetY: 0 };
+function getHsCamera(cvs, pxX, pxY, zoom = 1.0) {
+  const z = Math.max(1.0, zoom || 1.0);
+  const full = { visW: HS_W / z, visH: HS_H / z, camX: HS_W / 2, camY: HS_H / 2, offsetX: 0, offsetY: 0, zoom: z };
   if (!HS || !cvs) return full;
   const rect = cvs.getBoundingClientRect();
   if (!rect || rect.width < 1 || rect.height < 1) return full;
   const boxAspect = rect.width / rect.height;
   const canvasAspect = cvs.width / cvs.height;
   const isCover = (getComputedStyle(cvs).objectFit === 'cover');
-  let visW = HS_W, visH = HS_H;
+  let visW = HS_W / z, visH = HS_H / z;
   if (isCover) {
-    if (boxAspect < canvasAspect) visW = HS_W * (boxAspect / canvasAspect);
-    else if (boxAspect > canvasAspect) visH = HS_H * (canvasAspect / boxAspect);
+    if (boxAspect < canvasAspect) visW = (HS_W / z) * (boxAspect / canvasAspect);
+    else if (boxAspect > canvasAspect) visH = (HS_H / z) * (canvasAspect / boxAspect);
   }
   const halfW = visW / 2, halfH = visH / 2;
   const targetX = Math.max(halfW, Math.min(HS_W - halfW, pxX));
@@ -1256,7 +1334,11 @@ function getHsCamera(cvs, pxX, pxY) {
   if (typeof HS.camY !== 'number') HS.camY = targetY;
   const camX = Math.max(halfW, Math.min(HS_W - halfW, HS.camX));
   const camY = Math.max(halfH, Math.min(HS_H - halfH, HS.camY));
-  return { visW, visH, camX, camY, targetX, targetY, offsetX: HS_W / 2 - camX, offsetY: HS_H / 2 - camY };
+  return {
+    visW, visH, camX, camY, targetX, targetY, zoom: z,
+    offsetX: (HS_W / (2 * z)) - camX,
+    offsetY: (HS_H / (2 * z)) - camY
+  };
 }
 
 function enterHomestead(spawnOpts) {
@@ -1294,6 +1376,7 @@ function enterHome() {
     nearObj: null,
     editMode: false,
     selectedFurnId: null,
+    selectedFurnDir: 0,
     hoverCell: null,
     tick: 0
   };
@@ -1330,7 +1413,7 @@ function isHomeBlocked(x, y) {
     for (const p of hs.placedFurniture) {
       const meta = FURNITURE_BY_ID[p.id];
       if (!meta || meta.layer === 'floor') continue;
-      if (p.gx === gx && p.gy === gy) return true;
+      if (doesFurnOccupyCell(p, gx, gy)) return true;
     }
   }
   return false;
@@ -1675,20 +1758,21 @@ function renderHome() {
   updateHomesteadActor(true);
   const hs = ensureHomesteadState();
   const cvs = ctx.canvas;
+  const homeZoom = HS.editMode ? 1.0 : HOME_WALK_ZOOM;
   const focusX = HS.editMode ? HS_W / 2 : HS.player.x;
   const focusY = HS.editMode ? HS_H / 2 : HS.player.y;
-  const cam = getHsCamera(cvs, focusX, focusY);
+  const cam = getHsCamera(cvs, focusX, focusY, homeZoom);
   if (typeof cam.targetX === 'number') {
     HS.camX += (cam.targetX - HS.camX) * 0.18;
     HS.camY += (cam.targetY - HS.camY) * 0.18;
   }
-  const rc = getHsCamera(cvs, focusX, focusY);
+  const rc = getHsCamera(cvs, focusX, focusY, homeZoom);
 
   const floorT = HOME_FLOOR_THEMES.find(t => t.id === hs.floorTheme) || HOME_FLOOR_THEMES[0];
   const wallT  = HOME_WALL_THEMES.find(t => t.id === hs.wallTheme) || HOME_WALL_THEMES[0];
 
   ctx.save();
-  ctx.scale(cvs.width / HS_W, cvs.height / HS_H);
+  ctx.scale((cvs.width / HS_W) * rc.zoom, (cvs.height / HS_H) * rc.zoom);
   ctx.translate(rc.offsetX, rc.offsetY);
   ctx.imageSmoothingEnabled = false;
 
@@ -1735,7 +1819,8 @@ function renderHome() {
   hs.placedFurniture.forEach(p => {
     const meta = FURNITURE_BY_ID[p.id];
     if (!meta || meta.layer !== 'floor') return;
-    drawFurnitureSprite(ctx, p.id, HOME_ROOM_X + p.gx * HOME_CELL_W, HOME_ROOM_Y + p.gy * HOME_CELL_H, HOME_CELL_W, HOME_CELL_H, HS.tick);
+    const fp = getFurnitureFootprint(p.id, p.dir || 0);
+    drawFurnitureSprite(ctx, p.id, HOME_ROOM_X + p.gx * HOME_CELL_W, HOME_ROOM_Y + p.gy * HOME_CELL_H, fp.cw * HOME_CELL_W, fp.ch * HOME_CELL_H, HS.tick, p.dir || 0);
   });
 
   // 佈置模式網格高亮
@@ -1750,11 +1835,21 @@ function renderHome() {
         ctx.strokeRect(tx + 1, ty + 1, HOME_CELL_W - 2, HOME_CELL_H - 2);
       }
     }
-    if (HS.hoverCell && !isHomeCellReserved(HS.hoverCell.gx, HS.hoverCell.gy) && HS.selectedFurnId) {
+    if (HS.hoverCell && HS.selectedFurnId) {
+      const hDir = HS.selectedFurnDir || 0;
+      const fp = getFurnitureFootprint(HS.selectedFurnId, hDir);
+      const chk = canPlaceFurnitureAt(hs, HS.selectedFurnId, HS.hoverCell.gx, HS.hoverCell.gy, hDir);
       const tx = HOME_ROOM_X + HS.hoverCell.gx * HOME_CELL_W;
       const ty = HOME_ROOM_Y + HS.hoverCell.gy * HOME_CELL_H;
-      ctx.save(); ctx.globalAlpha = 0.65;
-      drawFurnitureSprite(ctx, HS.selectedFurnId, tx, ty, HOME_CELL_W, HOME_CELL_H, HS.tick);
+      const pw = fp.cw * HOME_CELL_W, ph = fp.ch * HOME_CELL_H;
+      ctx.save();
+      ctx.fillStyle = chk.ok ? 'rgba(104, 242, 184, 0.22)' : 'rgba(255, 90, 90, 0.28)';
+      ctx.fillRect(tx + 1, ty + 1, pw - 2, ph - 2);
+      ctx.strokeStyle = chk.ok ? '#68f2b8' : '#ff6b6b';
+      ctx.lineWidth = 1.6;
+      ctx.strokeRect(tx + 1, ty + 1, pw - 2, ph - 2);
+      ctx.globalAlpha = chk.ok ? 0.72 : 0.42;
+      drawFurnitureSprite(ctx, HS.selectedFurnId, tx, ty, pw, ph, HS.tick, hDir);
       ctx.restore();
     }
   }
@@ -1764,9 +1859,11 @@ function renderHome() {
   hs.placedFurniture.forEach(p => {
     const meta = FURNITURE_BY_ID[p.id];
     if (!meta || meta.layer === 'floor') return;
+    const fp = getFurnitureFootprint(p.id, p.dir || 0);
     const tx = HOME_ROOM_X + p.gx * HOME_CELL_W;
     const ty = HOME_ROOM_Y + p.gy * HOME_CELL_H;
-    drawList.push({ y: ty + HOME_CELL_H - 4, fn: () => drawFurnitureSprite(ctx, p.id, tx, ty, HOME_CELL_W, HOME_CELL_H, HS.tick) });
+    const pw = fp.cw * HOME_CELL_W, ph = fp.ch * HOME_CELL_H;
+    drawList.push({ y: ty + ph - 4, fn: () => drawFurnitureSprite(ctx, p.id, tx, ty, pw, ph, HS.tick, p.dir || 0) });
   });
   const activeComps = (G && Array.isArray(G.activeCompanions)) ? G.activeCompanions.slice(0, 2) : [];
   activeComps.forEach((cid, idx) => {
@@ -1787,11 +1884,12 @@ function renderHome() {
 
   // 佈置模式提示
   if (HS.editMode) {
-    px(ctx, HOME_ROOM_X + 70, 22, 260, 20, 'rgba(38,24,12,0.92)');
+    const dirLbl = HOME_DIR_LABELS[((HS.selectedFurnDir || 0) % 4 + 4) % 4];
+    px(ctx, HOME_ROOM_X + 35, 22, 330, 20, 'rgba(38,24,12,0.92)');
     ctx.strokeStyle = '#ffe066'; ctx.lineWidth = 1.2;
-    ctx.strokeRect(HOME_ROOM_X + 70, 22, 260, 20);
-    ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff5cc';
-    ctx.fillText(HS.selectedFurnId ? '點擊空格放置／點已放家具收回倉庫' : '請從下方選擇家飾，或點已放家具收回', HOME_ROOM_X + 200, 36);
+    ctx.strokeRect(HOME_ROOM_X + 35, 22, 330, 20);
+    ctx.font = 'bold 10.5px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff5cc';
+    ctx.fillText(HS.selectedFurnId ? `點擊空格放置(${dirLbl})／點同家具原地旋轉／按 R 轉向` : '收回模式：點已放家具收回倉庫，或選下方家具擺放', HOME_ROOM_X + 200, 36);
   }
   ctx.restore();
 }
@@ -1845,9 +1943,11 @@ function renderHomeEditTray() {
   const wallBtns = HOME_WALL_THEMES.filter(t => !t.cost || hs.unlockedThemes.includes(t.id))
     .map(t => `<button type="button" class="dg-btn" style="padding:3px 7px;font-size:11px;${hs.wallTheme === t.id ? 'border-color:#ffe066;background:#5c4318;' : ''}" onclick="setHomeTheme('wall','${t.id}')">牆:${t.name}</button>`).join('');
 
+  const curDirIdx = ((HS.selectedFurnDir || 0) % 4 + 4) % 4;
   tray.innerHTML = `
     <div style="display:flex;gap:4px;overflow-x:auto;padding-bottom:4px;align-items:center;width:100%;">
       <button type="button" class="dg-btn" style="flex-shrink:0;padding:4px 8px;font-size:11px;${!HS.selectedFurnId ? 'border-color:#ff8f8f;background:#6b2626;' : ''}" onclick="selectHomeFurniture(null)">✋ 收回模式</button>
+      <button type="button" class="dg-btn" style="flex-shrink:0;padding:4px 8px;font-size:11px;border-color:#7ef2c8;background:#1e4d40;color:#e6fff7;" onclick="rotateHomeFurnitureDir()" title="快捷鍵 R 旋轉家具朝向">🔄 旋轉(R)：${HOME_DIR_LABELS[curDirIdx]}</button>
       ${owned.map(f => {
         const left = getUnplacedCount(f.id);
         const sel = HS.selectedFurnId === f.id;
@@ -1872,6 +1972,13 @@ function toggleHomeEditMode() {
 function selectHomeFurniture(id) {
   if (!HS) return;
   HS.selectedFurnId = id;
+  if (typeof AudioSys !== 'undefined') AudioSys.sfxClick();
+  renderHomeEditTray();
+}
+
+function rotateHomeFurnitureDir() {
+  if (!HS) return;
+  HS.selectedFurnDir = ((HS.selectedFurnDir || 0) + 1) % 4;
   if (typeof AudioSys !== 'undefined') AudioSys.sfxClick();
   renderHomeEditTray();
 }
@@ -3309,6 +3416,7 @@ function exchangeHomesteadTheme(kind, id) {
     const modalOpen = $('modalBackdrop') && $('modalBackdrop').classList.contains('open');
     if (modalOpen) return;
     if (e.code === 'KeyE' || e.code === 'Enter') triggerHomesteadInteract();
+    else if (e.code === 'KeyR' && MODE === 'home' && HS && HS.editMode) { e.preventDefault(); rotateHomeFurnitureDir(); }
     else if (e.code === 'Space' && HS) { e.preventDefault(); HS.player.running = !HS.player.running; updateHomesteadHud(); }
   });
   window.addEventListener('keyup', (e) => { hsKeys[e.code] = false; });
@@ -3322,7 +3430,8 @@ function exchangeHomesteadTheme(kind, id) {
         const ny = (clientY - rect.top) / Math.max(1, rect.height);
         const fx = (MODE === 'home' && HS && HS.editMode) ? HS_W / 2 : (HS ? HS.player.x : HS_W / 2);
         const fy = (MODE === 'home' && HS && HS.editMode) ? HS_H / 2 : (HS ? HS.player.y : HS_H / 2);
-        const cam = getHsCamera(cvs, fx, fy);
+        const fz = (MODE === 'home' && HS && !HS.editMode) ? HOME_WALK_ZOOM : 1.0;
+        const cam = getHsCamera(cvs, fx, fy, fz);
         return { x: (cam.camX - cam.visW / 2) + nx * cam.visW, y: (cam.camY - cam.visH / 2) + ny * cam.visH };
       };
 
@@ -3346,10 +3455,10 @@ function exchangeHomesteadTheme(kind, id) {
             return;
           }
           const hs = ensureHomesteadState();
-          // 若點擊位置已有家具：收回倉庫（除非要疊在地毯上方擺非地毯家具！）
+          // 若點擊位置已有家具：支援多格家具（例如 2×1 長餐桌點任一格都可選中）
           const selMeta = HS.selectedFurnId ? FURNITURE_BY_ID[HS.selectedFurnId] : null;
           const existingIdx = hs.placedFurniture.findIndex(p => {
-            if (p.gx !== gx || p.gy !== gy) return false;
+            if (!doesFurnOccupyCell(p, gx, gy)) return false;
             const em = FURNITURE_BY_ID[p.id];
             if (!selMeta) return true; // 收回模式：優先收回任意
             return em && em.layer === selMeta.layer;
@@ -3365,19 +3474,36 @@ function exchangeHomesteadTheme(kind, id) {
             return;
           }
           if (existingIdx >= 0) {
-            const removed = hs.placedFurniture.splice(existingIdx, 1)[0];
-            if (removed.id === HS.selectedFurnId) {
+            const existing = hs.placedFurniture[existingIdx];
+            if (existing.id === HS.selectedFurnId) {
+              // 點擊已擺放的同款家具 → 原地旋轉 90°（多格家具自動檢查旋轉後空間）
+              const nextDir = ((existing.dir || 0) + 1) % 4;
+              const rotChk = canPlaceFurnitureAt(hs, existing.id, existing.gx, existing.gy, nextDir, existing.uid);
+              if (!rotChk.ok) {
+                if (typeof AudioSys !== 'undefined') AudioSys.sfxWrong();
+                if (typeof showToast === 'function') showToast(`無法旋轉：${rotChk.reason}`);
+                return;
+              }
+              existing.dir = nextDir;
+              HS.selectedFurnDir = existing.dir;
               if (typeof persist === 'function') persist();
               if (typeof AudioSys !== 'undefined') AudioSys.sfxClick();
               renderHomeEditTray();
               return;
             }
+            hs.placedFurniture.splice(existingIdx, 1);
+          }
+          const placeChk = canPlaceFurnitureAt(hs, HS.selectedFurnId, gx, gy, HS.selectedFurnDir || 0);
+          if (!placeChk.ok) {
+            if (typeof AudioSys !== 'undefined') AudioSys.sfxWrong();
+            if (typeof showToast === 'function') showToast(placeChk.reason);
+            return;
           }
           if (getUnplacedCount(HS.selectedFurnId) <= 0) {
             if (typeof showToast === 'function') showToast('倉庫中已沒有多餘的這件家飾！可至公會兌換更多。');
             return;
           }
-          hs.placedFurniture.push({ uid: `f_${Date.now()}_${Math.floor(Math.random() * 999)}`, id: HS.selectedFurnId, gx, gy });
+          hs.placedFurniture.push({ uid: `f_${Date.now()}_${Math.floor(Math.random() * 999)}`, id: HS.selectedFurnId, gx, gy, dir: HS.selectedFurnDir || 0 });
           if (typeof persist === 'function') persist();
           if (typeof AudioSys !== 'undefined') AudioSys.sfxClick();
           renderHomeEditTray();

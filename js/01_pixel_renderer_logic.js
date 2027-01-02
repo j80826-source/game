@@ -2036,14 +2036,14 @@ function drawEnemySprite(ctx, x, y, scale = 1.4, kind = 'slime', tint = '#58b860
     }
   }
   if (kind === 'lizard') {
-    const lizId = DP_LIZARDMAN_DG_MAP[Number(dgId) || 1] || 'lizardman_grass_hd';
+    const lizId = (dpId && typeof DP_LIZARDMAN_ROSTER !== 'undefined' && DP_LIZARDMAN_ROSTER[dpId]) ? dpId : (DP_LIZARDMAN_DG_MAP[Number(dgId) || 1] || 'lizardman_grass_hd');
     if (drawDpLizardmanSprite(ctx, lizId, x + s * 0.5, y + s * 0.90, s / 58, false)) {
       ctx.restore();
       return;
     }
   }
   if (kind === 'robot') {
-    const robId = DP_ROBOT_DG_MAP[Number(dgId) || 1] || 'robot_grass_hd';
+    const robId = (dpId && typeof DP_ROBOT_ROSTER !== 'undefined' && DP_ROBOT_ROSTER[dpId]) ? dpId : (DP_ROBOT_DG_MAP[Number(dgId) || 1] || 'robot_grass_hd');
     if (drawDpRobotSprite(ctx, robId, x + s * 0.5, y + s * 0.90, s / 58, false)) {
       ctx.restore();
       return;
@@ -2404,14 +2404,14 @@ function drawEnemyBattleSprite(ctx, x, y, scale = 3.3, kind = 'slime', tint = '#
     }
   }
   if (kind === 'lizard') {
-    const lizId = DP_LIZARDMAN_DG_MAP[Number(dgId) || 1] || 'lizardman_grass_hd';
+    const lizId = (dpId && typeof DP_LIZARDMAN_ROSTER !== 'undefined' && DP_LIZARDMAN_ROSTER[dpId]) ? dpId : (DP_LIZARDMAN_DG_MAP[Number(dgId) || 1] || 'lizardman_grass_hd');
     if (drawDpLizardmanSprite(ctx, lizId, pxCenter, spriteFootY, 2.0, false)) {
       ctx.restore();
       return;
     }
   }
   if (kind === 'robot') {
-    const robId = DP_ROBOT_DG_MAP[Number(dgId) || 1] || 'robot_grass_hd';
+    const robId = (dpId && typeof DP_ROBOT_ROSTER !== 'undefined' && DP_ROBOT_ROSTER[dpId]) ? dpId : (DP_ROBOT_DG_MAP[Number(dgId) || 1] || 'robot_grass_hd');
     if (drawDpRobotSprite(ctx, robId, pxCenter, spriteFootY, 2.0, false)) {
       ctx.restore();
       return;
